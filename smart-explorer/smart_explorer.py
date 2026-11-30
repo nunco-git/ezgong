@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.74"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.75"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5119,6 +5119,10 @@ class SearchPane(tk.Frame):
         h = self.current()
         if not h:
             return
+        if self.mode == "browse" and not os.path.exists(h["path"]):
+            self.load_browse()                         # 이름을 바꾼 직후 등 목록이 낡았으면 새로 읽고, 다시 누르게 함
+            self.status_var.set("목록을 새로 고쳤습니다. 다시 눌러 주세요.")
+            return "break"
         if h.get("is_dir"):
             self.navigate(h["path"])
         else:
@@ -5242,7 +5246,7 @@ class SearchPane(tk.Frame):
             pass
         # 둘러보기 중이면 폴더가 바뀌었는지 가끔 확인해서 자동으로 새로 고침
         self._tick += 1
-        if self._tick % 30 == 0 and self.mode == "browse" and self.cwd and self._drag is None \
+        if self._tick % 15 == 0 and self.mode == "browse" and self.cwd and self._drag is None \
                 and self._visible_now():
             sig = self._dir_sig(self.cwd)
             if sig is None and not os.path.isdir(self.cwd):
@@ -5696,14 +5700,20 @@ class SearchPane(tk.Frame):
         x0 = bb[0] + 20                                      # 아이콘 오른쪽부터
         w = max(160, min(self.tree.winfo_width() - x0 - 4, tkfont.Font(font=FONT).measure(base + ext) + 60))
         ent.place(x=x0, y=bb[1], width=w, height=bb[3])
-        ent.focus_set()
+        ent.focus_force()
         ent.select_range(0, "end")
         ent.icursor("end")
-        self._ren = {"iid": iid, "ent": ent, "var": var, "ext": ext, "h": h, "busy": False}
+        self._ren = {"iid": iid, "ent": ent, "var": var, "ext": ext, "h": h, "busy": False, "t0": time.time()}
         ent.bind("<Return>", lambda e: (self._rename_end(True), "break")[1])
         ent.bind("<KP_Enter>", lambda e: (self._rename_end(True), "break")[1])
         ent.bind("<Escape>", lambda e: (self._rename_end(False), "break")[1])
-        ent.bind("<FocusOut>", lambda e: self.after(1, lambda: self._rename_end(True)))
+        def lost(_e):
+            r_ = getattr(self, "_ren", None)
+            if r_ and time.time() - r_["t0"] < 0.5:        # 막 나타난 직후(메뉴가 닫히며 포커스가 흔들림)에는 끝내지 않고 다시 잡음
+                self.after(30, lambda: r_["ent"].winfo_exists() and (r_["ent"].focus_force(), r_["ent"].select_range(0, "end")))
+                return
+            self.after(1, lambda: self._rename_end(True))
+        ent.bind("<FocusOut>", lost)
         ent.bind("<Button-1>", lambda e: None)
 
     def _rename_end(self, commit):
@@ -5786,7 +5796,15 @@ class SearchPane(tk.Frame):
             return "break"
         self.load_browse(select=[path])
         self.app.refresh_browsers(except_pane=self)
-        self.after(50, self.rename)
+        np_ = os.path.normcase(path)
+
+        def start():                                   # 만들자마자 바로 이름 입력 상태로
+            for iid_, h_ in self.hits.items():
+                if os.path.normcase(h_["path"]) == np_:
+                    self.tree.selection_set(iid_)
+                    self.rename_inline(iid_)
+                    return
+        self.after(150, start)
         return "break"
 
     # ───────── 끌어다 놓기 (칸끼리) ─────────
