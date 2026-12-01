@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.79"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.80"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4365,7 +4365,9 @@ class SearchPane(tk.Frame):
         self.folder_var = tk.StringVar(value=st.get("folder", os.path.join(os.path.expanduser("~"), "Documents")))
         self.folder_cb = ttk.Combobox(r1, textvariable=self.folder_var, values=self.app.s.get("recent", []))
         self.folder_cb.pack(side="left", fill="x", expand=True)
-        self.query_w = int(st.get("query_w", 12) or 12)            # 한 줄 배치일 때 검색칸 폭 (글자 수) — 끌어서 조절 (윈도우 탐색기처럼 주소가 길고 검색은 오른쪽에 짧게)
+        self.query_w = int(st.get("query_w", 9) or 9)
+        if not st.get("qw2"):                                      # [현재 폴더] 버튼이 들어간 만큼 검색칸을 한 번 줄임
+            self.query_w = min(self.query_w, 9)            # 한 줄 배치일 때 검색칸 폭 (글자 수) — 끌어서 조절 (윈도우 탐색기처럼 주소가 길고 검색은 오른쪽에 짧게)
         self.grip = tk.Frame(r1, width=7, cursor="sb_h_double_arrow", bg="#c8c8c8")
         self.grip.bind("<ButtonPress-1>", self._grip_press)
         self.grip.bind("<B1-Motion>", self._grip_move)
@@ -4413,6 +4415,11 @@ class SearchPane(tk.Frame):
         self.name_btn.pack(side="left", padx=(4, 0))
         self.search_btn = ttk.Button(r2, text="📄 본문 추가 검색", style="Accent.TButton", command=lambda: self.start("body"))
         self.search_btn.pack(side="left", padx=(2, 0))
+        self.here_btn = ttk.Button(r2, text="📂 현재 폴더", command=lambda: self.start(None, here=True))
+        self.here_btn.pack(side="left", padx=(2, 0))
+        for w_, tip in ((self.here_btn, "지금 보고 있는 폴더 안에서만 찾기 (하위 폴더·전체·휴지통 설정은 무시). 파일명/본문은 마지막에 쓴 검색 방식"),):
+            w_.bind("<Enter>", lambda e, t=tip: self.app.set_hint(t), add="+")
+            w_.bind("<Leave>", lambda e: self.app.set_hint(""), add="+")
         self.stop_btn = ttk.Button(r2, text="중지", width=5, command=self.stop, state="disabled")
         self.stop_btn.pack(side="left", padx=(2, 0))
         self.clear_btn = ttk.Button(r2, text="✕", width=3, command=self.clear_search)
@@ -4558,7 +4565,7 @@ class SearchPane(tk.Frame):
         return {"folder": self.folder_var.get(), "query": self.query_var.get(), "tab": tab,
                 "tabs": [t["cwd"] for t in self.tabs], "tab_i": self.tab_i,
                 "tab_hide": [bool(t.get("hide")) for t in self.tabs],
-                "search_mode": self.search_mode, "query_w": self.query_w,
+                "search_mode": self.search_mode, "query_w": self.query_w, "qw2": True,
                 "pinned": self.pinned_var.get(), "cwd": self.cwd or "", "preview_hidden": self.preview_hidden,
                 "hide_dirs": self.hide_dirs,
                 "sash_side": (self._sash_pos() if self.side_preview else self._sashes.get("side")),
@@ -4591,12 +4598,14 @@ class SearchPane(tk.Frame):
             self._compact_pack()
             self.name_btn.configure(text="🔍 파일명")
             self.search_btn.configure(text="📄 본문 검색")
+            self.here_btn.configure(text="📂 현재")
             self._dir_btn_text()
         else:
             self.grip.pack_forget()
             self.r2.pack(in_=self._inner, fill="x", pady=(4, 4), after=self.r1)
             self.query_entry.configure(width=20)
             self.folder_cb.configure(width=20)
+            self.here_btn.configure(text="📂 현재 폴더")
             self._compact_pack()
             self.name_btn.configure(text="🔍 파일명 검색")
             self.search_btn.configure(text="📄 본문 추가 검색")
@@ -5138,7 +5147,8 @@ class SearchPane(tk.Frame):
         return "break"
 
     # ───────── 검색 ─────────
-    def start(self, mode=None):
+    def start(self, mode=None, here=False):
+        """here=True: 지금 보고 있는 폴더 안에서만 (하위 폴더·컴퓨터 전체·휴지통 설정 무시)"""
         if self.busy():
             return
         mode = mode or self.search_mode
@@ -5154,6 +5164,10 @@ class SearchPane(tk.Frame):
         folder = (self.folder_var.get() if self.pinned_var.get() else (self.cwd or self.folder_var.get()))
         folder = folder.strip().strip('"')
         sa, st_ = self.opt_vars["scope_all"].get(), self.opt_vars["scope_trash"].get()
+        if here:
+            sa = st_ = False
+            if self.cwd and os.path.isdir(self.cwd):
+                folder = self.cwd
         scope = None
         if sa or st_:                                   # 컴퓨터 전체 / 휴지통
             roots = fixed_drives() if sa else []
@@ -5173,6 +5187,8 @@ class SearchPane(tk.Frame):
             self.status_var.set("옵션에서 파일 종류를 하나 이상 선택하세요.")
             return
         o = {k: v.get() for k, v in self.opt_vars.items()}
+        if here:
+            o["recursive"] = False                      # 이 폴더 바로 아래 파일만
         self.pats = [make_pattern(t, o["ignore_space"]) for t in terms]
         self._set_columns("search")
         self.tree.delete(*self.tree.get_children())
@@ -5194,6 +5210,7 @@ class SearchPane(tk.Frame):
         self.worker.start()
         self.search_btn.configure(state="disabled")
         self.name_btn.configure(state="disabled")
+        self.here_btn.configure(state="disabled")
         self.stop_btn.configure(state="normal")
         self.progress.pack(side="left", padx=(0, 4), before=self.opt_btn)
         self.progress.start(12)
@@ -5230,6 +5247,7 @@ class SearchPane(tk.Frame):
                     self.progress.pack_forget()
                     self.search_btn.configure(state="normal")
                     self.name_btn.configure(state="normal")
+                    self.here_btn.configure(state="normal")
                     self.stop_btn.configure(state="disabled")
                     if self.mode == "search":
                         txt = f"{'중지됨' if stopped else '완료'}: {scanned:,}개 중 {len(self.hits):,}개 찾음 ({time.time() - self.t0:.1f}초) · Esc = 폴더로"
