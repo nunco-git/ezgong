@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.78"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.79"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5770,6 +5770,12 @@ class SearchPane(tk.Frame):
         if errors:
             messagebox.showwarning(APP_NAME, f"{ok}개 바꿈, {len(errors)}개는 바꾸지 못했습니다.\n\n" + "\n".join(errors[:10]))
         new_paths = [b for a, b in pairs if os.path.exists(b)]
+        for a_, b_ in pairs:
+            if os.path.exists(b_):
+                try:
+                    self.app.nav.path_renamed(a_, b_)
+                except Exception:
+                    pass
         if self.mode == "browse":
             self.load_browse(select=new_paths)
         else:
@@ -5858,6 +5864,10 @@ class SearchPane(tk.Frame):
             messagebox.showerror(APP_NAME, f"이름을 바꿀 수 없습니다.\n{e.strerror or e}")
             return
         h.update(path=target, name=new)
+        try:
+            self.app.nav.path_renamed(path, target)
+        except Exception:
+            pass
         vals = list(self.tree.item(iid, "values"))
         if vals:
             vals[0] = new
@@ -5900,6 +5910,10 @@ class SearchPane(tk.Frame):
             return "break"
         self.load_browse(select=[path])
         self.app.refresh_browsers(except_pane=self)
+        try:
+            self.app.nav.refresh_folder(self.cwd)
+        except Exception:
+            pass
         np_ = os.path.normcase(path)
 
         def start():                                   # 만들자마자 바로 이름 입력 상태로
@@ -9731,12 +9745,52 @@ class NavPane(ttk.Frame):
                 self.app.schedule_save()
             self._fill(iid)
 
+    def refresh_folder(self, folder):
+        """folder 의 하위 폴더 목록을 지금 바로 다시 읽어 왼쪽 트리에 반영 (새 폴더·이름 바꾸기 직후)"""
+        if not folder:
+            return
+        k = os.path.normcase(folder)
+        for iid, pth in list(self.paths.items()):
+            if pth and os.path.normcase(pth) == k and iid in self.loaded and self.tree.exists(iid):
+                try:
+                    self._sync_children(iid, [("📁 " + n, os.path.join(pth, n)) for n in self._subdirs(pth)])
+                except Exception:
+                    pass
+
+    def path_renamed(self, old, new):
+        """이름을 바꾼 폴더·파일이 즐겨찾기에 있으면 새 경로로 고침 (바꾼 폴더 안쪽 즐겨찾기도)"""
+        ko = os.path.normcase(old)
+        changed = False
+        for n in self._walk():
+            if n.get("t") != "f":
+                continue
+            p = n.get("p", "")
+            kp = os.path.normcase(p)
+            if kp == ko:
+                n["p"] = new
+                changed = True
+            elif kp.startswith(ko + os.sep):
+                n["p"] = new + p[len(old):]
+                changed = True
+        if changed:
+            self._changed()
+        self.refresh_folder(os.path.dirname(old))
+
     def _on_select(self, _e):
         if self._quiet:
             return
         sel = self.tree.selection()
         pth = self.paths.get(sel[0]) if sel else None
         pane = self.app.active or (self.app.panes[0] if self.app.panes else None)
+        if pth and not os.path.exists(pth):
+            parent = os.path.dirname(pth)                 # 낡은 항목(이름이 바뀌었거나 지워짐): 부모를 다시 읽어 고치고 안내
+            self.refresh_folder(parent)
+            if pane is not None:
+                try:
+                    pane.status_var.set("그 폴더는 이름이 바뀌었거나 없어져서 목록을 새로 고쳤습니다. 다시 골라 주세요.")
+                except Exception:
+                    pass
+            return
         if pth and pane is not None:
             if os.path.isfile(pth):                           # 즐겨찾기에 넣은 파일: 들어 있는 폴더로 가서 그 파일을 고름
                 pane.navigate(os.path.dirname(pth), select=pth)
