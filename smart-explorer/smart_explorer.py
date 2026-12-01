@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.81"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.82"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4429,7 +4429,7 @@ class SearchPane(tk.Frame):
         opts = st.get("opts", {})
         self.type_vars = {lb: tk.BooleanVar(value=types.get(lb, d)) for lb, _, d in TYPE_GROUPS}
         self.opt_vars = {k: tk.BooleanVar(value=opts.get(k, d)) for k, _, d in OPTION_LABELS}
-        mb = ttk.Menubutton(r2, text="옵션")
+        mb = ttk.Menubutton(r2, text="⚙", width=2)
         menu = tk.Menu(mb, tearoff=0)
         menu.add_command(label="파일 종류", state="disabled")
         for lb, _, _ in TYPE_GROUPS:
@@ -4613,14 +4613,14 @@ class SearchPane(tk.Frame):
             w.pack_forget()
         if self._compact:
             self.r2.pack_forget()
+        if self._compact:       # 검색줄을 먼저 오른쪽에 확보해야 창이 좁아도 버튼이 잘리지 않음
+            self.r2.pack(in_=self.r1, side="right", fill="none", expand=False, padx=(3, 4))
+            self.grip.pack(in_=self.r1, side="right", fill="y", padx=(6, 0))
         first.pack(in_=self.r1, side="left", fill="x", expand=True, **({"ipady": 2} if first is self.pin_label else {}))
         self.browse_btn.pack(in_=self.r1, side="left", padx=(4, 0))
         self.dir_btn.pack(in_=self.r1, side="left", padx=(2, 0))
         self.pv_btn.pack(in_=self.r1, side="left", padx=(2, 0))
         self.pin_btn.pack(in_=self.r1, side="left", padx=(2, 0))
-        if self._compact:
-            self.grip.pack(in_=self.r1, side="left", fill="y", padx=(6, 0))
-            self.r2.pack(in_=self.r1, side="left", fill="none", expand=False, padx=(3, 4))
 
     def _grip_press(self, e):
         self._grip_x0, self._grip_w0 = e.x_root, int(self.query_entry.cget("width"))
@@ -10427,15 +10427,7 @@ class App:
         ttk.Label(bar, textvariable=self.hk_var, foreground="#b4690e",
                   font=(FONT[0], fsz(9))).pack(side="left", padx=(0, 10))
         ttk.Label(bar, text=INTRO_LINE, foreground="#7a6a52", font=(FONT[0], fsz(9))).pack(side="left", padx=(0, 16))
-        ttk.Label(bar, text="분할 가로").pack(side="left")
-        for i, var in enumerate((self.cols_var, self.rows_var)):
-            if i == 1:
-                ttk.Label(bar, text="× 세로").pack(side="left")
-            sp = ttk.Spinbox(bar, from_=1, to=self.MAX_SPLIT, width=2, textvariable=var,
-                             command=self.apply_layout, justify="center")
-            sp.pack(side="left", padx=3)
-            sp.bind("<Return>", lambda e: self.apply_layout())
-            sp.bind("<FocusOut>", lambda e: self.apply_layout())
+        ttk.Label(bar, text="화면 분할").pack(side="left")
         for c, r in ((1, 1), (2, 1), (1, 2), (2, 2)):
             ttk.Button(bar, text=f"{c}×{r}", width=4,
                        command=lambda c=c, r=r: self.set_layout(c, r)).pack(side="left", padx=(6 if (c, r) == (1, 1) else 1, 0))
@@ -10477,11 +10469,7 @@ class App:
             notes.append("PDF 패키지 없음")
         if not SHELL_PREVIEW and sys.platform == "win32":
             notes.append("원래 모양 미리보기 불가(comtypes 없음)")
-        self.nav_var = tk.BooleanVar(value=bool(self.s.get("nav_pane", True)))
-        ttk.Checkbutton(bar, text="왼쪽 탐색창", variable=self.nav_var, command=self.toggle_nav).pack(side="left", padx=(12, 0))
-        self.preview_on_var = tk.BooleanVar(value=not self.s.get("preview_off", False))
-        ttk.Checkbutton(bar, text="미리보기", variable=self.preview_on_var,
-                        command=self.toggle_preview_on).pack(side="left", padx=(10, 0))
+        self.s["preview_off"] = False          # 미리보기 켜짐 고정 (체크 버튼 삭제)
         ttk.Label(bar, text="※ 인터넷에서 받은 파일은 먼저 직접 실행해 확인해야 안전합니다", foreground="#a05a00",
                   font=(FONT[0], fsz(9))).pack(side="left", padx=(6, 0))
         self.hint_var = tk.StringVar()
@@ -10503,7 +10491,7 @@ class App:
         """왼쪽 탐색창은 칸이 1개이고 켜져 있을 때만 보임"""
         for p in self.panes:
             p.set_compact(len(self.panes) == 1)
-        want = len(self.panes) == 1 and bool(self.s.get("nav_pane", True))
+        want = len(self.panes) == 1          # 칸이 1개면 왼쪽 탐색창 항상 표시
         if want and not self.nav_shown:
             self.main_pw.insert(0, self.nav, weight=0)
             self.nav_shown = True
