@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.80"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.81"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4404,18 +4404,18 @@ class SearchPane(tk.Frame):
         self.query_entry.bind("<Return>", lambda e: self.start(self.search_mode))
         self.query_entry.bind("<Escape>", lambda e: self.clear_search())
         # 비어 있을 때 보이는 안내 글
-        self.ph = tk.Label(self.query_entry, text="찾을 단어 입력 후 [파일명 검색] 또는 [본문 추가 검색]",
+        self.ph = tk.Label(self.query_entry, text="찾을 단어 입력 후 [파일명] · [본문 검색] · [폴더 검색]",
                            fg="#9a9a9a", bg="white", font=(FONT[0], fsz(10)), cursor="xterm")
         self.ph.bind("<Button-1>", lambda e: self.query_entry.focus_set())
         self.query_entry.bind("<FocusIn>", lambda e: self._placeholder(), add="+")
         self.query_entry.bind("<FocusOut>", lambda e: self._placeholder(), add="+")
         self.query_var.trace_add("write", lambda *a: self._placeholder())
         self.after_idle(self._placeholder)
-        self.name_btn = ttk.Button(r2, text="🔍 파일명 검색", command=lambda: self.start("name"))
+        self.name_btn = ttk.Button(r2, text="🔍 파일명", command=lambda: self.start("name"))
         self.name_btn.pack(side="left", padx=(4, 0))
         self.search_btn = ttk.Button(r2, text="📄 본문 추가 검색", style="Accent.TButton", command=lambda: self.start("body"))
         self.search_btn.pack(side="left", padx=(2, 0))
-        self.here_btn = ttk.Button(r2, text="📂 현재 폴더", command=lambda: self.start(None, here=True))
+        self.here_btn = ttk.Button(r2, text="📂 폴더 검색", command=lambda: self.start(None, here=True))
         self.here_btn.pack(side="left", padx=(2, 0))
         for w_, tip in ((self.here_btn, "지금 보고 있는 폴더 안에서만 찾기 (하위 폴더·전체·휴지통 설정은 무시). 파일명/본문은 마지막에 쓴 검색 방식"),):
             w_.bind("<Enter>", lambda e, t=tip: self.app.set_hint(t), add="+")
@@ -4429,13 +4429,6 @@ class SearchPane(tk.Frame):
         opts = st.get("opts", {})
         self.type_vars = {lb: tk.BooleanVar(value=types.get(lb, d)) for lb, _, d in TYPE_GROUPS}
         self.opt_vars = {k: tk.BooleanVar(value=opts.get(k, d)) for k, _, d in OPTION_LABELS}
-        for key, txt, tip in (("scope_all", "💻 전체", "컴퓨터 전체(모든 하드 드라이브)에서 찾기 — 특정 폴더 대신. 파일명·본문 검색 모두 적용"),
-                              ("scope_trash", "🗑 휴지통", "휴지통에서 찾기 (찾은 뒤 우클릭 → 원래 위치로 복원)")):
-            cb = ttk.Checkbutton(r2, text=txt, variable=self.opt_vars[key], style="Toolbutton",
-                                 command=self._scope_changed)
-            cb.pack(side="left", padx=(2, 0))
-            cb.bind("<Enter>", lambda e, t=tip: self.app.set_hint(t), add="+")
-            cb.bind("<Leave>", lambda e: self.app.set_hint(""), add="+")
         mb = ttk.Menubutton(r2, text="옵션")
         menu = tk.Menu(mb, tearoff=0)
         menu.add_command(label="파일 종류", state="disabled")
@@ -4598,16 +4591,16 @@ class SearchPane(tk.Frame):
             self._compact_pack()
             self.name_btn.configure(text="🔍 파일명")
             self.search_btn.configure(text="📄 본문 검색")
-            self.here_btn.configure(text="📂 현재")
+            self.here_btn.configure(text="📂 폴더")
             self._dir_btn_text()
         else:
             self.grip.pack_forget()
             self.r2.pack(in_=self._inner, fill="x", pady=(4, 4), after=self.r1)
             self.query_entry.configure(width=20)
             self.folder_cb.configure(width=20)
-            self.here_btn.configure(text="📂 현재 폴더")
+            self.here_btn.configure(text="📂 폴더 검색")
             self._compact_pack()
-            self.name_btn.configure(text="🔍 파일명 검색")
+            self.name_btn.configure(text="🔍 파일명")
             self.search_btn.configure(text="📄 본문 추가 검색")
             self._dir_btn_text()
 
