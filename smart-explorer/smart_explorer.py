@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.76"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.77"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5488,36 +5488,93 @@ class SearchPane(tk.Frame):
             if tgt:
                 m.add_command(label="📋 파일 이름 목록 복사 (확장자 포함)", command=lambda t=tgt: self.copy_names(t, True))
                 m.add_command(label="📋 파일 이름 목록 복사 (확장자 제외)", command=lambda t=tgt: self.copy_names(t, False))
+                m.add_command(label="📋 파일 목록 복사 — 하위 폴더·날짜 포함...", command=lambda t=tgt: self.name_list_dialog(t))
             m.add_command(label="새 폴더  (Ctrl+Shift+N)", command=self.new_folder)
             m.add_command(label="새로 고침  (F5)", command=self.refresh)
         m.tk_popup(e.x_root, e.y_root)
 
-    def copy_names(self, folder=None, ext=True):
-        """폴더 안의 파일 이름만 줄바꿈으로 이어 클립보드에 복사 → 엑셀(한 칸에 하나씩)·한글·메모장에 바로 붙여넣기"""
+    def copy_names(self, folder=None, ext=True, sub=False, date=False, header=False, rel=None):
+        """폴더 안의 파일 이름을 클립보드에 복사. 줄마다 파일 하나, 칸은 탭으로 나눔 → 엑셀에 붙이면 칸이 나뉨.
+        sub=하위 폴더까지, date=수정한 날짜 칸, 칸 순서: [하위 폴더] [파일 이름] [수정한 날짜]"""
         folder = folder or (self.cwd if self.mode == "browse" else None)
         if not folder or not os.path.isdir(folder):
             return
+        skip = {"thumbs.db", "desktop.ini"}
+        rows = []
         try:
-            names = [n for n in os.listdir(folder)
-                     if os.path.isfile(os.path.join(folder, n)) and not n.startswith("~$") and n.lower() != "thumbs.db"
-                     and n.lower() != "desktop.ini"]
+            for root_, dirs, files in os.walk(folder):
+                dirs[:] = sorted(d for d in dirs if not d.startswith("$")) if sub else []
+                relp = os.path.relpath(root_, folder)
+                relp = "" if relp == "." else relp
+                for n in files:
+                    if n.startswith("~$") or n.lower() in skip:
+                        continue
+                    full = os.path.join(root_, n)
+                    dt = ""
+                    if date:
+                        try:
+                            dt = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(full)))
+                        except OSError:
+                            dt = ""
+                    rows.append((relp, n if ext else os.path.splitext(n)[0], dt))
         except OSError as e:
             messagebox.showerror(APP_NAME, f"폴더를 읽을 수 없습니다.\n{e}")
             return
-        if not ext:
-            names = [os.path.splitext(n)[0] for n in names]
-        names.sort(key=lambda n: [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", n)])
-        if not names:
+        if not rows:
             self.status_var.set("이 폴더에는 파일이 없습니다.")
             return
+        nat = lambda t: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", t)]
+        rows.sort(key=lambda r: (nat(r[0]), nat(r[1])))
+        lines = []
+        for relp, n, dt in rows:
+            cols = ([relp] if sub else []) + [n] + ([dt] if date else [])
+            lines.append("\t".join(cols))
+        if header:
+            lines.insert(0, "\t".join((["하위 폴더"] if sub else []) + ["파일 이름"] + (["수정한 날짜"] if date else [])))
         try:
             self.clipboard_clear()
-            self.clipboard_append("\r\n".join(names))
+            self.clipboard_append("\r\n".join(lines))
             self.update()                                  # 프로그램을 닫아도 클립보드에 남도록
         except tk.TclError:
             pass
-        self.status_var.set(f"파일 이름 {len(names):,}개를 복사했습니다" + ("" if ext else " (확장자 제외)")
+        self.status_var.set(f"파일 {len(rows):,}개의 목록을 복사했습니다" + (" (하위 폴더 포함)" if sub else "")
                             + " — 엑셀·한글·메모장에 Ctrl+V 로 붙여넣으세요.")
+
+    def name_list_dialog(self, folder):
+        """파일 목록 복사 옵션 창"""
+        if not folder or not os.path.isdir(folder):
+            return
+        o = getattr(self.app, "name_opts", None) or {"ext": True, "sub": True, "date": True, "header": True}
+        win = tk.Toplevel(self)
+        win.title("파일 목록 복사")
+        win.transient(self.winfo_toplevel())
+        win.resizable(False, False)
+        fr = ttk.Frame(win, padding=14)
+        fr.pack()
+        ttk.Label(fr, text=folder, foreground="#555", wraplength=380).pack(anchor="w", pady=(0, 8))
+        vs = {k: tk.BooleanVar(value=o.get(k, True)) for k in ("sub", "ext", "date", "header")}
+        for k, t in (("sub", "하위 폴더의 파일까지 포함 (하위 폴더 이름은 별도 칸)"), ("ext", "파일 이름에 확장자 포함"),
+                     ("date", "수정한 날짜 칸 추가"), ("header", "맨 윗줄에 제목 줄(하위 폴더·파일 이름·수정한 날짜) 넣기")):
+            ttk.Checkbutton(fr, text=t, variable=vs[k]).pack(anchor="w", pady=1)
+        ttk.Label(fr, text="※ 칸은 탭으로 나뉘어 있어, 엑셀에 붙여넣으면 하위 폴더 / 파일 이름 / 날짜가 각각 다른 칸에 들어갑니다.",
+                  foreground="#777", wraplength=380).pack(anchor="w", pady=(8, 8))
+        bt = ttk.Frame(fr)
+        bt.pack(fill="x")
+
+        def go():
+            self.app.name_opts = {k: v.get() for k, v in vs.items()}
+            win.destroy()
+            self.copy_names(folder, ext=vs["ext"].get(), sub=vs["sub"].get(), date=vs["date"].get(), header=vs["header"].get())
+        ttk.Button(bt, text="복사", command=go).pack(side="right")
+        ttk.Button(bt, text="닫기", command=win.destroy).pack(side="right", padx=(0, 6))
+        win.bind("<Return>", lambda e: go())
+        win.bind("<Escape>", lambda e: win.destroy())
+        win.update_idletasks()
+        try:
+            win.geometry(f"+{self.winfo_rootx() + 60}+{self.winfo_rooty() + 60}")
+        except tk.TclError:
+            pass
+        win.grab_set()
 
     def _name_list_target(self):
         """우클릭한 곳이 폴더 안 빈 곳이면 이 폴더, 폴더 하나를 골랐으면 그 폴더"""
@@ -5549,6 +5606,7 @@ class SearchPane(tk.Frame):
             if tgt:
                 extras.append(("📋 파일 이름 목록 복사 (확장자 포함)", lambda t=tgt: self.copy_names(t, True)))
                 extras.append(("📋 파일 이름 목록 복사 (확장자 제외)", lambda t=tgt: self.copy_names(t, False)))
+                extras.append(("📋 파일 목록 복사 — 하위 폴더·날짜 포함...", lambda t=tgt: self.name_list_dialog(t)))
             if paths:
                 dirs = [self.hits[i]["path"] for i in self.tree.selection()
                         if i in self.hits and self.hits[i].get("is_dir") and self.hits[i].get("path")]
