@@ -82,7 +82,7 @@ from tkinter import messagebox
 # 설정
 # ─────────────────────────────────────────────────────────────
 APP_NAME = "스마트클립"
-APP_VERSION = "1.4.0"          # 배포할 때 여기만 올리면 깃허브가 자동으로 빌드·릴리스 (태그 smartclipboard-v버전)
+APP_VERSION = "1.4.1"          # 배포할 때 여기만 올리면 깃허브가 자동으로 빌드·릴리스 (태그 smartclipboard-v버전)
 
 MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, MOD_NOREPEAT = 0x1, 0x2, 0x4, 0x8, 0x4000
 HOTKEY_MODS = MOD_CONTROL | MOD_SHIFT      # 단축키 조합
@@ -387,7 +387,17 @@ SKIP_NAMES = {
     "DataObject", "OlePrivateData", "Ole Private Data",
     "Ole Clipboard Persist On Flush",
     "Link", "Link Source", "Link Source Descriptor", "ObjectLink", "OwnerLink",
+    # 엑셀이 "저장된 파일"로 열어 주어야 만들 수 있는 형식: 읽으면 엑셀이
+    # "''에 액세스할 수 없습니다" 창을 띄우므로 요청하지 않음 (붙여넣기는 다른 형식으로 충분)
+    "Embed Source", "Embedded Object", "Object Descriptor", "LinkSource", "LinkSourceDescriptor",
+    "Hyperlink",
 }
+SKIP_NAMES_LOWER = {n.lower() for n in SKIP_NAMES}
+
+
+def skip_by_name(key):
+    k = key.lower()
+    return k in SKIP_NAMES_LOWER or "embed" in k or k.startswith("link source")
 
 # 이 표시가 있으면 기록하지 않음 (비밀번호 관리자 등)
 EXCLUDE_NAMES = {"ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore"}
@@ -606,7 +616,7 @@ def read_clipboard(hwnd, honor_flags=True, max_format=MAX_FORMAT_BYTES, big_char
                 total += len(pre[key])
                 out.append((key, pre[key]))
                 continue
-            if f in SKIP_STD or 0x0200 <= f <= 0x03FF or key in SKIP_NAMES:
+            if f in SKIP_STD or 0x0200 <= f <= 0x03FF or skip_by_name(key):
                 continue
             if key == "CanIncludeInClipboardHistory":
                 continue
