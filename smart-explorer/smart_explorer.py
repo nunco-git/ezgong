@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.75"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.76"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5484,9 +5484,51 @@ class SearchPane(tk.Frame):
             m.add_command(label="경로 복사", command=self.copy_path)
         if browse:
             m.add_separator()
+            tgt = self._name_list_target()
+            if tgt:
+                m.add_command(label="📋 파일 이름 목록 복사 (확장자 포함)", command=lambda t=tgt: self.copy_names(t, True))
+                m.add_command(label="📋 파일 이름 목록 복사 (확장자 제외)", command=lambda t=tgt: self.copy_names(t, False))
             m.add_command(label="새 폴더  (Ctrl+Shift+N)", command=self.new_folder)
             m.add_command(label="새로 고침  (F5)", command=self.refresh)
         m.tk_popup(e.x_root, e.y_root)
+
+    def copy_names(self, folder=None, ext=True):
+        """폴더 안의 파일 이름만 줄바꿈으로 이어 클립보드에 복사 → 엑셀(한 칸에 하나씩)·한글·메모장에 바로 붙여넣기"""
+        folder = folder or (self.cwd if self.mode == "browse" else None)
+        if not folder or not os.path.isdir(folder):
+            return
+        try:
+            names = [n for n in os.listdir(folder)
+                     if os.path.isfile(os.path.join(folder, n)) and not n.startswith("~$") and n.lower() != "thumbs.db"
+                     and n.lower() != "desktop.ini"]
+        except OSError as e:
+            messagebox.showerror(APP_NAME, f"폴더를 읽을 수 없습니다.\n{e}")
+            return
+        if not ext:
+            names = [os.path.splitext(n)[0] for n in names]
+        names.sort(key=lambda n: [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", n)])
+        if not names:
+            self.status_var.set("이 폴더에는 파일이 없습니다.")
+            return
+        try:
+            self.clipboard_clear()
+            self.clipboard_append("\r\n".join(names))
+            self.update()                                  # 프로그램을 닫아도 클립보드에 남도록
+        except tk.TclError:
+            pass
+        self.status_var.set(f"파일 이름 {len(names):,}개를 복사했습니다" + ("" if ext else " (확장자 제외)")
+                            + " — 엑셀·한글·메모장에 Ctrl+V 로 붙여넣으세요.")
+
+    def _name_list_target(self):
+        """우클릭한 곳이 폴더 안 빈 곳이면 이 폴더, 폴더 하나를 골랐으면 그 폴더"""
+        if self.mode != "browse":
+            return None
+        sel = [self.hits[i] for i in self.tree.selection() if i in self.hits]
+        if not sel:
+            return self.cwd
+        if len(sel) == 1 and sel[0].get("is_dir"):
+            return sel[0]["path"]
+        return None
 
     def windows_menu(self, x, y, extended=False, own=False):
         """윈도우 탐색기 오른쪽 클릭 메뉴 그대로 (고른 파일 / 빈 곳이면 이 폴더의 메뉴).
@@ -5503,6 +5545,10 @@ class SearchPane(tk.Frame):
             extras = []
             if not paths:
                 extras.append(("📁 새 폴더  (Ctrl+Shift+N)", self.new_folder))
+            tgt = self._name_list_target()
+            if tgt:
+                extras.append(("📋 파일 이름 목록 복사 (확장자 포함)", lambda t=tgt: self.copy_names(t, True)))
+                extras.append(("📋 파일 이름 목록 복사 (확장자 제외)", lambda t=tgt: self.copy_names(t, False)))
             if paths:
                 dirs = [self.hits[i]["path"] for i in self.tree.selection()
                         if i in self.hits and self.hits[i].get("is_dir") and self.hits[i].get("path")]
