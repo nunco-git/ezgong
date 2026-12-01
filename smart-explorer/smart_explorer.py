@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.82"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.83"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4404,7 +4404,7 @@ class SearchPane(tk.Frame):
         self.query_entry.bind("<Return>", lambda e: self.start(self.search_mode))
         self.query_entry.bind("<Escape>", lambda e: self.clear_search())
         # 비어 있을 때 보이는 안내 글
-        self.ph = tk.Label(self.query_entry, text="찾을 단어 입력 후 [파일명] · [본문 검색] · [폴더 검색]",
+        self.ph = tk.Label(self.query_entry, text="찾을 단어 입력 후 [파일명] 또는 [본문 검색]  (지금 폴더 결과가 위에 나옴)",
                            fg="#9a9a9a", bg="white", font=(FONT[0], fsz(10)), cursor="xterm")
         self.ph.bind("<Button-1>", lambda e: self.query_entry.focus_set())
         self.query_entry.bind("<FocusIn>", lambda e: self._placeholder(), add="+")
@@ -4416,7 +4416,7 @@ class SearchPane(tk.Frame):
         self.search_btn = ttk.Button(r2, text="📄 본문 추가 검색", style="Accent.TButton", command=lambda: self.start("body"))
         self.search_btn.pack(side="left", padx=(2, 0))
         self.here_btn = ttk.Button(r2, text="📂 폴더 검색", command=lambda: self.start(None, here=True))
-        self.here_btn.pack(side="left", padx=(2, 0))
+        # (폴더 검색 버튼은 없앰: 일반 검색 결과에서 현재 폴더가 위쪽에 먼저 나옴)
         for w_, tip in ((self.here_btn, "지금 보고 있는 폴더 안에서만 찾기 (하위 폴더·전체·휴지통 설정은 무시). 파일명/본문은 마지막에 쓴 검색 방식"),):
             w_.bind("<Enter>", lambda e, t=tip: self.app.set_hint(t), add="+")
             w_.bind("<Leave>", lambda e: self.app.set_hint(""), add="+")
@@ -5188,6 +5188,11 @@ class SearchPane(tk.Frame):
         self.hits.clear()
         self.preview.clear()
         self._set_matches([])
+        self._tier_n = [0, 0]                           # 결과 위쪽 정렬: 0 = 지금 폴더 바로 안, 1 = 그 하위 폴더
+        try:
+            self._here_root = os.path.normcase(os.path.normpath(self.cwd or folder))
+        except Exception:
+            self._here_root = ""
         folder = scope if scope else os.path.normpath(folder)
         self.stop_event = threading.Event()
         self.q = queue.Queue()
@@ -5282,7 +5287,26 @@ class SearchPane(tk.Frame):
         h.setdefault("is_dir", False)
         self.hits[iid] = h
         ico = folder_icon(self.tree) if h["is_dir"] else file_icon(self.tree, h.get("path") or h["name"])
-        self.tree.insert("", "end", iid=iid, text=nm_text(h["name"]), image=ico or "", values=(h["name"], h["count"] or ("폴더" if h["is_dir"] else "이름"),
+        tier = 2
+        root_ = getattr(self, "_here_root", "")
+        if root_ and getattr(self, "_tier_n", None):
+            try:
+                f = os.path.normcase(os.path.normpath(h["folder"]))
+                if f == root_:
+                    tier = 0
+                elif f.startswith(root_.rstrip("\\/") + os.sep):
+                    tier = 1
+            except Exception:
+                pass
+        if tier == 0:
+            pos = self._tier_n[0]
+            self._tier_n[0] += 1
+        elif tier == 1:
+            pos = self._tier_n[0] + self._tier_n[1]
+            self._tier_n[1] += 1
+        else:
+            pos = "end"
+        self.tree.insert("", pos, iid=iid, text=nm_text(h["name"]), image=ico or "", values=(h["name"], h["count"] or ("폴더" if h["is_dir"] else "이름"),
                                                       h["mtime"], h["folder"]))
 
     def _sort_key(self, col, browse):
