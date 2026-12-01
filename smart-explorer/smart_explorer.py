@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.77"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.78"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5486,8 +5486,8 @@ class SearchPane(tk.Frame):
             m.add_separator()
             tgt = self._name_list_target()
             if tgt:
-                m.add_command(label="📋 파일 이름 목록 복사 (확장자 포함)", command=lambda t=tgt: self.copy_names(t, True))
                 m.add_command(label="📋 파일 이름 목록 복사 (확장자 제외)", command=lambda t=tgt: self.copy_names(t, False))
+                m.add_command(label="📋 파일 이름 목록 복사 (확장자 포함)", command=lambda t=tgt: self.copy_names(t, True))
                 m.add_command(label="📋 파일 목록 복사 — 하위 폴더·날짜 포함...", command=lambda t=tgt: self.name_list_dialog(t))
             m.add_command(label="새 폴더  (Ctrl+Shift+N)", command=self.new_folder)
             m.add_command(label="새로 고침  (F5)", command=self.refresh)
@@ -5533,7 +5533,7 @@ class SearchPane(tk.Frame):
             lines.insert(0, "\t".join((["하위 폴더"] if sub else []) + ["파일 이름"] + (["수정한 날짜"] if date else [])))
         try:
             self.clipboard_clear()
-            self.clipboard_append("\r\n".join(lines))
+            self.clipboard_append("\n".join(lines))          # (윈도우가 줄바꿈을 알아서 \r\n 으로 바꿔 줌 — \r\n 을 넣으면 한 줄씩 빈 줄이 생김)
             self.update()                                  # 프로그램을 닫아도 클립보드에 남도록
         except tk.TclError:
             pass
@@ -5544,7 +5544,7 @@ class SearchPane(tk.Frame):
         """파일 목록 복사 옵션 창"""
         if not folder or not os.path.isdir(folder):
             return
-        o = getattr(self.app, "name_opts", None) or {"ext": True, "sub": True, "date": True, "header": True}
+        o = getattr(self.app, "name_opts", None) or {"ext": False, "sub": True, "date": True, "header": True}
         win = tk.Toplevel(self)
         win.title("파일 목록 복사")
         win.transient(self.winfo_toplevel())
@@ -5552,7 +5552,7 @@ class SearchPane(tk.Frame):
         fr = ttk.Frame(win, padding=14)
         fr.pack()
         ttk.Label(fr, text=folder, foreground="#555", wraplength=380).pack(anchor="w", pady=(0, 8))
-        vs = {k: tk.BooleanVar(value=o.get(k, True)) for k in ("sub", "ext", "date", "header")}
+        vs = {k: tk.BooleanVar(value=o.get(k, k != "ext")) for k in ("sub", "ext", "date", "header")}
         for k, t in (("sub", "하위 폴더의 파일까지 포함 (하위 폴더 이름은 별도 칸)"), ("ext", "파일 이름에 확장자 포함"),
                      ("date", "수정한 날짜 칸 추가"), ("header", "맨 윗줄에 제목 줄(하위 폴더·파일 이름·수정한 날짜) 넣기")):
             ttk.Checkbutton(fr, text=t, variable=vs[k]).pack(anchor="w", pady=1)
@@ -5604,8 +5604,8 @@ class SearchPane(tk.Frame):
                 extras.append(("📁 새 폴더  (Ctrl+Shift+N)", self.new_folder))
             tgt = self._name_list_target()
             if tgt:
-                extras.append(("📋 파일 이름 목록 복사 (확장자 포함)", lambda t=tgt: self.copy_names(t, True)))
                 extras.append(("📋 파일 이름 목록 복사 (확장자 제외)", lambda t=tgt: self.copy_names(t, False)))
+                extras.append(("📋 파일 이름 목록 복사 (확장자 포함)", lambda t=tgt: self.copy_names(t, True)))
                 extras.append(("📋 파일 목록 복사 — 하위 폴더·날짜 포함...", lambda t=tgt: self.name_list_dialog(t)))
             if paths:
                 dirs = [self.hits[i]["path"] for i in self.tree.selection()
