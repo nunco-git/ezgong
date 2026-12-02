@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.84"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.85"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5981,8 +5981,19 @@ class SearchPane(tk.Frame):
         row = self.tree.identify_row(e.y)
         if row:
             col = self.tree.identify_column(e.x)
-            if col != "#0" or e.x < self._text_end(row):
-                return False                 # 파일·폴더를 누른 것 → 끌어 옮기기 쪽
+            if col == "#0" and e.x < self._text_end(row):
+                return False                 # 파일·폴더 이름 글자를 누른 것 → 끌어 옮기기 쪽
+            # 이름 오른쪽 빈 곳이나 날짜·크기·종류 칸을 누른 것 → 사각형 선택 (탐색기와 같음). 누른 줄은 바로 선택
+            if e.state & 0x5:
+                cur = list(self.tree.selection())
+                if row in cur:
+                    cur.remove(row)
+                else:
+                    cur.append(row)
+                self.tree.selection_set(cur)
+            else:
+                self.tree.selection_set(row)
+            self.tree.focus(row)
         rows = self.tree.get_children()
         if not rows:
             return False
@@ -5995,7 +6006,7 @@ class SearchPane(tk.Frame):
         a = first + (e.y - hh) / rh
         add = bool(e.state & 0x5)            # Ctrl/Shift = 기존 선택에 더하기
         base = tuple(self.tree.selection()) if add else ()
-        if not add:
+        if not add and not row:
             self.tree.selection_set(())
         self._mq = {"a": a, "x0": e.x, "hh": hh, "rh": rh, "base": base, "last": None, "on": False, "y": e.y}
         self.tree.focus_set()
