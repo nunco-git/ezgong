@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.92"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.93"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4394,6 +4394,9 @@ class SearchPane(tk.Frame):
         self.preview_hidden = st.get("preview_hidden", False)
         self.pv_btn = ttk.Button(r1, text="", command=self.toggle_preview)
         self.pv_btn.pack(side="left", padx=(2, 0))
+        self.hl = ttk.Frame(r1)                      # 왼쪽: 주소 (목록 폭)
+        self.hr = ttk.Frame(r1)                      # 오른쪽: 폴더 선택·숨기기 버튼 (미리보기 폭)
+        self.after_idle(self._compact_pack)           # 검색줄까지 다 만든 뒤에 정렬
         self.after_idle(lambda: self.apply_pin(quiet=True))
 
         r2 = ttk.Frame(inner)
@@ -4581,48 +4584,40 @@ class SearchPane(tk.Frame):
             self.ph.place_forget()
 
     def set_compact(self, on):
-        """칸이 1개일 때: 폴더 위치 뒤에 검색줄을 붙여 한 줄로. 2칸 이상이면 원래대로 두 줄"""
+        """(예전: 칸이 1개일 때 검색줄을 위 한 줄에 합침) 지금은 검색줄이 늘 따로 한 줄. 칸 수가 바뀌면 위쪽 줄만 다시 정렬"""
         on = bool(on)
         if on == self._compact:
             return
         self._compact = on
-        self.r2.pack_forget()
-        if on:
-            self.query_entry.configure(width=self.query_w)
-            self.folder_cb.configure(width=20)
-            self._compact_pack()
-            self.name_btn.configure(text="🔍 파일명")
-            self.search_btn.configure(text="📄 본문 검색")
-            self.here_btn.configure(text="📂 폴더")
-            self._dir_btn_text()
-        else:
-            self.grip.pack_forget()
-            self.r2.pack(in_=self._inner, fill="x", pady=(4, 4), after=self.r1)
-            self.query_entry.configure(width=20)
-            self.folder_cb.configure(width=20)
-            self.here_btn.configure(text="📂 폴더 검색")
-            self._compact_pack()
-            self.name_btn.configure(text="🔍 파일명")
-            self.search_btn.configure(text="📄 본문 추가 검색")
-            self._dir_btn_text()
+        self._compact_pack()
 
     def _compact_pack(self):
-        """위쪽 한 줄 순서: ◀ ⬆ [주소(길게)] [폴더…] [폴더 숨기기] [미리보기 숨기기] [📌 고정] | [검색 + 버튼]
-        (주소와 그 관련 버튼이 한 쌍으로 붙어 다니고, 검색은 맨 오른쪽)"""
+        """위쪽 줄: 왼쪽 = [◀ ⬆ 폴더 주소] (아래 목록 폭과 같음) · 오른쪽 = [폴더 선택·폴더 숨기기·미리보기 숨기기] (아래 미리보기 폭과 같음)
+        검색줄은 그 아래 한 줄"""
         first = self.pin_label if self.pinned_var.get() else self.folder_cb
-        for w in (self.folder_cb, self.pin_label, self.browse_btn, self.dir_btn, self.pv_btn,
-                  self.grip):
+        for w in (self.back_btn, self.up_btn, self.folder_cb, self.pin_label, self.browse_btn, self.dir_btn, self.pv_btn,
+                  self.grip, self.r2):
             w.pack_forget()
-        if self._compact:
-            self.r2.pack_forget()
-        if self._compact:       # 검색줄을 먼저 오른쪽에 확보해야 창이 좁아도 버튼이 잘리지 않음
-            self.r2.pack(in_=self.r1, side="right", fill="none", expand=False, padx=(3, 4))
-            self.grip.pack(in_=self.r1, side="right", fill="y", padx=(6, 0))
-        first.pack(in_=self.r1, side="left", fill="x", expand=True, **({"ipady": 2} if first is self.pin_label else {}))
-        self.browse_btn.pack(in_=self.r1, side="left", padx=(4, 0))
-        self.dir_btn.pack(in_=self.r1, side="left", padx=(2, 0))
-        self.pv_btn.pack(in_=self.r1, side="left", padx=(2, 0))
-        self.sync_header()
+        self.hr.pack_forget()
+        self.hl.pack_forget()
+        self.hr.pack(in_=self.r1, side="right")
+        self.hl.pack(in_=self.r1, side="left", fill="x", expand=True)
+        self.back_btn.pack(in_=self.hl, side="left")
+        self.up_btn.pack(in_=self.hl, side="left", padx=(2, 4))
+        first.pack(in_=self.hl, side="left", fill="x", expand=True, **({"ipady": 2} if first is self.pin_label else {}))
+        self.browse_btn.pack(in_=self.hr, side="left", padx=(4, 0))
+        self.dir_btn.pack(in_=self.hr, side="left", padx=(2, 0))
+        self.pv_btn.pack(in_=self.hr, side="left", padx=(2, 0))
+        for w in (self.back_btn, self.up_btn, first, self.browse_btn, self.dir_btn, self.pv_btn):
+            w.lift()
+        self.r2.pack(in_=self._inner, fill="x", pady=(4, 4), after=self.r1)
+        self.query_entry.configure(width=20)
+        self.folder_cb.configure(width=20)
+        self.name_btn.configure(text="🔍 파일명")
+        self.search_btn.configure(text="📄 본문 추가 검색")
+        self._dir_btn_text()
+        self._hdr_rw = None
+        self.after_idle(self.sync_header)
 
     def _grip_press(self, e):
         self._grip_x0, self._grip_w0 = e.x_root, int(self.query_entry.cget("width"))
@@ -4646,17 +4641,23 @@ class SearchPane(tk.Frame):
             paned.bind(ev, lambda e: self.after_idle(self.sync_header), add="+")
 
     def sync_header(self):
-        """미리보기가 목록 오른쪽에 있을 때, 위쪽 폴더 경로·검색줄이 목록 폭에 맞게 줄어듦 (경계를 끌면 같이 움직임)"""
+        """미리보기가 목록 오른쪽에 있을 때, 위쪽 [폴더 주소]는 목록 폭에, [폴더 선택 … 미리보기 숨기기]는 미리보기 폭에 맞춤.
+        (목록·미리보기 경계를 끌면 위쪽도 같이 움직임)"""
         try:
             rw = 0
             if self.side_preview and not self.preview_hidden and str(self.bf) in self.paned.panes():
                 rw = max(0, self.paned.winfo_width() - self.paned.sashpos(0))
-            if getattr(self, "_hdr_rw", None) == rw:
+            need = sum(w.winfo_reqwidth() for w in (self.browse_btn, self.dir_btn, self.pv_btn)) + 14
+            width = max(rw, need) if rw else 0
+            if getattr(self, "_hdr_rw", None) == width:
                 return
-            self._hdr_rw = rw
-            ws = [self.tabbar, self.r1] + ([] if self._compact else [self.r2])
-            for w in ws:
-                w.pack_configure(padx=(0, rw))
+            self._hdr_rw = width
+            if width:
+                self.hr.configure(width=width, height=max(self.browse_btn.winfo_reqheight(), 1))
+                self.hr.pack_propagate(False)
+            else:
+                self.hr.pack_propagate(True)
+                self.hr.configure(width=1, height=1)
         except Exception:
             pass
 
