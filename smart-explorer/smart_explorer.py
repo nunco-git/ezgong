@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.91"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.92"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -2625,6 +2625,11 @@ class PreviewPanel(ttk.Frame):
             self.body.place(relx=0, rely=0, relwidth=1, relheight=1, width=0)
             return
         aw, ah = self._ad_size()
+        if getattr(self, "ad_only", False):               # 광고만 보임 (미리보기 없음)
+            self.body.place_forget()
+            self.side.place(relx=0, rely=0, relwidth=1, relheight=1)
+            self.adbox.place(relx=0.5, rely=0.5, anchor="center", width=aw, height=ah)
+            return
         self.body.place(relx=0, rely=0, relwidth=1, width=-(aw + AD_GAP), relheight=1)
         self.side.place(relx=1, x=-aw, rely=0, width=aw, relheight=1)
         self.adbox.place(relx=0, rely=1, y=-ah, relwidth=1, height=ah)
@@ -4379,19 +4384,16 @@ class SearchPane(tk.Frame):
         self.pin_label = tk.Label(r1, textvariable=self.pin_text, anchor="w", bg="#fff4cc", fg="#5a4500",
                                   font=(FONT[0], fsz(10), "bold"), padx=6, relief="solid", borderwidth=1)
         self.pin_label.bind("<Double-1>", lambda e: self.navigate(self.folder_var.get()))
-        self.browse_btn = ttk.Button(r1, text="폴더…", width=6, command=self.browse)
+        self.browse_btn = ttk.Button(r1, text="폴더 선택", command=self.browse)
         self.browse_btn.pack(side="left", padx=(4, 0))
         self.hide_dirs = bool(self.tabs[self.tab_i].get("hide"))      # 목록에서 폴더 숨기기 (파일만 보기) — 탭마다 따로
         self.dir_btn = ttk.Button(r1, text="", command=self.toggle_dirs)
         self.dir_btn.pack(side="left", padx=(2, 0))
         self._dir_btn_text()
-        self.pinned_var = tk.BooleanVar(value=st.get("pinned", False))
-        self.pin_btn = ttk.Checkbutton(r1, text="📌 고정", variable=self.pinned_var, style="Toolbutton",
-                                       command=self.apply_pin)
+        self.pinned_var = tk.BooleanVar(value=False)          # 폴더 고정 기능은 없앰 (버튼 삭제)
         self.preview_hidden = st.get("preview_hidden", False)
         self.pv_btn = ttk.Button(r1, text="", command=self.toggle_preview)
-        self.pv_btn.pack(side="left", padx=(2, 0))     # 미리보기 숨기기 → 📌 고정 순서
-        self.pin_btn.pack(side="left", padx=(2, 0))
+        self.pv_btn.pack(side="left", padx=(2, 0))
         self.after_idle(lambda: self.apply_pin(quiet=True))
 
         r2 = ttk.Frame(inner)
@@ -4559,7 +4561,7 @@ class SearchPane(tk.Frame):
                 "tabs": [t["cwd"] for t in self.tabs], "tab_i": self.tab_i,
                 "tab_hide": [bool(t.get("hide")) for t in self.tabs],
                 "search_mode": self.search_mode, "query_w": self.query_w, "qw2": True,
-                "pinned": self.pinned_var.get(), "cwd": self.cwd or "", "preview_hidden": self.preview_hidden,
+                "pinned": self.pinned_var.get(), "cwd": self.cwd or "", "preview_hidden": getattr(self, "_pv_saved", None) if getattr(self, "_pv_saved", None) is not None else self.preview_hidden,
                 "hide_dirs": self.hide_dirs,
                 "sash_side": (self._sash_pos() if self.side_preview else self._sashes.get("side")),
                 "fit": self.preview.fit_mode, "zoom": self.preview.zoom,
@@ -4608,7 +4610,7 @@ class SearchPane(tk.Frame):
         """위쪽 한 줄 순서: ◀ ⬆ [주소(길게)] [폴더…] [폴더 숨기기] [미리보기 숨기기] [📌 고정] | [검색 + 버튼]
         (주소와 그 관련 버튼이 한 쌍으로 붙어 다니고, 검색은 맨 오른쪽)"""
         first = self.pin_label if self.pinned_var.get() else self.folder_cb
-        for w in (self.folder_cb, self.pin_label, self.browse_btn, self.dir_btn, self.pv_btn, self.pin_btn,
+        for w in (self.folder_cb, self.pin_label, self.browse_btn, self.dir_btn, self.pv_btn,
                   self.grip):
             w.pack_forget()
         if self._compact:
@@ -4620,7 +4622,7 @@ class SearchPane(tk.Frame):
         self.browse_btn.pack(in_=self.r1, side="left", padx=(4, 0))
         self.dir_btn.pack(in_=self.r1, side="left", padx=(2, 0))
         self.pv_btn.pack(in_=self.r1, side="left", padx=(2, 0))
-        self.pin_btn.pack(in_=self.r1, side="left", padx=(2, 0))
+        self.sync_header()
 
     def _grip_press(self, e):
         self._grip_x0, self._grip_w0 = e.x_root, int(self.query_entry.cget("width"))
@@ -4640,6 +4642,23 @@ class SearchPane(tk.Frame):
     def _bind_paned(self, paned):
         paned.bind("<ButtonRelease-1>", lambda e: self.after(10, self.clamp_sash), add="+")
         paned.bind("<Configure>", lambda e: self.after(10, self.clamp_sash), add="+")
+        for ev in ("<ButtonRelease-1>", "<B1-Motion>", "<Configure>"):      # 폴더 경로·검색줄 폭이 목록 폭을 따라감
+            paned.bind(ev, lambda e: self.after_idle(self.sync_header), add="+")
+
+    def sync_header(self):
+        """미리보기가 목록 오른쪽에 있을 때, 위쪽 폴더 경로·검색줄이 목록 폭에 맞게 줄어듦 (경계를 끌면 같이 움직임)"""
+        try:
+            rw = 0
+            if self.side_preview and not self.preview_hidden and str(self.bf) in self.paned.panes():
+                rw = max(0, self.paned.winfo_width() - self.paned.sashpos(0))
+            if getattr(self, "_hdr_rw", None) == rw:
+                return
+            self._hdr_rw = rw
+            ws = [self.tabbar, self.r1] + ([] if self._compact else [self.r2])
+            for w in ws:
+                w.pack_configure(padx=(0, rw))
+        except Exception:
+            pass
 
     def _span(self):
         return self.paned.winfo_width() if self.side_preview else self.paned.winfo_height()
@@ -4674,6 +4693,8 @@ class SearchPane(tk.Frame):
         if frac:
             self.after(150, lambda: self._set_sash(frac))
         self.schedule_preview(80)
+        self._hdr_rw = None
+        self.after(200, self.sync_header)
 
     def _sash_pos(self):
         try:
@@ -5386,8 +5407,28 @@ class SearchPane(tk.Frame):
         except Exception:
             pass
 
+    def force_list_only(self, on):
+        """칸이 2개 이상일 때 광고 칸이 아닌 칸: 미리보기를 자동으로 숨기고 목록만 보임 (1칸으로 돌아오면 원래대로)"""
+        if on:
+            if getattr(self, "_pv_saved", None) is None:
+                self._pv_saved = self.preview_hidden
+            self.preview_hidden = True
+            self.apply_preview_visible(save=False)
+            try:
+                self.pv_btn.state(["disabled"])
+            except Exception:
+                pass
+        elif getattr(self, "_pv_saved", None) is not None:
+            self.preview_hidden = self._pv_saved
+            self._pv_saved = None
+            self.apply_preview_visible(save=False)
+            try:
+                self.pv_btn.state(["!disabled"])
+            except Exception:
+                pass
+
     def toggle_preview(self):
-        if getattr(self, "is_ad_pane", False):
+        if getattr(self, "is_ad_pane", False) or getattr(self, "_pv_saved", None) is not None:
             return
         self.preview_hidden = not self.preview_hidden
         self.apply_preview_visible()
@@ -5408,12 +5449,14 @@ class SearchPane(tk.Frame):
                 self.paned.add(self.bf, weight=3)
                 self.schedule_preview(50)
             self.pv_btn.configure(text="◧ 미리보기 숨기기")
+        self._hdr_rw = None
+        self.after(50, self.sync_header)
         if save:
             self.app.schedule_save()
 
     def load_preview(self):
         self.preview_job = None
-        if self.preview_hidden:
+        if self.preview_hidden or getattr(self.preview, "ad_only", False):
             return
         h = self.current()
         try:
@@ -9595,10 +9638,8 @@ GUIDE = [
      "· 엑셀·CSV는 표로, 압축파일은 안의 파일 목록과 각 파일 미리보기로 보여 줍니다.\n"
      "· 한글(HWP·HWPX) 파일은 1쪽 미리보기를 지원합니다.\n"
      "· '일치한 문장' 탭에서 검색어가 들어 있는 부분만 모아 볼 수 있습니다."),
-    ("📌 폴더 고정",
-     "칸마다 자주 쓰는 폴더를 고정해 두면, 그 칸은 늘 그 폴더에서 검색합니다. 프로그램을 껐다 켜도 유지됩니다."),
     ("🪟 화면 분할",
-     "위쪽에서 가로×세로 칸 수(최대 4×4)를 고르세요. 칸 사이 경계선이나 파란 손잡이를 끌어 크기를 조절하고, "
+     "위쪽에서 1×1 · 2×1 · 2×2 중에서 고르세요. 칸이 2개 이상이면 미리보기는 자동으로 숨고(광고 칸만 광고가 보임) 파일 목록만 나옵니다. 칸 사이 경계선이나 파란 손잡이를 끌어 크기를 조절하고, "
      "경계선을 더블클릭하면 같은 크기로 돌아갑니다."),
     ("◧ 미리보기 위치",
      "칸이 1개일 때는 미리보기가 목록 오른쪽에 나오고, 칸을 2개 이상으로 나누면 목록 아래로 옵니다.\n"
@@ -10560,18 +10601,12 @@ class App:
                   font=(FONT[0], fsz(9))).pack(side="left", padx=(0, 10))
         ttk.Label(bar, text=INTRO_LINE, foreground="#7a6a52", font=(FONT[0], fsz(9))).pack(side="left", padx=(0, 16))
         ttk.Label(bar, text="화면 분할").pack(side="left")
-        for c, r in ((1, 1), (2, 1), (1, 2), (2, 2)):
+        for c, r in ((1, 1), (2, 1), (2, 2)):
             ttk.Button(bar, text=f"{c}×{r}", width=4,
                        command=lambda c=c, r=r: self.set_layout(c, r)).pack(side="left", padx=(6 if (c, r) == (1, 1) else 1, 0))
         self.SPLIT_MODES = {"rows": "줄마다 따로", "cols": "열마다 따로"}
         self.split_mode = lay.get("split_mode", "rows")
         self.split_var = tk.StringVar(value=self.SPLIT_MODES.get(self.split_mode, self.SPLIT_MODES["rows"]))
-        ttk.Label(bar, text="  경계").pack(side="left")
-        sm = ttk.Combobox(bar, textvariable=self.split_var, state="readonly", width=11,
-                          values=list(self.SPLIT_MODES.values()))
-        sm.pack(side="left", padx=(4, 0))
-        sm.bind("<<ComboboxSelected>>", lambda e: self.set_split_mode(
-            next(k for k, v in self.SPLIT_MODES.items() if v == self.split_var.get())))
         self._logo = smartgong_logo(bar)
         if self._logo is not None:                     # 스마트공 로고 (누르면 smartgong.kr)
             series = ttk.Label(bar, image=self._logo, cursor="hand2")
@@ -10638,10 +10673,16 @@ class App:
         """광고 자리: 칸이 1개이고 왼쪽 탐색창이 보이면 탐색창 아래, 아니면 맨 오른쪽 아래 칸의 미리보기 옆"""
         in_nav = self.nav_shown
         self.nav.set_ad(in_nav)
+        multi = len(self.panes) > 1
         for i, p in enumerate(self.panes):
             last = (i == len(self.panes) - 1) and not in_nav
+            p.preview.ad_only = bool(multi and last)          # 칸이 여럿이면 광고 칸의 미리보기 자리에는 광고만
             p.preview.set_ad(last)
+            p.preview._layout_ad()
             p.set_ad_pane(last)
+            p.force_list_only(multi and not last)
+            if multi and last:
+                p.preview.clear()
             p.after(50, p.clamp_sash)
         if in_nav:
             self.root.after(80, self._nav_width)
