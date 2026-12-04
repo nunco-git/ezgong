@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.85"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.86"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -8604,16 +8604,37 @@ class AlarmPopup:
 
 def _repeat_text(a):
     r = a.get("rep", "none")
-    return {"none": "", "daily": "   [매일]", "weekdays": "   [평일]", "weekly": "   [매주]", "monthly": "   [매월]",
+    return {"none": "", "daily": "   [매일]", "weekdays": "   [평일]", "weekly": "   [매주]", "monthly": "   [매월]", "monthly_prev": "   [매월·휴일이면 전일]",
             "interval": f"   [{a.get('every_min', 30)}분마다]"}.get(r, "")
 
 
-def _next_repeat(a, now):
+def _prev_workday(d, hol_alarm):
+    """d 가 주말·공휴일이면 가장 가까운 앞의 평일로"""
+    from datetime import timedelta
+    for _ in range(15):
+        if not is_holiday(d, hol_alarm or {}):
+            break
+        d -= timedelta(days=1)
+    return d
+
+
+def _next_repeat(a, now, hol_alarm=None):
     """반복 알람의 다음 울릴 시각(now 이후). 시각(시:분)은 그대로 유지"""
     import calendar
     from datetime import timedelta
     rep = a.get("rep", "none")
     t = datetime.fromtimestamp(a["at"])
+    if rep == "monthly_prev":                    # 매월 같은 날, 그날이 휴일이면 앞의 평일
+        dom = int(a.get("dom") or t.day)
+        y, m = t.year, t.month
+        for _ in range(30):
+            d = datetime(y, m, min(dom, calendar.monthrange(y, m)[1]))
+            d = _prev_workday(d, hol_alarm)
+            ts = datetime(d.year, d.month, d.day, t.hour, t.minute).timestamp()
+            if ts > now:
+                return ts
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        return None
     if rep == "interval":
         iv = max(1, int(a.get("every_min", 30))) * 60
         k = int((now - a["at"]) // iv) + 1
@@ -8776,7 +8797,8 @@ class SimpleAlarmDialog:
         center_on(w, app.root)
 
     REPEATS = {"한 번만": "none", "매일": "daily", "평일만 (월~금)": "weekdays", "매주 같은 요일": "weekly",
-               "매월 같은 날": "monthly", "일정 간격마다": "interval"}
+               "매월 같은 날": "monthly", "매월 같은 날 (휴일이면 전일)": "monthly_prev",
+               "일정 간격마다": "interval"}
 
     def _rep_changed(self):
         for w_ in (self.ev_sp, self.ev_cb, self.ev_lbl):
@@ -8853,6 +8875,14 @@ class SimpleAlarmDialog:
                 messagebox.showwarning(APP_NAME, "반복 간격을 숫자로 넣어 주세요.", parent=self.win)
                 return
             item["every_min"] = n * (60 if self.ev_unit.get() == "시간" else 1)
+        if rep == "monthly_prev":                                # 기준 날짜(일)를 기억해 두고, 휴일이면 앞의 평일로
+            item["dom"] = datetime.fromtimestamp(at).day
+            d0 = datetime.fromtimestamp(at)
+            d1 = _prev_workday(d0.date(), self.app.alarm)
+            at2 = datetime(d1.year, d1.month, d1.day, d0.hour, d0.minute).timestamp()
+            if at2 <= now:
+                at2 = _next_repeat(dict(item, at=at), now, self.app.alarm) or at
+            item["at"] = at = at2
         if rep == "weekdays":                                    # 시작일이 주말이면 월요일로
             d0 = datetime.fromtimestamp(at)
             if d0.weekday() >= 5:
@@ -11098,7 +11128,7 @@ class App:
                 keep = [a for a in self.s["simple_alarms"] if a not in due]
                 for a in due:
                     late = now - a["at"]
-                    nxt = _next_repeat(a, now) if a.get("rep", "none") != "none" else None
+                    nxt = _next_repeat(a, now, self.alarm) if a.get("rep", "none") != "none" else None
                     if nxt:                                         # 반복 알람은 다음 시각으로 옮겨 계속 둠
                         keep.append(dict(a, at=nxt))
                     if late < 12 * 3600:                            # 너무 오래 지난 건 울리지 않음
