@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.87"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.88"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -11233,7 +11233,7 @@ class App:
         new = base[0] + "_update" + base[1]
         if not os.access(os.path.dirname(exe), os.W_OK):
             messagebox.showwarning(APP_NAME, "이 프로그램이 있는 폴더에 쓸 수 없어 자동 업데이트를 못 합니다.\n"
-                                   "[새 버전 내려받기]로 받아 직접 바꿔 주세요.", parent=w)
+                                   "smartgong.kr 에서 새 파일을 받아 직접 바꿔 주세요.", parent=w)
             return
         btn.configure(state="disabled")
         status.set("내려받는 중… (잠시만 기다려 주세요)")
@@ -11265,7 +11265,7 @@ class App:
             if err:
                 btn.configure(state="normal")
                 status.set("")
-                messagebox.showerror(APP_NAME, f"자동 업데이트에 실패했습니다.\n{err}\n\n[새 버전 내려받기]로 직접 받아 주세요.", parent=w)
+                messagebox.showerror(APP_NAME, f"자동 업데이트에 실패했습니다.\n{err}\n\nsmartgong.kr 에서 새 파일을 직접 받아 주세요.", parent=w)
                 try:
                     os.remove(new)
                 except OSError:
@@ -11308,31 +11308,16 @@ class App:
             tx.insert("1.0", info["notes"])
             tx.configure(state="disabled")
             tx.pack(fill="both", expand=True)
-        ttk.Label(f, text="[⚡ 자동 업데이트] → 열린 창을 모두 닫고, 지금 쓰는 파일 자리에 새 버전을 덮어쓴 뒤 다시 실행합니다.\n\n"
-                          "직접 바꾸려면 [새 버전 내려받기] → 받은 SmartExplorer.exe 로 바꾸는 방법\n"
-                          "  ① 스마트탐색기를 완전히 종료합니다 (오른쪽 아래 트레이 아이콘 우클릭 → 종료)\n"
-                          "  ② 내려받은 SmartExplorer.exe 를 지금 쓰는 파일 자리에 덮어쓰거나 바꿔 넣습니다\n"
-                          "  ③ 다시 실행합니다  (설정·즐겨찾기는 그대로 이어집니다)\n"
-                          "※ smartgong.kr 또는 깃허브 공식 릴리스에서 받은 파일만 실행하세요.",
+        ttk.Label(f, text="[⚡ 자동 업데이트]를 누르면 열린 창을 모두 닫고, 지금 쓰는 파일 자리에 새 버전을 덮어쓴 뒤 다시 실행합니다.\n"
+                          "(설정·즐겨찾기는 그대로 이어집니다. 창을 닫으면 나중에 할 수 있습니다.)",
                   foreground="#b0412b", justify="left").pack(anchor="w", pady=(8, 0))
         bf = ttk.Frame(f)
         bf.pack(fill="x", pady=(10, 0))
 
-        def skip():
-            self.s["update_skip"] = info["version"]
-            self.schedule_save()
-            self._show_update_badge()
-            w.destroy()
         upd_status = tk.StringVar()
         ab = ttk.Button(bf, text="⚡ 자동 업데이트", style="Accent.TButton")
         ab.configure(command=lambda: self.auto_update(info, w, ab, upd_status))
         ab.pack(side="right", padx=4)
-        ttk.Button(bf, text="나중에", command=w.destroy).pack(side="right")
-        ttk.Button(bf, text="이 버전 건너뛰기", command=skip).pack(side="right", padx=4)
-        ttk.Button(bf, text="깃허브에서 보기",
-                   command=lambda: (__import__("webbrowser").open(info["url"]), w.destroy())).pack(side="right", padx=4)
-        ttk.Button(bf, text="새 버전 내려받기",
-                   command=lambda: (__import__("webbrowser").open(DOWNLOAD_URL), w.destroy())).pack(side="right")
         ttk.Label(f, textvariable=upd_status, foreground="#2b6cb0").pack(anchor="w")
         center_on(w, self.root)
 
