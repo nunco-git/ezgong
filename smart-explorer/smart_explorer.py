@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.97"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.98"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -7368,7 +7368,7 @@ DEFAULT_ALARM = {
     "tts_repeat": 2,             # 음성 반복 횟수
     "song_on": False,            # 노래 파일 재생
     "song": "",                  # 노래 파일 경로
-    "open_insarang": False,      # 알람이 울릴 때 인사랑도 함께 열기
+    "open_insarang": True,      # 알람이 울릴 때 인사랑도 함께 열기
     "open_record": True,         # 인사랑이 열리면 '초과근무기록' 버튼을 눌러 팝업까지 자동으로 띄우기 (시험 기능)
     "extra_holidays": "",        # 추가 휴일 (예: 2026-12-31, 2027-01-01)
 }
@@ -9097,7 +9097,7 @@ class AlarmDialog:
         self.tts_rep = tk.StringVar(value=str(a.get("tts_repeat", 2)))
         self.song_on = tk.BooleanVar(value=a.get("song_on", False))
         self.song = tk.StringVar(value=a.get("song", ""))
-        self.open_ins = tk.BooleanVar(value=a.get("open_insarang", False))
+        self.open_ins = tk.BooleanVar(value=a.get("open_insarang", True))
         r1 = ttk.Frame(vf)
         r1.pack(fill="x")
         ttk.Checkbutton(r1, text="알림 글을 음성으로 읽어주기", variable=self.tts).pack(side="left")
@@ -10678,7 +10678,7 @@ class App:
         self.update_var = tk.StringVar(value="")
         self.update_slot = ttk.Frame(bar)                 # 새 버전이 있을 때만 [업데이트 필요] 버튼이 나타남
         self.update_slot.pack(side="right", padx=(0, 10))
-        self.update_btn = tk.Button(self.update_slot, text="업데이트 필요", command=self.show_update,
+        self.update_btn = tk.Button(self.update_slot, text="업데이트 필요", command=self.quick_update,
                                     bg="#e8590c", fg="white", activebackground="#c44a07", activeforeground="white",
                                     relief="flat", bd=0, padx=10, pady=2, cursor="hand2",
                                     font=(FONT[0], fsz(10), "bold"))
@@ -11387,28 +11387,104 @@ class App:
         except Exception:
             pass
 
+    def update_fallback(self, reason=""):
+        """자동 업데이트가 안 될 때(10초 넘게 진행이 없거나 실패): 직접 받을 수 있는 창"""
+        old = getattr(self, "_upd_fb", None)
+        try:
+            if old is not None and old.winfo_exists():
+                old.lift()
+                return
+        except tk.TclError:
+            pass
+        w = tk.Toplevel(self.root)
+        self._upd_fb = w
+        w.title("업데이트 파일 받기")
+        w.transient(self.root)
+        f = ttk.Frame(w, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="자동 업데이트가 진행되지 않습니다.", font=(FONT[0], fsz(12), "bold")).pack(anchor="w")
+        if reason:
+            ttk.Label(f, text=reason, foreground="#b0412b", wraplength=420, justify="left").pack(anchor="w", pady=(6, 0))
+        ttk.Label(f, text="아래 버튼으로 새 파일을 받아서, 지금 쓰는 SmartExplorer.exe 자리에 바꿔 넣어 주세요.\n"
+                          "(받는 동안 스마트탐색기를 먼저 끄면 바꿔 넣기가 쉽습니다.)",
+                  wraplength=420, justify="left").pack(anchor="w", pady=(8, 10))
+        bf = ttk.Frame(f)
+        bf.pack(fill="x")
+        ttk.Button(bf, text="닫기", command=w.destroy).pack(side="right")
+        ttk.Button(bf, text="📥 업데이트 파일 받기", style="Accent.TButton",
+                   command=lambda: (__import__("webbrowser").open(DOWNLOAD_URL), w.destroy())).pack(side="right", padx=(0, 6))
+        center_on(w, self.root)
+
+    def quick_update(self):
+        """위쪽 [업데이트 필요] 버튼: 팝업 없이 바로 자동 업데이트"""
+        info = self.update_info
+        if not info:
+            return
+        btn = self.update_btn
+        base = f"업데이트 필요 (v{info['version']})"
+
+        class _St:
+            def set(self_, t):
+                try:
+                    btn.configure(text=t or base)
+                except tk.TclError:
+                    pass
+        self.auto_update(info, self.root, btn, _St())
+
     def auto_update(self, info, w, btn, status):
-        """새 exe 를 내려받아 현재 exe 자리에 덮어쓰기 (모든 창 종료 → 덮어쓰기 → 다시 실행)"""
+        """새 exe 를 내려받아 현재 exe 자리에 덮어쓰기 (확인창 없이: 모든 창 종료 → 덮어쓰기 → 다시 실행).
+        내려받기가 10초 넘게 멈추거나 실패하면 직접 받는 창을 띄움"""
         if not getattr(sys, "frozen", False):
-            messagebox.showinfo(APP_NAME, "exe 로 실행 중일 때만 자동 업데이트가 됩니다.", parent=w)
+            self.update_fallback("exe 로 실행 중일 때만 자동 업데이트가 됩니다.")
             return
         exe = os.path.abspath(sys.executable)
         base = os.path.splitext(exe)
         new = base[0] + "_update" + base[1]
         if not os.access(os.path.dirname(exe), os.W_OK):
-            messagebox.showwarning(APP_NAME, "이 프로그램이 있는 폴더에 쓸 수 없어 자동 업데이트를 못 합니다.\n"
-                                   "smartgong.kr 에서 새 파일을 받아 직접 바꿔 주세요.", parent=w)
+            self.update_fallback("이 프로그램이 있는 폴더에 쓸 수 없습니다.")
             return
         btn.configure(state="disabled")
-        status.set("내려받는 중… (잠시만 기다려 주세요)")
+        status.set("내려받는 중…")
         tag = RELEASE_TAG_PREFIX + info["version"]
         root_url = f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/"
         hdr = {"User-Agent": f"SmartExplorer/{APP_VERSION}"}
+        last = [time.time()]                  # 마지막으로 뭔가 받은 시각
+        fin = [False]
+
+        def fetch(url, limit):
+            import urllib.request
+            import urllib.error
+            try:
+                req = urllib.request.Request(url, headers=hdr)
+                buf = bytearray()
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    while True:
+                        ch = r.read(65536)
+                        if not ch:
+                            break
+                        buf += ch
+                        last[0] = time.time()
+                        if len(buf) > limit:
+                            raise RuntimeError("파일이 너무 큽니다.")
+                        if len(buf) % (1024 * 1024) < 65536:
+                            mb = len(buf) / 1048576
+                            self.root.after(0, lambda m=mb: status.set(f"내려받는 중… {m:.0f}MB"))
+                return bytes(buf)
+            except urllib.error.HTTPError as e:
+                raise NetHTTPError(e.code)
+            except NetHTTPError:
+                raise
+            except Exception:
+                if sys.platform != "win32":
+                    raise
+                data = net_request(url, headers=hdr, limit=limit, timeout=180)      # 윈도우 기본 인터넷 설정(프록시 등)으로 다시
+                last[0] = time.time()
+                return data
 
         def work():
             err = None
             try:
-                data = net_request(root_url + "SmartExplorer.exe", headers=hdr, limit=400 * 1024 * 1024, timeout=180)
+                data = fetch(root_url + "SmartExplorer.exe", 400 * 1024 * 1024)
                 if len(data) < 1024 * 1024 or data[:2] != b"MZ":
                     raise RuntimeError("내려받은 파일이 올바른 프로그램이 아닙니다.")
                 try:                                          # 공식 해시와 비교 (받을 수 있으면)
@@ -11416,7 +11492,7 @@ class App:
                     want = sums.split()[0].lower()
                     import hashlib
                     if len(want) == 64 and hashlib.sha256(data).hexdigest() != want:
-                        raise RuntimeError("파일 검증(SHA256)에 실패했습니다. 다시 시도해 주세요.")
+                        raise RuntimeError("파일 검증(SHA256)에 실패했습니다.")
                 except NetHTTPError:
                     pass
                 with open(new, "wb") as f:
@@ -11425,20 +11501,20 @@ class App:
                 err = net_error_text(e) if isinstance(e, (NetHTTPError, OSError)) else str(e)
             self.root.after(0, lambda: done(err))
 
+        def watch():
+            if fin[0]:
+                return
+            if time.time() - last[0] > 10:
+                self.update_fallback("10초 넘게 내려받기가 진행되지 않습니다. 인터넷 연결이나 보안 설정을 확인해 보세요.")
+                last[0] = time.time() + 3600          # 창은 한 번만
+            self.root.after(1000, watch)
+
         def done(err):
+            fin[0] = True
             if err:
                 btn.configure(state="normal")
                 status.set("")
-                messagebox.showerror(APP_NAME, f"자동 업데이트에 실패했습니다.\n{err}\n\nsmartgong.kr 에서 새 파일을 직접 받아 주세요.", parent=w)
-                try:
-                    os.remove(new)
-                except OSError:
-                    pass
-                return
-            if not messagebox.askyesno(APP_NAME, "새 버전을 받았습니다.\n열려 있는 스마트탐색기 창을 모두 닫고 업데이트한 뒤 "
-                                       "자동으로 다시 실행합니다.\n(설정·즐겨찾기는 그대로 이어집니다)\n\n지금 진행할까요?", parent=w):
-                status.set("받은 파일은 다음에 [자동 업데이트]를 누르면 다시 받습니다.")
-                btn.configure(state="normal")
+                self.update_fallback(err)
                 try:
                     os.remove(new)
                 except OSError:
@@ -11452,8 +11528,10 @@ class App:
                 self.quit_app()
             else:
                 btn.configure(state="normal")
-                messagebox.showerror(APP_NAME, "업데이트 프로그램을 실행하지 못했습니다.", parent=w)
+                status.set("")
+                self.update_fallback("업데이트 프로그램을 실행하지 못했습니다.")
         threading.Thread(target=work, daemon=True).start()
+        self.root.after(1000, watch)
 
     def show_update(self):
         info = self.update_info
