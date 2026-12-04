@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.94"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.95"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4365,6 +4365,8 @@ class SearchPane(tk.Frame):
         self._compact = False
         self.back_btn = ttk.Button(r1, text="◀", width=3, command=self.go_back)
         self.back_btn.pack(side="left")
+        self.fwd_btn = ttk.Button(r1, text="▶", width=3, command=self.go_forward)
+        self.fwd_btn.pack(side="left", padx=(2, 0))
         self.up_btn = ttk.Button(r1, text="⬆", width=3, command=self.go_up)
         self.up_btn.pack(side="left", padx=(2, 4))
         self.folder_var = tk.StringVar(value=st.get("folder", os.path.join(os.path.expanduser("~"), "Documents")))
@@ -4483,6 +4485,7 @@ class SearchPane(tk.Frame):
         t.bind("<Return>", lambda e: self.activate())
         t.bind("<BackSpace>", lambda e: self.go_up())
         t.bind("<Alt-Left>", lambda e: self.go_back())
+        t.bind("<Alt-Right>", lambda e: self.go_forward())
         t.bind("<F5>", lambda e: self.refresh())
         t.bind("<F2>", lambda e: self.rename())
         t.bind("<Delete>", lambda e: self.delete())
@@ -4595,7 +4598,7 @@ class SearchPane(tk.Frame):
         """위쪽 줄: 왼쪽 = [◀ ⬆ 폴더 주소] (아래 목록 폭과 같음) · 오른쪽 = [폴더 선택·폴더 숨기기·미리보기 숨기기] (아래 미리보기 폭과 같음)
         검색줄은 그 아래 한 줄"""
         first = self.pin_label if self.pinned_var.get() else self.folder_cb
-        for w in (self.back_btn, self.up_btn, self.folder_cb, self.pin_label, self.browse_btn, self.dir_btn, self.pv_btn,
+        for w in (self.back_btn, self.fwd_btn, self.up_btn, self.folder_cb, self.pin_label, self.browse_btn, self.dir_btn, self.pv_btn,
                   self.grip, self.r2):
             w.pack_forget()
         self.hr.pack_forget()
@@ -4603,15 +4606,16 @@ class SearchPane(tk.Frame):
         self.hr.pack(in_=self.r1, side="right")
         self.hl.pack(in_=self.r1, side="left", fill="x", expand=True)
         self.back_btn.pack(in_=self.hl, side="left")
+        self.fwd_btn.pack(in_=self.hl, side="left", padx=(2, 0))
         self.up_btn.pack(in_=self.hl, side="left", padx=(2, 4))
-        self.r2.pack(in_=self.hl, side="right", padx=(6, 0))           # 검색줄: 폴더 주소 줄 오른쪽에 같이
         first.pack(in_=self.hl, side="left", fill="x", expand=True, **({"ipady": 2} if first is self.pin_label else {}))
         self.browse_btn.pack(in_=self.hr, side="left", padx=(4, 0))
         self.dir_btn.pack(in_=self.hr, side="left", padx=(2, 0))
         self.pv_btn.pack(in_=self.hr, side="left", padx=(2, 0))
-        for w in (self.back_btn, self.up_btn, first, self.browse_btn, self.dir_btn, self.pv_btn):
-            w.lift()
+        self.r2.pack(in_=self.hr, side="left", padx=(10, 0))           # 검색창~검색 옵션: 미리보기 버튼 오른쪽에
         self.r2.lift()
+        for w in (self.back_btn, self.fwd_btn, self.up_btn, first, self.browse_btn, self.dir_btn, self.pv_btn):
+            w.lift()
         self.query_entry.configure(width=14)
         self.folder_cb.configure(width=12)
         self.name_btn.configure(text="🔍 파일검색")
@@ -4648,7 +4652,7 @@ class SearchPane(tk.Frame):
             rw = 0
             if self.side_preview and not self.preview_hidden and str(self.bf) in self.paned.panes():
                 rw = max(0, self.paned.winfo_width() - self.paned.sashpos(0))
-            need = sum(w.winfo_reqwidth() for w in (self.browse_btn, self.dir_btn, self.pv_btn)) + 14
+            need = sum(w.winfo_reqwidth() for w in (self.browse_btn, self.dir_btn, self.pv_btn, self.r2)) + 24
             width = max(rw, need) if rw else 0
             if getattr(self, "_hdr_rw", None) == width:
                 return
@@ -4786,6 +4790,7 @@ class SearchPane(tk.Frame):
             (self.pinned_var.get() and os.path.normcase(os.path.abspath(self.cwd)) == os.path.normcase(os.path.abspath(root)))
         self.up_btn.state(["disabled" if at_root else "!disabled"])
         self.back_btn.state(["!disabled" if self.back_stack else "disabled"])
+        self.fwd_btn.state(["!disabled" if self.forward_stack else "disabled"])
 
     def _dir_btn_text(self):
         self.dir_btn.configure(text="폴더보기O" if self.hide_dirs else "폴더보기X")
@@ -4828,6 +4833,7 @@ class SearchPane(tk.Frame):
         if remember and self.cwd and os.path.normcase(self.cwd) != os.path.normcase(folder):
             self.back_stack.append(self.cwd)
             del self.back_stack[:-50]
+            self.forward_stack = []                         # 새 폴더로 가면 '다음' 이력은 지워짐
         prev = self.cwd
         self.cwd = folder
         if not self.pinned_var.get():
@@ -5072,10 +5078,41 @@ class SearchPane(tk.Frame):
             self.navigate(parent)
         return "break"
 
+    @property
+    def forward_stack(self):
+        """'다음' 으로 갈 폴더 이력 (탭마다 따로)"""
+        try:
+            return self.tabs[self.tab_i].setdefault("fwd", [])
+        except Exception:
+            return []
+
+    @forward_stack.setter
+    def forward_stack(self, v):
+        try:
+            self.tabs[self.tab_i]["fwd"] = list(v)
+        except Exception:
+            pass
+
     def go_back(self):
         while self.back_stack:
             f = self.back_stack.pop()
-            if os.path.isdir(f) and (not self.pinned_var.get() or is_inside(f, self.folder_var.get())):
+            if os.path.isdir(f):
+                if self.cwd:
+                    self.forward_stack.append(self.cwd)          # 이전으로 가면 지금 폴더는 '다음' 이력으로
+                    del self.forward_stack[:-50]
+                self.navigate(f, remember=False)
+                break
+        self._update_location()
+        return "break"
+
+    def go_forward(self):
+        fs = self.forward_stack
+        while fs:
+            f = fs.pop()
+            if os.path.isdir(f):
+                if self.cwd:
+                    self.back_stack.append(self.cwd)
+                    del self.back_stack[:-50]
                 self.navigate(f, remember=False)
                 break
         self._update_location()
