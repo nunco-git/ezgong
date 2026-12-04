@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.86"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.87"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -11323,16 +11323,16 @@ class App:
             self.schedule_save()
             self._show_update_badge()
             w.destroy()
+        upd_status = tk.StringVar()
+        ab = ttk.Button(bf, text="⚡ 자동 업데이트", style="Accent.TButton")
+        ab.configure(command=lambda: self.auto_update(info, w, ab, upd_status))
+        ab.pack(side="right", padx=4)
         ttk.Button(bf, text="나중에", command=w.destroy).pack(side="right")
         ttk.Button(bf, text="이 버전 건너뛰기", command=skip).pack(side="right", padx=4)
         ttk.Button(bf, text="깃허브에서 보기",
                    command=lambda: (__import__("webbrowser").open(info["url"]), w.destroy())).pack(side="right", padx=4)
         ttk.Button(bf, text="새 버전 내려받기",
                    command=lambda: (__import__("webbrowser").open(DOWNLOAD_URL), w.destroy())).pack(side="right")
-        upd_status = tk.StringVar()
-        ab = ttk.Button(bf, text="⚡ 자동 업데이트", style="Accent.TButton")
-        ab.configure(command=lambda: self.auto_update(info, w, ab, upd_status))
-        ab.pack(side="right", padx=4)
         ttk.Label(f, textvariable=upd_status, foreground="#2b6cb0").pack(anchor="w")
         center_on(w, self.root)
 
