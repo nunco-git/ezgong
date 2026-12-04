@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.95"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.96"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4449,6 +4449,14 @@ class SearchPane(tk.Frame):
         mb["menu"] = menu
         mb.pack(side="left", padx=(2, 0))
         self.opt_btn = mb
+        for w_ in (self.query_entry, self.name_btn, self.search_btn, self.stop_btn, self.clear_btn, mb):
+            w_.pack_forget()                       # 맨 오른쪽부터 옵션 ⚙ → ✕ → 중지 → 본문검색 → 파일검색, 남는 자리는 검색창
+        mb.pack(side="right", padx=(2, 0))
+        self.clear_btn.pack(side="right", padx=(2, 0))
+        self.stop_btn.pack(side="right", padx=(2, 0))
+        self.search_btn.pack(side="right", padx=(2, 0))
+        self.name_btn.pack(side="right", padx=(4, 0))
+        self.query_entry.pack(side="left", fill="x", expand=True, ipady=1)
         self.progress = ttk.Progressbar(r2, mode="indeterminate", length=50)   # 검색 중에만 보임
         # 맨 아래 상태 표시줄 (윈도우 탐색기처럼): 왼쪽 = 항목 수·검색 상태, 오른쪽 = 선택한 항목
         self.status_var = tk.StringVar(value="")
@@ -4612,11 +4620,11 @@ class SearchPane(tk.Frame):
         self.browse_btn.pack(in_=self.hr, side="left", padx=(4, 0))
         self.dir_btn.pack(in_=self.hr, side="left", padx=(2, 0))
         self.pv_btn.pack(in_=self.hr, side="left", padx=(2, 0))
-        self.r2.pack(in_=self.hr, side="left", padx=(10, 0))           # 검색창~검색 옵션: 미리보기 버튼 오른쪽에
+        self.r2.pack(in_=self.hr, side="left", fill="x", expand=True, padx=(10, 0))   # 검색창~검색 옵션: 미리보기 버튼 오른쪽에 (검색창이 남는 폭을 채움)
         self.r2.lift()
         for w in (self.back_btn, self.fwd_btn, self.up_btn, first, self.browse_btn, self.dir_btn, self.pv_btn):
             w.lift()
-        self.query_entry.configure(width=14)
+        self.query_entry.configure(width=22)
         self.folder_cb.configure(width=12)
         self.name_btn.configure(text="🔍 파일검색")
         self.search_btn.configure(text="📄 본문검색")
@@ -4652,7 +4660,11 @@ class SearchPane(tk.Frame):
             rw = 0
             if self.side_preview and not self.preview_hidden and str(self.bf) in self.paned.panes():
                 rw = max(0, self.paned.winfo_width() - self.paned.sashpos(0))
-            need = sum(w.winfo_reqwidth() for w in (self.browse_btn, self.dir_btn, self.pv_btn, self.r2)) + 24
+            need = (sum(w.winfo_reqwidth() for w in (self.browse_btn, self.dir_btn, self.pv_btn, self.name_btn, self.search_btn,
+                                                     self.stop_btn, self.clear_btn, self.opt_btn)) + 70 + 24)   # 버튼들 + 검색창 최소 폭
+            if rw and rw < need and self.paned.winfo_width() > need + 220:       # 미리보기 폭이 모자라면 경계를 왼쪽으로 밀어 줌
+                self.paned.sashpos(0, self.paned.winfo_width() - need)
+                rw = need
             width = max(rw, need) if rw else 0
             if getattr(self, "_hdr_rw", None) == width:
                 return
@@ -4728,6 +4740,8 @@ class SearchPane(tk.Frame):
             h = self._span()
             if h > 50 and 0.05 < frac < 0.95:
                 self.paned.sashpos(0, int(h * frac))
+                self._hdr_rw = None
+                self.after_idle(self.sync_header)
         except Exception:
             pass
 
@@ -5270,7 +5284,7 @@ class SearchPane(tk.Frame):
         self.name_btn.configure(state="disabled")
         self.here_btn.configure(state="disabled")
         self.stop_btn.configure(state="normal")
-        self.progress.pack(side="left", padx=(0, 4), before=self.opt_btn)
+        self.progress.pack(side="right", padx=(0, 4), after=self.name_btn)
         self.progress.start(12)
         self.status_var.set("검색 중…")
 
