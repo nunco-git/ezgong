@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.88"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.89"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -2541,7 +2541,7 @@ class PreviewPanel(ttk.Frame):
         gb = ttk.Frame(self.grid_frame)
         gb.pack(fill="x", pady=(0, 2))
         self.sheet_var = tk.StringVar()
-        self.sheet_cb = ttk.Combobox(gb, textvariable=self.sheet_var, state="readonly", width=24)
+        self.sheet_cb = ttk.Combobox(gb, textvariable=self.sheet_var, state="readonly", width=32)
         self.sheet_cb.pack(side="left")
         self.sheet_cb.bind("<<ComboboxSelected>>", lambda e: self._fill_grid())
         self.grid_info = ttk.Label(gb, foreground="#777")
@@ -8764,7 +8764,7 @@ class SimpleAlarmDialog:
         r3 = ttk.Frame(f)
         r3.grid(row=4, column=1, columnspan=3, sticky="w")
         self.rep = tk.StringVar(value="한 번만")
-        rc = ttk.Combobox(r3, textvariable=self.rep, values=list(self.REPEATS), state="readonly", width=12)
+        rc = ttk.Combobox(r3, textvariable=self.rep, values=list(self.REPEATS), state="readonly", width=32)
         rc.pack(side="left")
         self.ev = tk.StringVar(value="30")
         self.ev_sp = ttk.Spinbox(r3, from_=1, to=999, width=5, textvariable=self.ev)
