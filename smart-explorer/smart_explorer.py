@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.90"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.91"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -9673,6 +9673,37 @@ def load_settings():
         return {}
 
 
+_DISPNAME = {}
+
+
+def shell_display_name(path, fallback=None):
+    """윈도우 탐색기에 보이는 이름 (예: C:\\Users\\나\\Documents → '문서'). 실패하면 폴더 이름 그대로"""
+    base = fallback if fallback is not None else (os.path.basename(path.rstrip("\\/")) or path)
+    if sys.platform != "win32":
+        return base
+    k = os.path.normcase(path)
+    if k in _DISPNAME:
+        return _DISPNAME[k] or base
+    nm = ""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class SHFILEINFOW(ctypes.Structure):
+            _fields_ = [("hIcon", wintypes.HICON), ("iIcon", ctypes.c_int), ("dwAttributes", wintypes.DWORD),
+                        ("szDisplayName", ctypes.c_wchar * 260), ("szTypeName", ctypes.c_wchar * 80)]
+        sh = ctypes.windll.shell32
+        sh.SHGetFileInfoW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(SHFILEINFOW), wintypes.UINT, wintypes.UINT]
+        sh.SHGetFileInfoW.restype = ctypes.c_size_t
+        info = SHFILEINFOW()
+        if sh.SHGetFileInfoW(path, 0, ctypes.byref(info), ctypes.sizeof(info), 0x200):   # SHGFI_DISPLAYNAME
+            nm = info.szDisplayName.strip()
+    except Exception:
+        nm = ""
+    _DISPNAME[k] = nm
+    return nm or base
+
+
 class NavPane(ttk.Frame):
     """왼쪽 탐색창: 즐겨찾기 + 내 PC(드라이브·폴더 트리). 칸이 1개일 때만 보임.
     폴더를 누르면 가운데 목록이 그 폴더로 바뀝니다."""
@@ -9794,6 +9825,16 @@ class NavPane(ttk.Frame):
         return out or [os.path.abspath(os.sep)]
 
     @staticmethod
+    def _lbl(base, n):
+        """내 사용자 폴더 바로 아래 폴더(바탕 화면·문서·사진 …)만 탐색기에 보이는 이름으로"""
+        try:
+            if sys.platform == "win32" and os.path.normcase(os.path.normpath(base)) == os.path.normcase(os.path.expanduser("~")):
+                return "📁 " + shell_display_name(os.path.join(base, n), n)
+        except Exception:
+            pass
+        return "📁 " + n
+
+    @staticmethod
     def _subdirs(path):
         names = []
         try:
@@ -9835,7 +9876,7 @@ class NavPane(ttk.Frame):
             if self.tree.item(ch, "text") == "…":        # 펼치기 전 자리표시만 지움
                 self.tree.delete(ch)
         for n in self._subdirs(base):
-            self._add(iid, "📁 " + n, os.path.join(base, n))
+            self._add(iid, self._lbl(base, n), os.path.join(base, n))
 
     def _on_open(self, _e):
         iid = self.tree.focus()
@@ -9853,7 +9894,7 @@ class NavPane(ttk.Frame):
         for iid, pth in list(self.paths.items()):
             if pth and os.path.normcase(pth) == k and iid in self.loaded and self.tree.exists(iid):
                 try:
-                    self._sync_children(iid, [("📁 " + n, os.path.join(pth, n)) for n in self._subdirs(pth)])
+                    self._sync_children(iid, [(self._lbl(pth, n), os.path.join(pth, n)) for n in self._subdirs(pth)])
                 except Exception:
                     pass
 
@@ -9968,7 +10009,7 @@ class NavPane(ttk.Frame):
             base = self.paths.get(iid)
             if names is None:
                 continue
-            self._sync_children(iid, [("📁 " + n, os.path.join(base, n)) for n in names])
+            self._sync_children(iid, [(self._lbl(base, n), os.path.join(base, n)) for n in names])
 
     # ── 즐겨찾기: s["nav_favs"] = [ {"t":"f","p":경로} | {"t":"g","n":이름,"open":bool,"c":[...]} ]  (묶음은 가상 — 실제 폴더 아님)
     def _favs(self):
@@ -10021,6 +10062,8 @@ class NavPane(ttk.Frame):
                     pth = n.get("p", "")
                     nm = os.path.basename(pth.rstrip("\\/")) or pth
                     isf = os.path.isfile(pth)
+                    if not isf:
+                        nm = shell_display_name(pth, nm)             # 탐색기처럼 '바탕 화면'·'문서' 로
                     iid = self._add(parent, ("📄 " if isf else "📁 ") + nm, pth, lazy=False)
                     self.fnode[iid] = n
         rec(self.fav_root, self._favs())
