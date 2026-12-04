@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.98"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.99"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5623,6 +5623,7 @@ class SearchPane(tk.Frame):
                 m.add_command(label="📋 파일 이름 목록 복사 (확장자 제외)", command=lambda t=tgt: self.copy_names(t, False))
                 m.add_command(label="📋 파일 이름 목록 복사 (확장자 포함)", command=lambda t=tgt: self.copy_names(t, True))
                 m.add_command(label="📋 파일 목록 복사 — 하위 폴더·날짜 포함...", command=lambda t=tgt: self.name_list_dialog(t))
+                m.add_command(label="✏ 파일 이름 앞·뒤에 단어 한꺼번에 붙이기...", command=lambda t=tgt: self.affix_dialog(t))
             m.add_command(label="새 폴더  (Ctrl+Shift+N)", command=self.new_folder)
             m.add_command(label="새로 고침  (F5)", command=self.refresh)
         m.tk_popup(e.x_root, e.y_root)
@@ -5710,6 +5711,135 @@ class SearchPane(tk.Frame):
             pass
         win.grab_set()
 
+    @staticmethod
+    def _affixed(name, is_dir, head, tail):
+        """이름에 머리단어·꼬리단어(확장자 앞)를 붙인 새 이름. 이미 붙어 있으면 그 부분은 건너뜀"""
+        stem, ext = (name, "") if is_dir else os.path.splitext(name)
+        if head and not stem.startswith(head):
+            stem = head + stem
+        if tail and not stem.endswith(tail):
+            stem = stem + tail
+        return stem + ext
+
+    def affix_dialog(self, folder):
+        """폴더 안 모든 파일 이름 앞(머리단어)·뒤(꼬리단어)에 부서명·기관명 등을 한꺼번에 붙임"""
+        if not folder or not os.path.isdir(folder):
+            return
+        win = tk.Toplevel(self)
+        win.title("파일 이름에 단어 붙이기")
+        win.transient(self.winfo_toplevel())
+        win.resizable(False, False)
+        fr = ttk.Frame(win, padding=14)
+        fr.pack(fill="both", expand=True)
+        ttk.Label(fr, text=folder, foreground="#555", wraplength=420).pack(anchor="w", pady=(0, 8))
+        g = ttk.Frame(fr)
+        g.pack(fill="x")
+        head, tail = tk.StringVar(), tk.StringVar()
+        incl_dir = tk.BooleanVar(value=False)
+        ttk.Label(g, text="머리단어 (이름 앞)").grid(row=0, column=0, sticky="w", pady=3)
+        e1 = ttk.Entry(g, textvariable=head, width=34)
+        e1.grid(row=0, column=1, padx=(8, 0))
+        ttk.Label(g, text="꼬리단어 (확장자 앞)").grid(row=1, column=0, sticky="w", pady=3)
+        e2 = ttk.Entry(g, textvariable=tail, width=34)
+        e2.grid(row=1, column=1, padx=(8, 0))
+        ttk.Label(fr, text="예) 머리단어 [부여군_]  →  보고서.hwp 가 부여군_보고서.hwp 로 바뀝니다. 이미 붙어 있는 이름은 건너뜁니다.",
+                  foreground="#777", wraplength=420).pack(anchor="w", pady=(4, 4))
+        ttk.Checkbutton(fr, text="폴더 이름에도 붙이기", variable=incl_dir).pack(anchor="w")
+        pv = tk.Text(fr, height=7, width=62, wrap="none", relief="solid", borderwidth=1, state="disabled")
+        pv.pack(fill="x", pady=(8, 0))
+        msg = tk.StringVar()
+        ttk.Label(fr, textvariable=msg, foreground="#2a6fdb").pack(anchor="w", pady=(4, 0))
+        bt = ttk.Frame(fr)
+        bt.pack(fill="x", pady=(8, 0))
+        plan = []
+
+        def build():
+            plan.clear()
+            h, t = head.get(), tail.get()
+            try:
+                with os.scandir(folder) as it:
+                    ents = sorted(it, key=lambda x: x.name.lower())
+            except OSError:
+                ents = []
+            for en in ents:
+                n = en.name
+                try:
+                    isd = en.is_dir(follow_symlinks=False)
+                except OSError:
+                    continue
+                if n.startswith("~$") or n.lower() in ("thumbs.db", "desktop.ini") or (isd and not incl_dir.get()):
+                    continue
+                if isd and n.startswith("$"):
+                    continue
+                new = self._affixed(n, isd, h, t)
+                if new != n:
+                    plan.append((os.path.join(folder, n), os.path.join(folder, new), n, new, isd))
+
+        def refresh(*_):
+            build()
+            bad = BAD_NAME_RE.search(head.get() + tail.get())
+            pv.configure(state="normal")
+            pv.delete("1.0", "end")
+            if bad:
+                msg.set('\\ / : * ? " < > | 는 이름에 쓸 수 없습니다.')
+            elif not (head.get() or tail.get()):
+                msg.set("머리단어나 꼬리단어를 입력하세요.")
+            else:
+                msg.set(f"{len(plan)}개 이름이 바뀝니다." if plan else "바뀔 이름이 없습니다.")
+                for _o, _t, n, new, _d in plan[:30]:
+                    pv.insert("end", f"{n}  →  {new}\n")
+                if len(plan) > 30:
+                    pv.insert("end", f"… 외 {len(plan) - 30}개\n")
+            pv.configure(state="disabled")
+            ok_btn.configure(state="normal" if (plan and not bad) else "disabled")
+
+        def go():
+            refresh()
+            if not plan or BAD_NAME_RE.search(head.get() + tail.get()):
+                return
+            done = fail = 0
+            skipped = []
+            for old, new, n, nn, isd in plan:
+                if os.path.exists(new) and os.path.normcase(new) != os.path.normcase(old):
+                    skipped.append(nn)
+                    continue
+                try:
+                    try:
+                        os.rename(old, new)
+                    except PermissionError:
+                        self.app.release_previews()
+                        os.rename(old, new)
+                    done += 1
+                    if isd:
+                        try:
+                            self.app.nav.path_renamed(old, new)
+                        except Exception:
+                            pass
+                except OSError:
+                    fail += 1
+            win.destroy()
+            self.refresh()
+            note = f"{done}개 이름을 바꿨습니다."
+            if skipped:
+                note += f" (같은 이름이 이미 있어 건너뜀 {len(skipped)}개)"
+            if fail:
+                note += f" (바꾸지 못함 {fail}개)"
+            self.status_var.set(note)
+        ok_btn = ttk.Button(bt, text="이름 바꾸기", style="Accent.TButton", command=go)
+        ok_btn.pack(side="right")
+        ttk.Button(bt, text="닫기", command=win.destroy).pack(side="right", padx=(0, 6))
+        for v in (head, tail, incl_dir):
+            v.trace_add("write", refresh)
+        win.bind("<Escape>", lambda e: win.destroy())
+        refresh()
+        win.update_idletasks()
+        try:
+            win.geometry(f"+{self.winfo_rootx() + 60}+{self.winfo_rooty() + 60}")
+        except tk.TclError:
+            pass
+        e1.focus_set()
+        win.grab_set()
+
     def _name_list_target(self):
         """우클릭한 곳이 폴더 안 빈 곳이면 이 폴더, 폴더 하나를 골랐으면 그 폴더"""
         if self.mode != "browse":
@@ -5741,6 +5871,7 @@ class SearchPane(tk.Frame):
                 extras.append(("📋 파일 이름 목록 복사 (확장자 제외)", lambda t=tgt: self.copy_names(t, False)))
                 extras.append(("📋 파일 이름 목록 복사 (확장자 포함)", lambda t=tgt: self.copy_names(t, True)))
                 extras.append(("📋 파일 목록 복사 — 하위 폴더·날짜 포함...", lambda t=tgt: self.name_list_dialog(t)))
+                extras.append(("✏ 파일 이름 앞·뒤에 단어 한꺼번에 붙이기...", lambda t=tgt: self.affix_dialog(t)))
             if paths:
                 dirs = [self.hits[i]["path"] for i in self.tree.selection()
                         if i in self.hits and self.hits[i].get("is_dir") and self.hits[i].get("path")]
