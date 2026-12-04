@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.99"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.100"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5736,14 +5736,22 @@ class SearchPane(tk.Frame):
         g.pack(fill="x")
         head, tail = tk.StringVar(), tk.StringVar()
         incl_dir = tk.BooleanVar(value=False)
+        incl_sub = tk.BooleanVar(value=False)
+        sep = tk.StringVar(value="_")
         ttk.Label(g, text="머리단어 (이름 앞)").grid(row=0, column=0, sticky="w", pady=3)
         e1 = ttk.Entry(g, textvariable=head, width=34)
         e1.grid(row=0, column=1, padx=(8, 0))
         ttk.Label(g, text="꼬리단어 (확장자 앞)").grid(row=1, column=0, sticky="w", pady=3)
         e2 = ttk.Entry(g, textvariable=tail, width=34)
         e2.grid(row=1, column=1, padx=(8, 0))
-        ttk.Label(fr, text="예) 머리단어 [부여군_]  →  보고서.hwp 가 부여군_보고서.hwp 로 바뀝니다. 이미 붙어 있는 이름은 건너뜁니다.",
-                  foreground="#777", wraplength=420).pack(anchor="w", pady=(4, 4))
+        sf = ttk.Frame(fr)
+        sf.pack(fill="x", pady=(6, 0))
+        ttk.Label(sf, text="이어 붙이는 방식").pack(side="left")
+        for val, txt in (("_", "밑줄  부여군_보고서"), ("()", "괄호  (부여군)보고서"), ("", "입력한 그대로")):
+            ttk.Radiobutton(sf, text=txt, value=val, variable=sep).pack(side="left", padx=(8, 0))
+        ttk.Label(fr, text="밑줄·괄호를 고르면 단어만 쓰세요. 직접 쓴 _ 는 중복되지 않게 정리됩니다. 이미 붙어 있는 이름은 건너뜁니다.",
+                  foreground="#777", wraplength=440).pack(anchor="w", pady=(4, 4))
+        ttk.Checkbutton(fr, text="하위 폴더 안의 파일까지", variable=incl_sub).pack(anchor="w")
         ttk.Checkbutton(fr, text="폴더 이름에도 붙이기", variable=incl_dir).pack(anchor="w")
         pv = tk.Text(fr, height=7, width=62, wrap="none", relief="solid", borderwidth=1, state="disabled")
         pv.pack(fill="x", pady=(8, 0))
@@ -5753,27 +5761,39 @@ class SearchPane(tk.Frame):
         bt.pack(fill="x", pady=(8, 0))
         plan = []
 
+        def decorated():
+            h, t = head.get().strip(), tail.get().strip()
+            m = sep.get()
+            if m == "_":
+                h = h.rstrip("_ ") + "_" if h.strip("_ ") else ""
+                t = "_" + t.lstrip("_ ") if t.strip("_ ") else ""
+            elif m == "()":
+                h = "(" + h + ")" if h else ""
+                t = "(" + t + ")" if t else ""
+            return h, t
+
         def build():
             plan.clear()
-            h, t = head.get(), tail.get()
-            try:
-                with os.scandir(folder) as it:
-                    ents = sorted(it, key=lambda x: x.name.lower())
-            except OSError:
-                ents = []
-            for en in ents:
-                n = en.name
-                try:
-                    isd = en.is_dir(follow_symlinks=False)
-                except OSError:
-                    continue
-                if n.startswith("~$") or n.lower() in ("thumbs.db", "desktop.ini") or (isd and not incl_dir.get()):
-                    continue
-                if isd and n.startswith("$"):
-                    continue
-                new = self._affixed(n, isd, h, t)
-                if new != n:
-                    plan.append((os.path.join(folder, n), os.path.join(folder, new), n, new, isd))
+            h, t = decorated()
+            walker = os.walk(folder, topdown=False) if incl_sub.get() else [(folder, [], None)]
+            for root_, dnames, fnames in walker:
+                if fnames is None:                               # 하위 폴더 미포함: 이 폴더 바로 아래만
+                    try:
+                        with os.scandir(folder) as it:
+                            ents = [(en.name, en.is_dir(follow_symlinks=False)) for en in it]
+                    except OSError:
+                        ents = []
+                else:
+                    ents = [(n, False) for n in fnames] + [(n, True) for n in dnames]
+                for n, isd in sorted(ents, key=lambda x: x[0].lower()):
+                    if n.startswith("~$") or n.lower() in ("thumbs.db", "desktop.ini") or (isd and not incl_dir.get()):
+                        continue
+                    if isd and n.startswith("$"):
+                        continue
+                    new = self._affixed(n, isd, h, t)
+                    if new != n:
+                        rel = os.path.relpath(os.path.join(root_, n), folder)
+                        plan.append((os.path.join(root_, n), os.path.join(root_, new), rel, new, isd))
 
         def refresh(*_):
             build()
@@ -5828,7 +5848,7 @@ class SearchPane(tk.Frame):
         ok_btn = ttk.Button(bt, text="이름 바꾸기", style="Accent.TButton", command=go)
         ok_btn.pack(side="right")
         ttk.Button(bt, text="닫기", command=win.destroy).pack(side="right", padx=(0, 6))
-        for v in (head, tail, incl_dir):
+        for v in (head, tail, incl_dir, incl_sub, sep):
             v.trace_add("write", refresh)
         win.bind("<Escape>", lambda e: win.destroy())
         refresh()
