@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.96"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.97"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4620,8 +4620,9 @@ class SearchPane(tk.Frame):
         self.browse_btn.pack(in_=self.hr, side="left", padx=(4, 0))
         self.dir_btn.pack(in_=self.hr, side="left", padx=(2, 0))
         self.pv_btn.pack(in_=self.hr, side="left", padx=(2, 0))
-        self.r2.pack(in_=self.hr, side="left", fill="x", expand=True, padx=(10, 0))   # 검색창~검색 옵션: 미리보기 버튼 오른쪽에 (검색창이 남는 폭을 채움)
-        self.r2.lift()
+        if self._compact:                                              # 칸이 1개일 때만: 검색창~검색 옵션을 미리보기 버튼 오른쪽에 (검색창이 남는 폭을 채움)
+            self.r2.pack(in_=self.hr, side="left", fill="x", expand=True, padx=(10, 0))
+            self.r2.lift()
         for w in (self.back_btn, self.fwd_btn, self.up_btn, first, self.browse_btn, self.dir_btn, self.pv_btn):
             w.lift()
         self.query_entry.configure(width=22)
@@ -4660,8 +4661,10 @@ class SearchPane(tk.Frame):
             rw = 0
             if self.side_preview and not self.preview_hidden and str(self.bf) in self.paned.panes():
                 rw = max(0, self.paned.winfo_width() - self.paned.sashpos(0))
-            need = (sum(w.winfo_reqwidth() for w in (self.browse_btn, self.dir_btn, self.pv_btn, self.name_btn, self.search_btn,
-                                                     self.stop_btn, self.clear_btn, self.opt_btn)) + 70 + 24)   # 버튼들 + 검색창 최소 폭
+            ws_ = [self.browse_btn, self.dir_btn, self.pv_btn]
+            if self._compact:
+                ws_ += [self.name_btn, self.search_btn, self.stop_btn, self.clear_btn, self.opt_btn]
+            need = sum(w.winfo_reqwidth() for w in ws_) + (70 if self._compact else 0) + 24   # 버튼들 + 검색창 최소 폭
             if rw and rw < need and self.paned.winfo_width() > need + 220:       # 미리보기 폭이 모자라면 경계를 왼쪽으로 밀어 줌
                 self.paned.sashpos(0, self.paned.winfo_width() - need)
                 rw = need
@@ -4730,6 +4733,10 @@ class SearchPane(tk.Frame):
             aw, ah = ad_pixels(self)
             need = (aw + 30) if self.side_preview else (ah + 45)   # 광고 + 탭 머리글·여백
             pos = self.paned.sashpos(0)
+            if getattr(self.preview, "ad_only", False) and not self.side_preview:      # 칸이 여럿: 광고는 최소 크기만, 나머지는 파일 목록
+                if h > need + 60 and abs(pos - (h - need)) > 2:
+                    self.paned.sashpos(0, h - need)
+                return
             if h > need + 60 and pos > h - need:
                 self.paned.sashpos(0, h - need)
         except Exception:
@@ -5461,16 +5468,12 @@ class SearchPane(tk.Frame):
             pass
 
     def force_list_only(self, on):
-        """칸이 2개 이상일 때 광고 칸이 아닌 칸: 미리보기를 자동으로 숨기고 목록만 보임 (1칸으로 돌아오면 원래대로)"""
+        """칸이 2개 이상일 때 광고 칸이 아닌 칸: 미리보기를 기본으로 숨김(미리보기O 로 켤 수 있음). 1칸으로 돌아오면 원래 설정대로"""
         if on:
             if getattr(self, "_pv_saved", None) is None:
                 self._pv_saved = self.preview_hidden
-            self.preview_hidden = True
+            self.preview_hidden = True                       # 기본은 미리보기X, 미리보기O 버튼으로 켤 수 있음
             self.apply_preview_visible(save=False)
-            try:
-                self.pv_btn.state(["disabled"])
-            except Exception:
-                pass
         elif getattr(self, "_pv_saved", None) is not None:
             self.preview_hidden = self._pv_saved
             self._pv_saved = None
@@ -5481,7 +5484,7 @@ class SearchPane(tk.Frame):
                 pass
 
     def toggle_preview(self):
-        if getattr(self, "is_ad_pane", False) or getattr(self, "_pv_saved", None) is not None:
+        if getattr(self, "is_ad_pane", False):
             return
         self.preview_hidden = not self.preview_hidden
         self.apply_preview_visible()
