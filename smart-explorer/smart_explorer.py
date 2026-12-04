@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.93"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.94"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4384,15 +4384,15 @@ class SearchPane(tk.Frame):
         self.pin_label = tk.Label(r1, textvariable=self.pin_text, anchor="w", bg="#fff4cc", fg="#5a4500",
                                   font=(FONT[0], fsz(10), "bold"), padx=6, relief="solid", borderwidth=1)
         self.pin_label.bind("<Double-1>", lambda e: self.navigate(self.folder_var.get()))
-        self.browse_btn = ttk.Button(r1, text="폴더 선택", command=self.browse)
+        self.browse_btn = ttk.Button(r1, text="폴더 선택", padding=(2, 2), command=self.browse)
         self.browse_btn.pack(side="left", padx=(4, 0))
         self.hide_dirs = bool(self.tabs[self.tab_i].get("hide"))      # 목록에서 폴더 숨기기 (파일만 보기) — 탭마다 따로
-        self.dir_btn = ttk.Button(r1, text="", command=self.toggle_dirs)
+        self.dir_btn = ttk.Button(r1, text="", padding=(2, 2), command=self.toggle_dirs)
         self.dir_btn.pack(side="left", padx=(2, 0))
         self._dir_btn_text()
         self.pinned_var = tk.BooleanVar(value=False)          # 폴더 고정 기능은 없앰 (버튼 삭제)
         self.preview_hidden = st.get("preview_hidden", False)
-        self.pv_btn = ttk.Button(r1, text="", command=self.toggle_preview)
+        self.pv_btn = ttk.Button(r1, text="", padding=(2, 2), command=self.toggle_preview)
         self.pv_btn.pack(side="left", padx=(2, 0))
         self.hl = ttk.Frame(r1)                      # 왼쪽: 주소 (목록 폭)
         self.hr = ttk.Frame(r1)                      # 오른쪽: 폴더 선택·숨기기 버튼 (미리보기 폭)
@@ -4409,16 +4409,16 @@ class SearchPane(tk.Frame):
         self.query_entry.bind("<Return>", lambda e: self.start(self.search_mode))
         self.query_entry.bind("<Escape>", lambda e: self.clear_search())
         # 비어 있을 때 보이는 안내 글
-        self.ph = tk.Label(self.query_entry, text="찾을 단어 입력 후 [파일명] 또는 [본문 검색]  (지금 폴더 결과가 위에 나옴)",
+        self.ph = tk.Label(self.query_entry, text="단어 입력 후 [파일검색]·[본문검색]",
                            fg="#9a9a9a", bg="white", font=(FONT[0], fsz(10)), cursor="xterm")
         self.ph.bind("<Button-1>", lambda e: self.query_entry.focus_set())
         self.query_entry.bind("<FocusIn>", lambda e: self._placeholder(), add="+")
         self.query_entry.bind("<FocusOut>", lambda e: self._placeholder(), add="+")
         self.query_var.trace_add("write", lambda *a: self._placeholder())
         self.after_idle(self._placeholder)
-        self.name_btn = ttk.Button(r2, text="🔍 파일명", command=lambda: self.start("name"))
+        self.name_btn = ttk.Button(r2, text="🔍 파일검색", command=lambda: self.start("name"))
         self.name_btn.pack(side="left", padx=(4, 0))
-        self.search_btn = ttk.Button(r2, text="📄 본문 추가 검색", style="Accent.TButton", command=lambda: self.start("body"))
+        self.search_btn = ttk.Button(r2, text="📄 본문검색", style="Accent.TButton", command=lambda: self.start("body"))
         self.search_btn.pack(side="left", padx=(2, 0))
         self.here_btn = ttk.Button(r2, text="📂 폴더 검색", command=lambda: self.start(None, here=True))
         # (폴더 검색 버튼은 없앰: 일반 검색 결과에서 현재 폴더가 위쪽에 먼저 나옴)
@@ -4604,17 +4604,18 @@ class SearchPane(tk.Frame):
         self.hl.pack(in_=self.r1, side="left", fill="x", expand=True)
         self.back_btn.pack(in_=self.hl, side="left")
         self.up_btn.pack(in_=self.hl, side="left", padx=(2, 4))
+        self.r2.pack(in_=self.hl, side="right", padx=(6, 0))           # 검색줄: 폴더 주소 줄 오른쪽에 같이
         first.pack(in_=self.hl, side="left", fill="x", expand=True, **({"ipady": 2} if first is self.pin_label else {}))
         self.browse_btn.pack(in_=self.hr, side="left", padx=(4, 0))
         self.dir_btn.pack(in_=self.hr, side="left", padx=(2, 0))
         self.pv_btn.pack(in_=self.hr, side="left", padx=(2, 0))
         for w in (self.back_btn, self.up_btn, first, self.browse_btn, self.dir_btn, self.pv_btn):
             w.lift()
-        self.r2.pack(in_=self._inner, fill="x", pady=(4, 4), after=self.r1)
-        self.query_entry.configure(width=20)
-        self.folder_cb.configure(width=20)
-        self.name_btn.configure(text="🔍 파일명")
-        self.search_btn.configure(text="📄 본문 추가 검색")
+        self.r2.lift()
+        self.query_entry.configure(width=14)
+        self.folder_cb.configure(width=12)
+        self.name_btn.configure(text="🔍 파일검색")
+        self.search_btn.configure(text="📄 본문검색")
         self._dir_btn_text()
         self._hdr_rw = None
         self.after_idle(self.sync_header)
@@ -4787,7 +4788,7 @@ class SearchPane(tk.Frame):
         self.back_btn.state(["!disabled" if self.back_stack else "disabled"])
 
     def _dir_btn_text(self):
-        self.dir_btn.configure(text="폴더 보이기" if self.hide_dirs else "폴더 숨기기")
+        self.dir_btn.configure(text="폴더보기O" if self.hide_dirs else "폴더보기X")
 
     def toggle_dirs(self):
         """누르면 목록에서 폴더 숨기기 ↔ 다시 누르면 보이기"""
@@ -5444,12 +5445,12 @@ class SearchPane(tk.Frame):
             if shown:
                 self.preview.clear()
                 self.paned.forget(self.bf)
-            self.pv_btn.configure(text="◧ 미리보기 보이기")
+            self.pv_btn.configure(text="미리보기O")
         else:
             if not shown:
                 self.paned.add(self.bf, weight=3)
                 self.schedule_preview(50)
-            self.pv_btn.configure(text="◧ 미리보기 숨기기")
+            self.pv_btn.configure(text="미리보기X")
         self._hdr_rw = None
         self.after(50, self.sync_header)
         if save:
@@ -9622,10 +9623,10 @@ CONTACT_EMAIL = "smartgongmaster@gmail.com"   # 오류·개선 제안 받는 주
 INTRO_LINE = "파일명 + 본문 내용까지 검색  ·  각종 파일 미리보기 가능"
 GUIDE = [
     ("스마트탐색기  v" + APP_VERSION, "화면을 여러 칸으로 나눠 쓰는 탐색기에, 파일 이름은 물론 문서 안의 내용까지 찾아 주는 검색 기능을 더한 프로그램입니다."),
-    ("🔍 파일명 검색 · 📄 본문 추가 검색",
+    ("🔍 파일검색 · 📄 본문검색",
      "검색어 칸에 찾을 말을 넣고 버튼을 고르세요. Enter는 마지막에 누른 버튼과 같게 검색합니다.\n"
-     "· [🔍 파일명 검색] 파일·폴더 이름만 찾습니다. 문서를 열지 않아 아주 빠릅니다.\n"
-     "· [📄 본문 추가 검색] 파일 이름 + 문서 안의 내용까지 찾습니다.\n"
+     "· [🔍 파일검색] 파일·폴더 이름만 찾습니다. 문서를 열지 않아 아주 빠릅니다.\n"
+     "· [📄 본문검색] 파일 이름 + 문서 안의 내용까지 찾습니다.\n"
      "· 한글(HWP·HWPX), 워드, 엑셀, 파워포인트, PDF, 텍스트, 메일(EML), 압축파일 속 문서까지 내용으로 찾습니다.\n"
      "· 여러 단어를 띄어 쓰면 모두 들어 있는 파일, \"따옴표\"로 묶으면 그 구절 그대로 찾습니다.\n"
      "· '띄어쓰기 무시'가 켜져 있으면 '예산집행'으로 '예산 집행'도 찾습니다.\n"
