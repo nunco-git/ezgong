@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.0.89"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.0.90"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -6910,7 +6910,9 @@ class SettingsDialog:
         ttk.Label(uf, text=f"버전 v{APP_VERSION}", foreground="#777").pack(side="left")
         self.upd_msg = ttk.Label(uf, text="", foreground="#2a6fdb")
         self.upd_msg.pack(side="left", padx=8)
-        ttk.Button(uf, text="🔔 새 버전 확인", command=self.check_now).pack(side="right")
+        self.auto_btn = ttk.Button(uf, text="⚡ 지금 자동 업데이트", style="Accent.TButton", command=self.auto_now)
+        self.auto_btn.pack(side="right")
+        ttk.Button(uf, text="🔔 새 버전 확인", command=self.check_now).pack(side="right", padx=(0, 6))
 
         # 미리 만든 색 조합
         ttk.Label(body, text="빠른 선택", font=(FONT[0], fsz(10), "bold")).grid(row=0, column=0, sticky="w")
@@ -7066,6 +7068,28 @@ class SettingsDialog:
                 self.upd_msg.configure(text=msg)
                 if self.app.update_info:
                     self.app.show_update()
+            except tk.TclError:
+                pass
+        self.app.check_update(manual=True, done=done)
+
+    def auto_now(self):
+        """새 버전을 확인해서 있으면 바로 자동 업데이트 (알림 창 없이)"""
+        self.upd_msg.configure(text="확인 중…")
+        lbl = self.upd_msg
+
+        class _St:                                   # auto_update 가 쓰는 status.set() 을 안내 글줄에 연결
+            def set(self_, t):
+                try:
+                    lbl.configure(text=t)
+                except tk.TclError:
+                    pass
+
+        def done(msg):
+            try:
+                self.upd_msg.configure(text=msg)
+                info = self.app.update_info
+                if info:
+                    self.app.auto_update(info, self.win, self.auto_btn, _St())
             except tk.TclError:
                 pass
         self.app.check_update(manual=True, done=done)
