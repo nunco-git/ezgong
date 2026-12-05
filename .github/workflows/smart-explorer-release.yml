@@ -184,7 +184,8 @@ jobs:
               d = json.load(f)
           red = [r for r in d.get("redirects", []) if not r.get("source", "").startswith("/download/smart-explorer")]
           red += [
-              {"source": "/download/smart-explorer", "destination": f"{base}/download/{tag}/SmartExplorer.exe", "permanent": False},
+              {"source": "/download/smart-explorer", "destination": f"{base}/download/{tag}/SmartExplorer_setup.exe", "permanent": False},
+              {"source": "/download/smart-explorer/portable", "destination": f"{base}/download/{tag}/SmartExplorer.exe", "permanent": False},
               {"source": "/download/smart-explorer/info", "destination": f"{base}/tag/{tag}", "permanent": False},
           ]
           d["redirects"] = red
