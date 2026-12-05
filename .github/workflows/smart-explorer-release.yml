@@ -134,8 +134,8 @@ jobs:
             화면을 여러 칸으로 나눠 쓰는 탐색기 + 파일명·본문 내용 검색 (스마트공 시리즈, https://smartgong.kr)
 
             > **무료 프로그램입니다.** 창 오른쪽이나 왼쪽 하단에 광고가 표시될 수 있습니다.
-            > **처음 쓰시면 `SmartExplorer_setup.exe`(설치 마법사)를 받아 실행하세요.** 사용자 폴더에 설치되어 관리자 권한이 필요 없고, 바탕화면 바로가기·시작프로그램 등록을 고를 수 있으며, 제어판에서 삭제할 수 있습니다.
-            > 설치 없이 쓰려면 `SmartExplorer.exe` 만 받아 실행해도 됩니다. (지우려면 파일 삭제, 설정은 `%LOCALAPPDATA%\SmartExplorer` 폴더)
+            > 바탕화면 바로가기·시작프로그램 등록까지 한 번에 하고 싶으면 `SmartExplorer_setup.exe`(설치 마법사, 선택 사항)를 받아 실행하세요. 사용자 폴더에 설치되어 관리자 권한이 필요 없고 제어판에서 삭제할 수 있습니다.
+            > 보통은 `SmartExplorer.exe` 만 받아 실행하면 됩니다. (지우려면 파일 삭제, 설정은 `%LOCALAPPDATA%\SmartExplorer` 폴더)
 
             (바뀐 점은 여기에 적어 주세요 — 프로그램의 새 버전 알림 창에 그대로 보입니다)
 
@@ -184,8 +184,8 @@ jobs:
               d = json.load(f)
           red = [r for r in d.get("redirects", []) if not r.get("source", "").startswith("/download/smart-explorer")]
           red += [
-              {"source": "/download/smart-explorer", "destination": f"{base}/download/{tag}/SmartExplorer_setup.exe", "permanent": False},
-              {"source": "/download/smart-explorer/portable", "destination": f"{base}/download/{tag}/SmartExplorer.exe", "permanent": False},
+              {"source": "/download/smart-explorer", "destination": f"{base}/download/{tag}/SmartExplorer.exe", "permanent": False},
+              {"source": "/download/smart-explorer/setup", "destination": f"{base}/download/{tag}/SmartExplorer_setup.exe", "permanent": False},
               {"source": "/download/smart-explorer/info", "destination": f"{base}/tag/{tag}", "permanent": False},
           ]
           d["redirects"] = red

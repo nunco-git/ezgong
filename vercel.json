@@ -37,12 +37,12 @@
     },
     {
       "source": "/download/smart-pdf-editor",
-      "destination": "https://github.com/nunco-git/smartpdfeditor/releases/latest/download/smartpdfeditor_setup.exe",
+      "destination": "https://github.com/nunco-git/smartpdfeditor/releases/latest/download/smartpdfeditor.exe",
       "permanent": false
     },
     {
-      "source": "/download/smart-pdf-editor/portable",
-      "destination": "https://github.com/nunco-git/smartpdfeditor/releases/latest/download/smartpdfeditor.exe",
+      "source": "/download/smart-pdf-editor/setup",
+      "destination": "https://github.com/nunco-git/smartpdfeditor/releases/latest/download/smartpdfeditor_setup.exe",
       "permanent": false
     },
     {
@@ -52,12 +52,12 @@
     },
     {
       "source": "/download/smart-explorer",
-      "destination": "https://github.com/nunco-git/ezgong/releases/download/smartexplorer-v1.1.003/SmartExplorer_setup.exe",
+      "destination": "https://github.com/nunco-git/ezgong/releases/download/smartexplorer-v1.1.003/SmartExplorer.exe",
       "permanent": false
     },
     {
-      "source": "/download/smart-explorer/portable",
-      "destination": "https://github.com/nunco-git/ezgong/releases/download/smartexplorer-v1.1.003/SmartExplorer.exe",
+      "source": "/download/smart-explorer/setup",
+      "destination": "https://github.com/nunco-git/ezgong/releases/download/smartexplorer-v1.1.003/SmartExplorer_setup.exe",
       "permanent": false
     },
     {
