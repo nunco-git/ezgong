@@ -85,7 +85,14 @@ jobs:
         if: steps.ver.outputs.skip != 'true'
         run: |
           choco install innosetup -y --no-progress
-          try { Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/Korean.isl" -OutFile installer/Korean.isl } catch { "한국어 번역 파일을 받지 못해 영어 설치 화면으로 만듭니다" }
+          $ko = Get-ChildItem "C:\Program Files (x86)\Inno Setup 6\Languages" -Filter Korean.isl -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($ko) { Copy-Item $ko.FullName installer/Korean.isl; "Inno Setup 기본 한국어 파일 사용" }
+          else {
+            foreach ($u in @("https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Korean.isl", "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/Korean.isl")) {
+              try { Invoke-WebRequest -UseBasicParsing $u -OutFile installer/Korean.isl; "한국어 번역 파일 받음: $u"; break } catch { "받지 못함: $u" }
+            }
+            if (-not (Test-Path installer/Korean.isl)) { "한국어 번역 파일을 구하지 못해 영어 설치 화면으로 만듭니다" }
+          }
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
           & $iscc "/DAppVer=${{ steps.ver.outputs.ver }}" installer/SmartExplorer.iss
