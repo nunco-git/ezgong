@@ -142,6 +142,12 @@
     transition: background 0.15s, color 0.15s;
   }
   .tab-btn:hover { background: rgba(255,255,255,0.05); color: #e2e8f0; }
+  /* 업무상담노트북LM 드롭다운(노트북LM은 iframe 삽입이 막혀 있어 새 탭으로 연다) */
+  #nbMenu { position: fixed; z-index: 3000; display: none; min-width: 240px; background: #0f172a; border: 1px solid #334155; border-radius: 0 0 10px 10px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); padding: 6px 0; }
+  #nbMenu.open { display: block; }
+  #nbMenu a { display: block; padding: 11px 18px; color: #cbd5e1; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  #nbMenu a:hover { background: rgba(59,130,246,0.18); color: #fff; }
+  #mobileMenuDropdown .nb-sub { padding-left: 34px; font-size: 15px !important; color: #cbd5e1; text-decoration: none; }
   .tab-btn.active { color: #ffffff; border-bottom-color: #3b82f6; background: rgba(59,130,246,0.12); }
 
   /* ── 개인정보 마스킹은 이제 APPS 배열의 일반 탭 항목으로만 존재함(중복 제거) ── */
@@ -789,6 +795,7 @@
 <li><h2><a href="/apps/pii-masking.html">스마트 개인정보 마스킹</a></h2><p>PDF·이미지·HWPX 파일 지원, 4가지 방식 마스킹(검정·회색·초성·번호), 자동 탐지 및 직접 보면서 마스킹 가능.</p><ul><li>정보공개청구 대응이나 민원서류 공개 전, 문서 속 주민번호·연락처·성명 등 개인정보를 자동으로 찾아 가려줄 때</li><li>자동인식이 안되는 개인정보를 일괄 변경하거나 수동으로 찾아서 마스킹처리해야 할 때</li></ul></li>
 <li><h2><a href="/apps/edu-manager.html">스마트 의무교육관리시스템</a></h2><p>의무교육 이수 관리를 간편하게, 이수증 번호, 이수일 등 간편 입력, 서무담당자, 교육담당자 부담 경감.</p><ul><li>공무원들의 수많은 의무교육을 관리하기 위해 이수증을 제출받고 교육정보를 저장하는 등 자잘한 업무를 해야 할 때</li><li>각 교육담당자들이 부서별 이수정보를 다시 취합하는 등 번거로운 업무를 해야 할 때</li><li>사회복지시설 종사자의 각종 의무교육 정보를 취합해야 할 때</li></ul></li>
 <li><h2><a href="/apps/law-search.html">업무활용도구(법령조회)</a></h2><p>업무에 필요한 법령·조례·규칙을 빠르게 조회, 업무 활용도구를 한 곳에서 간편하게 이용.</p><ul><li>업무 중 근거 법령이나 조례, 규칙을 바로 찾아 확인하고 싶을 때</li></ul></li>
+<li><h2>업무상담노트북LM</h2><p>시군공무원 감사, 보조금, 복지분야, 장기요양기관 관련 노트북LM 바로가기.</p></li>
 <li><h2><a href="/apps/form-toolkit.html">계약과 신청서류 도구모음</a></h2><p>표준근로계약서·부동산임대차계약서 작성, 장기요양기관 신청서류 간편 작성.</p><ul><li>근로계약서, 임대차계약서, 장기요양기관 입소·이용신청서 등 자주 쓰는 계약·신청 서류를 빠르게 작성하고 싶을 때</li></ul></li>
 </ul>
 </section>
@@ -1057,15 +1064,16 @@
   }
   function saveTabPrefs() { try { localStorage.setItem(TAB_PREF_KEY, JSON.stringify(tabPrefs)); } catch (e) {} }
   let tabPrefs = loadTabPrefs();
-  // 일정 알라미를 두 번째로 옮기는 1회성 보정(이미 순서를 저장해 둔 브라우저용)
+  // 일정 알라미를 스마트 맵마커 바로 뒤로 옮기는 1회성 보정(이미 순서를 저장해 둔 브라우저용)
   (function () {
-    const PLANNER = 'https://nunco-git.github.io/planneralarm/', FLAG = 'sg_planner_pos2';
+    const PLANNER = 'https://nunco-git.github.io/planneralarm/', MAP = 'https://nunco-git.github.io/multipointmap/', FLAG = 'sg_planner_after_map';
     try {
       if (localStorage.getItem(FLAG)) return;
       localStorage.setItem(FLAG, '1');
       if (tabPrefs.order.length) {
         const o = tabPrefs.order.filter(u => u !== PLANNER);
-        o.splice(Math.min(1, o.length), 0, PLANNER);
+        const i = o.indexOf(MAP);
+        o.splice(i >= 0 ? i + 1 : o.length, 0, PLANNER);
         tabPrefs.order = o; saveTabPrefs();
       }
     } catch (e) {}
@@ -1084,7 +1092,6 @@
   // 기본 탭 순서(저장된 순서가 없을 때 사용)
   const DEFAULT_ORDER = [
     'https://pdf-frontend-sigma-one.vercel.app/',
-    'https://nunco-git.github.io/planneralarm/',
     'https://nunco-git.github.io/hwpxtool/',
     'https://nunco-git.github.io/applyform/',
     'https://nunco-git.github.io/data-compile/',
@@ -1092,6 +1099,7 @@
     'https://nunco-git.github.io/filerename/',
     'https://nunco-git.github.io/excelfuntion/',
     'https://nunco-git.github.io/multipointmap/',
+    'https://nunco-git.github.io/planneralarm/',
     'https://nunco-git.github.io/hwpxmerge/',
     'https://nunco-git.github.io/excelmerge/',
     'https://nunco-git.github.io/hwpwfinder/',
@@ -1117,6 +1125,62 @@
     return title.replace('스마트 ', '');
   }
 
+  // 업무상담노트북LM: 노트북LM은 다른 페이지 안(iframe)에 넣을 수 없어 새 탭으로 연다.
+  const NOTEBOOKS = [
+    { title: '시군공무원 감사관련 노트북LM', url: 'https://notebook.google.com/notebook/5000e240-5f3e-485c-a7e7-d2dab2097f1f' },
+    { title: '보조금관련 노트북LM', url: 'https://notebook.google.com/notebook/f7937e2d-9f61-424c-bc14-e3827ed8b710' },
+    { title: '복지분야 노트북LM', url: 'https://notebook.google.com/notebook/76808c7b-7d8e-4db1-98db-261efc6f4ede' },
+    { title: '장기요양기관 관련 노트북LM', url: 'https://notebook.google.com/notebook/73371bdb-174a-47b5-9da5-4c1a52b1a69c' },
+  ];
+  const NB_AFTER_URL = 'https://nunco-git.github.io/hwpxtool/'; // 업무활용도구(법령조회) 뒤에 표시
+  const NB_LABEL = '업무상담노트북LM';
+  function nbMenuEl() {
+    let m = document.getElementById('nbMenu');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'nbMenu';
+      NOTEBOOKS.forEach(n => {
+        const a = document.createElement('a');
+        a.href = n.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = n.title;
+        a.addEventListener('click', () => m.classList.remove('open'));
+        m.appendChild(a);
+      });
+      document.body.appendChild(m);
+      document.addEventListener('mousedown', e => { if (!m.contains(e.target) && !e.target.closest('.nb-tab')) m.classList.remove('open'); });
+      window.addEventListener('resize', () => m.classList.remove('open'));
+    }
+    return m;
+  }
+  function nbToggle(btn) {
+    const m = nbMenuEl();
+    if (m.classList.contains('open')) { m.classList.remove('open'); return; }
+    const r = btn.getBoundingClientRect();
+    m.style.top = r.bottom + 'px';
+    m.style.left = Math.max(0, Math.min(r.left, window.innerWidth - 250)) + 'px';
+    m.classList.add('open');
+  }
+  function addNotebookTab(tabList, mobileDropdown) {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn nb-tab';
+    btn.textContent = NB_LABEL + ' ▾';
+    btn.title = '시군공무원 감사·보조금·복지·장기요양기관 관련 노트북LM (새 탭에서 열림)';
+    btn.onclick = () => nbToggle(btn);
+    tabList.appendChild(btn);
+
+    const mBtn = document.createElement('button');
+    mBtn.className = 'tab-btn';
+    mBtn.textContent = NB_LABEL;
+    mobileDropdown.appendChild(mBtn);
+    NOTEBOOKS.forEach(n => {
+      const a = document.createElement('a');
+      a.className = 'tab-btn nb-sub';
+      a.href = n.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = '· ' + n.title;
+      a.addEventListener('click', () => closeMobileMenu());
+      mobileDropdown.appendChild(a);
+    });
+  }
+
   function renderTabs() {
     const tabList = document.getElementById('tabList');
     const mobileDropdown = document.getElementById('mobileMenuDropdown');
@@ -1126,6 +1190,7 @@
     const brandHome = document.getElementById('brandHome');
     if (brandHome) brandHome.classList.toggle('active', currentUrl === null);
 
+    let nbAdded = false;
     orderedApps().filter(a => !isTabHidden(a.url)).forEach((app) => {
       const btn = document.createElement('button');
       btn.className = 'tab-btn' + (app.url === currentUrl ? ' active' : '');
@@ -1138,7 +1203,10 @@
       mBtn.textContent = shortTabLabel(app.title);
       mBtn.onclick = () => { switchApp(app.url); closeMobileMenu(); };
       mobileDropdown.appendChild(mBtn);
+
+      if (app.url === NB_AFTER_URL) { addNotebookTab(tabList, mobileDropdown); nbAdded = true; }
     });
+    if (!nbAdded) addNotebookTab(tabList, mobileDropdown); // 법령조회 탭을 숨긴 경우에는 맨 뒤에 표시
 
     [tabList, mobileDropdown].forEach((box) => {
       const a = document.createElement('a');
