@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.003"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.004"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4336,8 +4336,11 @@ class SearchPane(tk.Frame):
         tl = [t for t in (state.get("tabs") or []) if isinstance(t, str) and t]      # 탭: 폴더 위치들 (저장해 둔 것)
         th = state.get("tab_hide") if isinstance(state.get("tab_hide"), list) else None
         gh = bool(state.get("hide_dirs", False))                 # 예전 설정(전체 하나)이면 모든 탭이 그 값으로 시작
-        self.tabs = [{"cwd": t, "back": [], "hide": bool(th[i]) if th and i < len(th) else (gh if not th else False)}
-                     for i, t in enumerate(tl)] or [{"cwd": state.get("cwd") or "", "back": [], "hide": gh}]
+        tp = state.get("tab_pv") if isinstance(state.get("tab_pv"), list) else None
+        gp = bool(state.get("preview_hidden", False))              # 예전 설정(칸 하나)이면 모든 탭이 그 값으로 시작
+        self.tabs = [{"cwd": t, "back": [], "hide": bool(th[i]) if th and i < len(th) else (gh if not th else False),
+                      "pv": bool(tp[i]) if tp and i < len(tp) else gp}
+                     for i, t in enumerate(tl)] or [{"cwd": state.get("cwd") or "", "back": [], "hide": gh, "pv": gp}]
         self.tab_i = max(0, min(int(state.get("tab_i", 0) or 0), len(self.tabs) - 1))
         self._cwd_sig = None
         self._tick = 0
@@ -4393,7 +4396,7 @@ class SearchPane(tk.Frame):
         self.dir_btn.pack(side="left", padx=(2, 0))
         self._dir_btn_text()
         self.pinned_var = tk.BooleanVar(value=False)          # 폴더 고정 기능은 없앰 (버튼 삭제)
-        self.preview_hidden = st.get("preview_hidden", False)
+        self.preview_hidden = self.tabs[self.tab_i].get("pv", st.get("preview_hidden", False))     # 미리보기 숨김도 탭마다 따로
         self.pv_btn = ttk.Button(r1, text="", padding=(2, 2), command=self.toggle_preview)
         self.pv_btn.pack(side="left", padx=(2, 0))
         self.hl = ttk.Frame(r1)                      # 왼쪽: 주소 (목록 폭)
@@ -4574,6 +4577,7 @@ class SearchPane(tk.Frame):
         return {"folder": self.folder_var.get(), "query": self.query_var.get(), "tab": tab,
                 "tabs": [t["cwd"] for t in self.tabs], "tab_i": self.tab_i,
                 "tab_hide": [bool(t.get("hide")) for t in self.tabs],
+                "tab_pv": [bool(t.get("pv", self.preview_hidden)) for t in self.tabs],
                 "search_mode": self.search_mode, "query_w": self.query_w, "qw2": True,
                 "pinned": self.pinned_var.get(), "cwd": self.cwd or "", "preview_hidden": getattr(self, "_pv_saved", None) if getattr(self, "_pv_saved", None) is not None else self.preview_hidden,
                 "hide_dirs": self.hide_dirs,
@@ -5035,6 +5039,12 @@ class SearchPane(tk.Frame):
         self.back_stack = list(t["back"])
         self.hide_dirs = bool(t.get("hide"))                     # 이 탭의 폴더 숨기기 상태
         self._dir_btn_text()
+        if getattr(self, "_pv_saved", None) is None and hasattr(self, "pv_btn") and not getattr(self, "is_ad_pane", False):
+            if "pv" not in t:                                    # 새 탭은 지금 보던 탭의 미리보기 설정으로 시작
+                t["pv"] = self.preview_hidden
+            elif bool(t["pv"]) != self.preview_hidden:           # 이 탭의 미리보기 숨김 상태
+                self.preview_hidden = bool(t["pv"])
+                self.apply_preview_visible(save=False)
         target = t["cwd"] or os.path.expanduser("~")
         while target and not os.path.isdir(target):          # 사라진 폴더면 위쪽 폴더로
             up = os.path.dirname(target.rstrip("\\/"))
@@ -5487,6 +5497,8 @@ class SearchPane(tk.Frame):
         if getattr(self, "is_ad_pane", False):
             return
         self.preview_hidden = not self.preview_hidden
+        if getattr(self, "_pv_saved", None) is None and self.tabs:
+            self.tabs[self.tab_i]["pv"] = self.preview_hidden       # 미리보기 숨김은 탭마다 따로
         self.apply_preview_visible()
 
     def apply_preview_visible(self, save=True):
