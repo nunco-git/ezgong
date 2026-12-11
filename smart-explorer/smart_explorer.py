@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.005"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.006"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5370,9 +5370,22 @@ class SearchPane(tk.Frame):
             pass
         # 둘러보기 중이면 폴더가 바뀌었는지 가끔 확인해서 자동으로 새로 고침
         self._tick += 1
-        if self._tick % 15 == 0 and self.mode == "browse" and self.cwd and self._drag is None \
+        self._watch_sync()
+        fast = False
+        if getattr(self, "_fs_dirty", False) and self.mode == "browse" and self._drag is None \
+                and time.time() - getattr(self, "_fs_last", 0) >= 0.4 and self._visible_now():
+            self._fs_dirty = False                       # 윈도우가 "폴더에 변화 있음" 알려줌 → 거의 바로 새로 고침
+            self._fs_last = time.time()
+            fast = True
+        if (fast or self._tick % 15 == 0) and self.mode == "browse" and self.cwd and self._drag is None \
                 and self._visible_now():
-            sig = self._dir_sig(self.cwd)
+            sig = None if fast else self._dir_sig(self.cwd)
+            if fast:
+                if os.path.isdir(self.cwd):
+                    self.load_browse()
+                    self.after_id = self.after(100, self.poll)
+                    return
+                sig = None
             if sig is None and not os.path.isdir(self.cwd):
                 parent = self.cwd
                 while parent and not os.path.isdir(parent):
@@ -5382,6 +5395,49 @@ class SearchPane(tk.Frame):
             elif sig != self._cwd_sig:
                 self.load_browse()
         self.after_id = self.after(100, self.poll)
+
+    def _watch_sync(self):
+        """윈도우 폴더 변경 알림(FindFirstChangeNotification)으로 지금 폴더를 지켜봄 → 다운로드 등이 생기면 바로 반영.
+        (안 되는 환경이면 예전처럼 1.5초마다 확인)"""
+        if sys.platform != "win32":
+            return
+        want = self.cwd if (self.mode == "browse" and self.cwd and os.path.isdir(self.cwd)) else None
+        cur = getattr(self, "_watch_path", None)
+        if want == cur:
+            return
+        old = getattr(self, "_watch_stop", None)
+        if old is not None:
+            old.set()
+        self._watch_path = want
+        if not want:
+            self._watch_stop = None
+            return
+        ev = threading.Event()
+        self._watch_stop = ev
+
+        def run(path=want, ev=ev):
+            try:
+                import ctypes
+                k = ctypes.windll.kernel32
+                k.FindFirstChangeNotificationW.restype = ctypes.c_void_p
+                k.FindFirstChangeNotificationW.argtypes = [ctypes.c_wchar_p, ctypes.c_int, ctypes.c_uint]
+                k.FindNextChangeNotification.argtypes = [ctypes.c_void_p]
+                k.FindCloseChangeNotification.argtypes = [ctypes.c_void_p]
+                k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+                h = k.FindFirstChangeNotificationW(path, 0, 0x1 | 0x2 | 0x8 | 0x10)   # 파일명·폴더명·크기·수정시간
+                if not h or h == ctypes.c_void_p(-1).value:
+                    return
+                try:
+                    while not ev.is_set():
+                        if k.WaitForSingleObject(h, 200) == 0:
+                            self._fs_dirty = True
+                            k.FindNextChangeNotification(h)
+                finally:
+                    k.FindCloseChangeNotification(h)
+            except Exception:
+                pass
+
+        threading.Thread(target=run, daemon=True).start()
 
     def _visible_now(self):
         """창이 숨겨졌거나(트레이) 최소화된 동안에는 폴더 변경 확인(네트워크 드라이브면 느림)을 건너뜀"""
