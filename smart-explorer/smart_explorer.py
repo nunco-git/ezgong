@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.007"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.008"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5305,6 +5305,36 @@ class SearchPane(tk.Frame):
         self.progress.start(12)
         self.status_var.set("검색 중…")
 
+    def show_trash(self):
+        """왼쪽 탐색창의 [🗑 휴지통]: 지금 휴지통에 든 항목(삭제한 날짜·원래 위치 포함)을 이 칸에 보여 줌"""
+        if self.busy():
+            self.stop()
+            self.after(150, self.show_trash)
+            return
+        self.query_var.set("")
+        self.pats = []
+        self._set_columns("search")
+        self.tree.delete(*self.tree.get_children())
+        self.hits.clear()
+        self.preview.clear()
+        self._set_matches([])
+        self._tier_n = [0, 0]
+        self._here_root = ""
+        self.stop_event = threading.Event()
+        self.q = queue.Queue()
+        self.warn = ""
+        self.worker = threading.Thread(target=name_worker, daemon=True, args=(
+            Scope([], True), [], False, self.q, self.stop_event))
+        self.t0 = time.time()
+        self.worker.start()
+        self.search_btn.configure(state="disabled")
+        self.name_btn.configure(state="disabled")
+        self.here_btn.configure(state="disabled")
+        self.stop_btn.configure(state="normal")
+        self.progress.pack(side="right", padx=(0, 4), after=self.name_btn)
+        self.progress.start(12)
+        self.status_var.set("🗑 휴지통을 읽는 중…")
+
     def _scope_changed(self):
         a, t = self.opt_vars["scope_all"].get(), self.opt_vars["scope_trash"].get()
         self.status_var.set(("💻 컴퓨터 전체" if a else "") + (" + " if a and t else "") + ("🗑 휴지통" if t else "") +
@@ -10215,6 +10245,7 @@ class NavPane(ttk.Frame):
         for d in self._drives():
             self._add(pc, "💾 " + d.rstrip("\\/") if sys.platform == "win32" else "💾 " + d, d)
         self.pc_root = pc
+        self.trash_iid = self._add(pc, "🗑 휴지통", None)       # 하드 드라이브들 맨 아래
 
     def _fill(self, iid):
         base = self.paths.get(iid)
@@ -10272,6 +10303,10 @@ class NavPane(ttk.Frame):
         sel = self.tree.selection()
         pth = self.paths.get(sel[0]) if sel else None
         pane = self.app.active or (self.app.panes[0] if self.app.panes else None)
+        if sel and sel[0] == getattr(self, "trash_iid", None):
+            if pane is not None:
+                pane.show_trash()
+            return
         if pth and not os.path.exists(pth):
             parent = os.path.dirname(pth)                 # 낡은 항목(이름이 바뀌었거나 지워짐): 부모를 다시 읽어 고치고 안내
             self.refresh_folder(parent)
@@ -10336,6 +10371,8 @@ class NavPane(ttk.Frame):
         """items = [(이름, 경로)] 정렬된 목록. 없어진 건 지우고 새로 생긴 건 제자리에 끼워 넣음 (펼침 상태는 유지)"""
         have = {}
         for ch in self.tree.get_children(parent):
+            if ch == getattr(self, "trash_iid", None):          # 휴지통 항목은 폴더가 아니니 동기화에서 빼 둠
+                continue
             have[os.path.normcase(self.paths.get(ch, ""))] = ch
         want = {os.path.normcase(p) for _n, p in items}
         for key, ch in have.items():
