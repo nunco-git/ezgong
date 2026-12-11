@@ -52,17 +52,17 @@
     },
     {
       "source": "/download/smart-explorer",
-      "destination": "https://github.com/nunco-git/ezgong/releases/download/smartexplorer-v1.1.004/SmartExplorer.exe",
+      "destination": "https://github.com/nunco-git/ezgong/releases/download/smartexplorer-v1.1.005/SmartExplorer.exe",
       "permanent": false
     },
     {
       "source": "/download/smart-explorer/setup",
-      "destination": "https://github.com/nunco-git/ezgong/releases/download/smartexplorer-v1.1.004/SmartExplorer_setup.exe",
+      "destination": "https://github.com/nunco-git/ezgong/releases/download/smartexplorer-v1.1.005/SmartExplorer_setup.exe",
       "permanent": false
     },
     {
       "source": "/download/smart-explorer/info",
-      "destination": "https://github.com/nunco-git/ezgong/releases/tag/smartexplorer-v1.1.004",
+      "destination": "https://github.com/nunco-git/ezgong/releases/tag/smartexplorer-v1.1.005",
       "permanent": false
     }
   ]
