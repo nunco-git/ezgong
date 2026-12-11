@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.006"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.007"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4508,6 +4508,8 @@ class SearchPane(tk.Frame):
             t.bind(f"<Control-{k}>", lambda e: self.clip(cut=True))
         for k in ("v", "V"):
             t.bind(f"<Control-{k}>", lambda e: self.paste())
+        for k in ("z", "Z"):
+            t.bind(f"<Control-{k}>", lambda e: self.app.undo_last(self))
         for k in ("a", "A"):
             t.bind(f"<Control-{k}>", lambda e: (t.selection_set(t.get_children()), "break")[1])
         t.bind("<Control-Shift-N>", lambda e: self.new_folder())
@@ -5904,6 +5906,7 @@ class SearchPane(tk.Frame):
                 return
             done = fail = 0
             skipped = []
+            _undo = []
             for old, new, n, nn, isd in plan:
                 if os.path.exists(new) and os.path.normcase(new) != os.path.normcase(old):
                     skipped.append(nn)
@@ -5915,6 +5918,7 @@ class SearchPane(tk.Frame):
                         self.app.release_previews()
                         os.rename(old, new)
                     done += 1
+                    _undo.append((old, new))
                     if isd:
                         try:
                             self.app.nav.path_renamed(old, new)
@@ -5922,6 +5926,7 @@ class SearchPane(tk.Frame):
                             pass
                 except OSError:
                     fail += 1
+            self.app.undo_push("rename", _undo, f"이름 바꾸기 {len(_undo)}개")
             win.destroy()
             self.refresh()
             note = f"{done}개 이름을 바꿨습니다."
@@ -5969,6 +5974,9 @@ class SearchPane(tk.Frame):
             verbs = {"cut": lambda: self.clip(cut=True), "copy": lambda: self.clip(cut=False),
                      "paste": self.paste, "delete": self.delete, "rename": self.rename}
             extras = []
+            ul = self.app.undo_label()
+            if ul:
+                extras.append((f"↶ 되돌리기 (Ctrl+Z) — {ul}", lambda: self.app.undo_last(self)))
             if not paths:
                 extras.append(("📁 새 폴더  (Ctrl+Shift+N)", self.new_folder))
             tgt = self._name_list_target()
@@ -6137,6 +6145,8 @@ class SearchPane(tk.Frame):
         pairs = dlg.result
         self.app.release_previews()
         ok, errors = do_renames(pairs)
+        self.app.undo_push("rename", [(a, b) for a, b in pairs if os.path.exists(b) and (
+            os.path.normcase(a) == os.path.normcase(b) or not os.path.exists(a))], f"이름 바꾸기 {ok}개")
         if errors:
             messagebox.showwarning(APP_NAME, f"{ok}개 바꿈, {len(errors)}개는 바꾸지 못했습니다.\n\n" + "\n".join(errors[:10]))
         new_paths = [b for a, b in pairs if os.path.exists(b)]
@@ -6234,6 +6244,7 @@ class SearchPane(tk.Frame):
             messagebox.showerror(APP_NAME, f"이름을 바꿀 수 없습니다.\n{e.strerror or e}")
             return
         h.update(path=target, name=new)
+        self.app.undo_push("rename", [(path, target)], "이름 바꾸기 1개")
         try:
             self.app.nav.path_renamed(path, target)
         except Exception:
@@ -6257,6 +6268,9 @@ class SearchPane(tk.Frame):
             if sys.platform != "win32" and not messagebox.askyesno(APP_NAME, f"{len(paths)}개를 지울까요?"):
                 return "break"
             shell_file_op(FO_DELETE, paths, hwnd=self.hwnd())
+            if sys.platform == "win32":                     # 휴지통으로 갔으니 되돌리기로 꺼낼 수 있음
+                gone = [p for p in paths if not os.path.lexists(p)]
+                self.app.undo_push("delete", gone, f"삭제 {len(gone)}개 (휴지통에서 복원)")
         except Exception as e:
             messagebox.showerror(APP_NAME, f"지울 수 없습니다.\n{e}")
         if self.mode == "search":
@@ -6278,6 +6292,7 @@ class SearchPane(tk.Frame):
         except OSError as e:
             messagebox.showerror(APP_NAME, f"폴더를 만들 수 없습니다.\n{e}")
             return "break"
+        self.app.undo_push("mkdir", [path], "새 폴더 만들기")
         self.load_browse(select=[path])
         self.app.refresh_browsers(except_pane=self)
         try:
@@ -10100,6 +10115,7 @@ class NavPane(ttk.Frame):
         self.menu = tk.Menu(self, tearoff=0)
         self._drag = None
         self.fnode = {}
+        self.rec_ids = set()
         self.build()
         self._pending = None             # 뒤에서 읽어 둔 폴더 목록 (화면에 반영 대기)
         self._reading = False
@@ -10193,6 +10209,8 @@ class NavPane(ttk.Frame):
         self.fav_root = fav
         self.fnode = {}                  # 즐겨찾기 항목 번호 → 저장된 항목(딕셔너리)
         self._fill_favs()
+        self.recent_root = self.tree.insert("", "end", text="🕘 최근 폴더", open=False)   # 필요할 때만 펼쳐 봄
+        self._fill_recent()
         pc = self.tree.insert("", "end", text="💻 내 PC", open=True)
         for d in self._drives():
             self._add(pc, "💾 " + d.rstrip("\\/") if sys.platform == "win32" else "💾 " + d, d)
@@ -10263,6 +10281,8 @@ class NavPane(ttk.Frame):
                 except Exception:
                     pass
             return
+        if sel and sel[0] in self.rec_ids:
+            self._skip_recent = True                           # 최근 목록에서 고른 이동은 목록 순서를 바꾸지 않음
         if pth and pane is not None:
             if os.path.isfile(pth):                           # 즐겨찾기에 넣은 파일: 들어 있는 폴더로 가서 그 파일을 고름
                 pane.navigate(os.path.dirname(pth), select=pth)
@@ -10398,6 +10418,38 @@ class NavPane(ttk.Frame):
                     iid = self._add(parent, ("📄 " if isf else "📁 ") + nm, pth, lazy=False)
                     self.fnode[iid] = n
         rec(self.fav_root, self._favs())
+
+    def _fill_recent(self):
+        for f in self.app.s.get("recent", [])[:15]:
+            nm = os.path.basename(f.rstrip("\\/")) or f
+            iid = self.tree.insert(self.recent_root, "end", text=" " + nm, image=folder_icon(self.tree) or "", open=False)
+            self.paths[iid] = f
+            self.rec_ids.add(iid)
+
+    def refresh_recent(self):
+        """최근 폴더 목록 다시 채우기 (목록에서 눌러 이동한 때는 순서를 흔들지 않음)"""
+        if getattr(self, "_skip_recent", False):
+            self._skip_recent = False
+            return
+        if not hasattr(self, "recent_root") or not self.tree.exists(self.recent_root):
+            return
+        for ch in self.tree.get_children(self.recent_root):
+            self.tree.delete(ch)
+            self.paths.pop(ch, None)
+        self.rec_ids.clear()
+        self._quiet = True
+        try:
+            self._fill_recent()
+        finally:
+            self.after_idle(lambda: setattr(self, "_quiet", False))
+
+    def clear_recent(self):
+        self.app.s["recent"] = []
+        self._skip_recent = False
+        for p in self.app.panes:
+            p.folder_cb.configure(values=[])
+        self.refresh_recent()
+        self.app.schedule_save()
 
     def _refresh_favs(self):
         for ch in self.tree.get_children(self.fav_root):
@@ -10634,7 +10686,9 @@ class NavPane(ttk.Frame):
             return
         m = self.menu
         m.delete(0, "end")
-        if iid == self.fav_root:
+        if iid == getattr(self, "recent_root", None):
+            m.add_command(label="최근 폴더 목록 지우기", command=self.clear_recent)
+        elif iid == self.fav_root:
             m.add_command(label="새 묶음 만들기…", command=self.new_group)
             m.add_command(label="기본 즐겨찾기(바탕화면·다운로드·문서…) 되살리기", command=self.restore_defaults)
         elif iid in self.fnode:
@@ -12250,11 +12304,27 @@ class App:
             return False
         self.release_previews()
         try:
+            before = set(os.listdir(dest))
+        except OSError:
+            before = None
+        try:
             ok = shell_file_op(FO_MOVE if move else FO_COPY, paths, dest,
                                hwnd=source.hwnd() if source else 0, rename_on_collision=same_folder)
         except Exception as e:
             messagebox.showerror(APP_NAME, f"{'이동' if move else '복사'}하지 못했습니다.\n{e}")
             ok = False
+        if before is not None:                              # 되돌리기 기록: 이번에 새로 생긴 것만 (덮어쓴 건 되돌릴 수 없으니 제외)
+            try:
+                new = set(os.listdir(dest)) - before
+                if move:
+                    pairs = [(p, os.path.join(dest, os.path.basename(p))) for p in paths
+                             if not os.path.exists(p) and os.path.basename(p) in new]
+                    if pairs:
+                        self.undo_push("move", pairs, f"이동 {len(pairs)}개")
+                elif new:
+                    self.undo_push("copy", [os.path.join(dest, n) for n in sorted(new)], f"복사 {len(new)}개")
+            except Exception:
+                pass
         names = [os.path.join(dest, os.path.basename(p)) for p in paths]
         for p in self.panes:
             if p.mode == "browse" and p.cwd:
@@ -12263,11 +12333,108 @@ class App:
             source.status_var.set(f"{len(paths)}개 {'이동' if move else '복사'}{'함' if ok else ' — 일부 취소됨'} → {dest}")
         return ok
 
+    # ───────── 되돌리기 (Ctrl+Z): 이 프로그램에서 한 복사·이동·이름 바꾸기·지우기·새 폴더 ─────────
+    def undo_push(self, kind, items, label):
+        if not items:
+            return
+        st = self.__dict__.setdefault("undo_stack", [])
+        st.append((kind, list(items), label))
+        del st[:-50]
+
+    def undo_label(self):
+        st = getattr(self, "undo_stack", None)
+        return st[-1][2] if st else ""
+
+    def undo_last(self, pane=None):
+        st = getattr(self, "undo_stack", None)
+        out = pane.status_var.set if pane is not None else (lambda m: None)
+        if not st:
+            out("되돌릴 작업이 없습니다.")
+            return "break"
+        kind, items, label = st.pop()
+        self.release_previews()
+        bad = []
+        done = 0
+        folders = set()
+        try:
+            if kind == "rename":
+                pairs = [(b, a) for a, b in items if os.path.exists(b)]
+                done, errs = do_renames(pairs)
+                bad += errs
+                for b, a in pairs:
+                    if os.path.exists(a):
+                        folders.add(os.path.dirname(a))
+                        try:
+                            self.nav.path_renamed(b, a)
+                        except Exception:
+                            pass
+            elif kind == "move":
+                for src, dst in items:
+                    try:
+                        if not os.path.lexists(dst):
+                            raise OSError("옮겨 둔 파일이 이미 없음")
+                        if os.path.lexists(src):
+                            raise OSError("원래 자리에 같은 이름이 있음")
+                        os.makedirs(os.path.dirname(src), exist_ok=True)
+                        shutil.move(dst, src)
+                        done += 1
+                        folders.update((os.path.dirname(src), os.path.dirname(dst)))
+                    except Exception as e:
+                        bad.append(f"{os.path.basename(dst)}: {getattr(e, 'strerror', None) or e}")
+            elif kind == "copy":
+                gone = [d for d in items if os.path.lexists(d)]
+                if gone:
+                    shell_file_op(FO_DELETE, gone, hwnd=pane.hwnd() if pane is not None else 0)
+                done = sum(1 for d in gone if not os.path.lexists(d))
+                if done < len(items):
+                    bad.append("일부 복사본을 지우지 못했습니다(취소했거나 없음).")
+                folders.update(os.path.dirname(d) for d in items)
+            elif kind == "mkdir":
+                for d in items:
+                    try:
+                        os.rmdir(d)
+                        done += 1
+                        folders.add(os.path.dirname(d))
+                    except OSError:
+                        bad.append(f"{os.path.basename(d)}: 안에 파일이 들어 있어 지우지 않았습니다")
+            elif kind == "delete":
+                tr = trash_items()
+                for orig in items:
+                    k = os.path.normcase(orig)
+                    cand = [t for t in tr if os.path.normcase(t["orig"]) == k]
+                    if not cand:
+                        bad.append(f"{os.path.basename(orig)}: 휴지통에서 찾지 못함 (비웠거나 영구 삭제)")
+                        continue
+                    t = max(cand, key=lambda x: x.get("ts") or 0)
+                    try:
+                        restore_trash(t)
+                        done += 1
+                        folders.add(os.path.dirname(orig))
+                    except Exception as e:
+                        bad.append(f"{os.path.basename(orig)}: {e}")
+        except Exception as e:
+            bad.append(str(e))
+        for f in folders:
+            try:
+                self.nav.refresh_folder(f)
+            except Exception:
+                pass
+        self.refresh_browsers()
+        msg = f"되돌렸습니다: {label}" if done and not bad else (f"일부만 되돌림({done}개): {label}" if done else f"되돌리지 못했습니다: {label}")
+        if bad:
+            msg += " — " + "; ".join(bad[:3])
+        out(msg)
+        return "break"
+
     def add_recent(self, folder):
         recent = [folder] + [f for f in self.s.get("recent", []) if f != folder]
         self.s["recent"] = recent[:15]
         for p in self.panes:
             p.folder_cb.configure(values=self.s["recent"])
+        try:
+            self.nav.refresh_recent()
+        except Exception:
+            pass
 
     def clear_cache(self):
         if any(p.busy() for p in self.panes):
