@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.004"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.005"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -659,6 +659,8 @@ def pdf_text(path, ocr=False, progress=None, stop=None):
     try:
         n = len(doc)
         for i in range(n):
+            if stop is not None and stop.is_set():
+                raise StopSearch()                          # 큰 PDF도 쪽마다 확인해서 바로 멈춤
             page = doc[i]
             tp = page.get_textpage()
             t = tp.get_text_range()
@@ -4410,8 +4412,8 @@ class SearchPane(tk.Frame):
         self.query_var = tk.StringVar(value=st.get("query", ""))
         self.query_entry = ttk.Entry(r2, textvariable=self.query_var, font=(FONT[0], fsz(11)))
         self.query_entry.pack(side="left", fill="x", expand=True, ipady=1)
-        self.search_mode = st.get("search_mode", "body")     # Enter = 마지막에 누른 검색 버튼
-        self.query_entry.bind("<Return>", lambda e: self.start(self.search_mode))
+        self.search_mode = "name"                            # 기본은 파일명 검색 (Enter 도 파일명 검색). 본문 검색은 [본문검색] 버튼을 누를 때만
+        self.query_entry.bind("<Return>", lambda e: self.start("name"))
         self.query_entry.bind("<Escape>", lambda e: self.clear_search())
         # 비어 있을 때 보이는 안내 글
         self.ph = tk.Label(self.query_entry, text="단어 입력 후 [파일검색]·[본문검색]",
@@ -5234,14 +5236,10 @@ class SearchPane(tk.Frame):
     def start(self, mode=None, here=False):
         """here=True: 지금 보고 있는 폴더 안에서만 (하위 폴더·컴퓨터 전체·휴지통 설정 무시)"""
         if self.busy():
+            if getattr(self, "_stopping", False):                 # 방금 중지한 검색이 아직 끝나는 중이면 잠깐 기다렸다가 시작
+                self.after(150, lambda: self.start(mode, here))
             return
-        mode = mode or self.search_mode
-        if mode != self.search_mode:
-            self.search_mode = mode
-            try:
-                self.app.schedule_save()
-            except Exception:
-                pass
+        mode = mode or "name"                                     # 본문 검색은 버튼을 누를 때만 (다음 검색은 다시 파일명 검색)
         if not parse_query(self.query_var.get()):
             self.clear_search()                       # 검색어가 비면 폴더 둘러보기로
             return
@@ -5311,7 +5309,22 @@ class SearchPane(tk.Frame):
                             " 에서 찾습니다 (위 폴더 대신)" if (a or t) else "지정한 폴더에서 찾습니다.")
 
     def stop(self):
+        """중지: 화면은 바로 '중지됨'으로 바꾸고, 뒤에서 도는 검색은 스스로 멈추게 함 (기다리지 않음)"""
         self.stop_event.set()
+        if not self.busy() or getattr(self, "_stopping", False):
+            return
+        self._stopping = True
+        try:
+            self.progress.stop()
+            self.progress.pack_forget()
+            self.search_btn.configure(state="normal")
+            self.name_btn.configure(state="normal")
+            self.here_btn.configure(state="normal")
+            self.stop_btn.configure(state="disabled")
+            if self.mode == "search":
+                self.status_var.set(f"중지됨: {len(self.hits):,}개 찾음 · Esc = 폴더로")
+        except Exception:
+            pass
 
     def busy(self):
         return bool(self.worker and self.worker.is_alive())
@@ -5320,6 +5333,10 @@ class SearchPane(tk.Frame):
         try:
             for _ in range(300):
                 msg = self.q.get_nowait()
+                if getattr(self, "_stopping", False):             # 중지한 검색이 남긴 소식은 버림
+                    if msg[0] == "done":
+                        self._stopping = False
+                    continue
                 if msg[0] == "hit":
                     if self.mode == "search":
                         self.add_hit(msg[1])
