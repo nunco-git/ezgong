@@ -58,6 +58,28 @@
           }
         }
       }
+    },
+    "sign": {
+      "$sid": {
+        ".read": "$sid.matches(/^[0-9a-f]{32}$/)",
+        ".write": "$sid.matches(/^[0-9a-f]{32}$/)",
+        ".validate": "newData.hasChildren(['a'])",
+        "a": {
+          ".validate": "newData.isNumber() && newData.val() >= 0.3 && newData.val() <= 15"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "o": {
+          ".validate": "newData.isNumber()"
+        },
+        "s": {
+          ".validate": "newData.isString() && newData.val().length <= 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
