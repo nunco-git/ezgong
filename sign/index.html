@@ -14,7 +14,7 @@
   h1 { font-family: "Jua", "Pretendard Variable", sans-serif; font-size: 1.8rem; font-weight: 400; margin: 4px 0 2px; }
   body { animation: fadein .45s ease-out; } @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   p.sub { margin: 0 0 10px; font-size: .9rem; color: #475569; text-align: center; line-height: 1.5; }
-  #wrap { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px; box-shadow: 0 2px 8px rgba(15,23,42,.06); transition: border-color .2s, transform .2s, box-shadow .2s; }
+  #wrap { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 13px 10px; box-shadow: 0 2px 8px rgba(15,23,42,.06); transition: border-color .2s, transform .2s, box-shadow .2s; }
   #wrap:hover { border-color: #64748b; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,.10); }
   canvas { display: block; touch-action: none; background: #eef0f6; border-radius: 6px; user-select: none; -webkit-user-select: none; }
   .row { display: flex; gap: 8px; margin-top: 12px; width: 100%; max-width: 560px; }
@@ -53,7 +53,7 @@
 
   function size() {
     var aw = Math.min(window.innerWidth - 44, 900);
-    var ah = Math.max(120, window.innerHeight - 270);
+    var ah = Math.max(120, window.innerHeight - 276);
     W = Math.max(160, Math.min(aw, ah * aspect));
     H = W / aspect;
     dpr = Math.min(window.devicePixelRatio || 1, 3);
