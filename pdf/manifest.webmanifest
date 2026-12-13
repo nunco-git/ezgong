@@ -1,7 +1,7 @@
 {
-  "name": "스마트 PDF 편집기",
-  "short_name": "PDF편집기",
-  "description": "폰에서 PDF 보기 · 서명 · 신청서 입력·체크 · 쪽 정리",
+  "name": "스마트폰용 PDF편집기",
+  "short_name": "폰PDF편집기",
+  "description": "PDF 편집, 신청서 및 서명 입력",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
