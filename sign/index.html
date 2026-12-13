@@ -10,13 +10,13 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; margin: 0; height: 100%; background: #f8fafc; color: #1e293b; font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
-  body { display: flex; flex-direction: column; align-items: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); overflow-x: hidden; }
   h1 { font-family: "Jua", "Pretendard Variable", sans-serif; font-size: 1.8rem; font-weight: 400; margin: 4px 0 2px; }
   body { animation: fadein .45s ease-out; } @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   p.sub { margin: 0 0 10px; font-size: .9rem; color: #475569; text-align: center; line-height: 1.5; }
-  #wrap { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px 10px; box-shadow: 0 2px 8px rgba(15,23,42,.06); transition: border-color .2s, transform .2s, box-shadow .2s; }
+  #wrap { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0; box-shadow: 0 2px 8px rgba(15,23,42,.06); transition: border-color .2s, transform .2s, box-shadow .2s; }
   #wrap:hover { border-color: #64748b; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,.10); }
-  canvas { display: block; touch-action: none; background: #eef0f6; border-radius: 6px; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; touch-action: none; background: #eef0f6; border-radius: 11px; user-select: none; -webkit-user-select: none; }
   .row { display: flex; gap: 8px; margin-top: 12px; width: 100%; max-width: 560px; }
   button { flex: 1; font: inherit; font-size: 1rem; padding: 14px 8px; border-radius: 10px; border: 1px solid #94a3b8; background: #fff; color: #1e293b; }
   button.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; flex: 2; }
@@ -52,8 +52,8 @@
   function fail(t) { say(t, 'err'); $('send').disabled = true; $('undo').disabled = true; $('clear').disabled = true; done = true; }
 
   function size() {
-    var aw = Math.min(window.innerWidth - 44, 900);
-    var ah = Math.max(120, window.innerHeight - 286);
+    var aw = Math.min(window.innerWidth - 14, 900);
+    var ah = Math.max(120, window.innerHeight - 244);
     W = Math.max(160, Math.min(aw, ah * aspect));
     H = W / aspect;
     dpr = Math.min(window.devicePixelRatio || 1, 3);
