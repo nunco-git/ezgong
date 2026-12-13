@@ -174,10 +174,10 @@
 <!-- 글자 입력 -->
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">이 칸에 입력</h2>
+  <div class="opts"><button class="btn" id="mtMic" style="padding:8px 12px">🎤 음성으로 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
+  <div class="opts" id="dtRow" style="display:none"><button class="btn" id="dtBtn" style="padding:8px 12px">📅 오늘 날짜 넣기</button><select id="dtFmt" style="padding:8px;border-radius:8px;border:1px solid #cbd5e1"><option value="kor">2026년 12월 13일</option><option value="dot">2026. 12. 13.</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select><label class="btn" style="padding:8px 12px;position:relative;cursor:pointer">🗓 달력에서 선택<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div>
   <textarea id="mtInput" rows="3" placeholder="입력할 내용" autocomplete="off"></textarea>
   <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span></div>
-  <div class="opts" id="dtRow" style="display:none"><button class="btn" id="dtBtn" style="padding:8px 12px">📅 오늘 날짜 넣기</button><select id="dtFmt" style="padding:8px;border-radius:8px;border:1px solid #cbd5e1"><option value="kor">2026년 12월 13일</option><option value="dot">2026. 12. 13.</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select><label class="btn" style="padding:8px 12px;position:relative;cursor:pointer">🗓 달력에서 선택<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div>
-  <div class="opts"><button class="btn" id="mtMic" style="padding:8px 12px">🎤 음성으로 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div class="opts"><span>글자 크기</span><span class="seg"><button id="szM">A−</button><button id="szA" class="on">자동</button><button id="szP">A＋</button></span><span id="szV"></span></div>
   <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
 </div></div>
@@ -256,6 +256,16 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 function show(id, on, disp = 'flex') { $(id).style.display = on ? disp : 'none'; }
 let rec = null;
 function stopMic() { if (rec) { try { rec.stop(); } catch (e) {} rec = null; } $('#mtMic').textContent = '🎤 음성으로 입력'; $('#mtMicSt').textContent = ''; }
+/* 날짜 칸에서 음성으로 '2026년 3월 5일' 같은 말을 하면 선택한 날짜 형식으로 바꿔 넣음 */
+function voiceDate(s) {
+  if ($('#dtRow').style.display === 'none') return s;
+  const f = $('#dtFmt').value, now = new Date(), mk = (y, m, d) => dateStr(f, new Date(y, m - 1, d)), ok = (m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31;
+  let o = s.replace(/(\d{4})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})\s*일?/g, (a, y, m, d) => ok(+m, +d) ? mk(+y, +m, +d) : a);
+  o = o.replace(/(?<![\d.\-/])(\d{1,2})\s*월\s*(\d{1,2})\s*일/g, (a, m, d) => ok(+m, +d) ? mk(now.getFullYear(), +m, +d) : a);
+  o = o.replace(/오늘(\s*날짜)?/g, () => dateStr(f));
+  if (f === 'yr') o = o.replace(/(\d{4})\s*년(?!\s*\d)/g, '$1');
+  return o;
+}
 $('#mtMic').onclick = () => {
   if (rec) return stopMic();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -264,7 +274,7 @@ $('#mtMic').onclick = () => {
   const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true; let fin = '';
   r.onresult = ev => {
     let tmp = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const tr = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += tr; else tmp += tr; }
-    const sp = pre && !/\s$/.test(pre) ? ' ' : ''; ta.value = pre + sp + fin + tmp + post;
+    const sp = pre && !/\s$/.test(pre) ? ' ' : ''; ta.value = pre + sp + voiceDate(fin + tmp) + post;
   };
   r.onerror = ev => { toast(ev.error === 'not-allowed' ? '마이크 사용이 허용되지 않았습니다. 브라우저 설정에서 마이크를 허용해 주세요.' : '음성 인식이 중단되었습니다. (' + ev.error + ')', 3600); stopMic(); };
   r.onend = () => { if (rec === r) stopMic(); };
