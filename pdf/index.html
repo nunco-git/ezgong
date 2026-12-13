@@ -208,7 +208,7 @@
   <h2>💾 저장하기</h2>
   <p id="msInfo"></p>
   <div class="row"><button class="btn primary" id="msDown">📥 폰에 저장</button><button class="btn green" id="msShare">📤 공유 (카톡·메일)</button></div>
-  <div class="row"><button class="btn" id="msClose">닫기</button></div>
+  <div class="row"><button class="btn" id="msClear" style="font-size:.85rem">🗑 자동 저장본 지우기</button><button class="btn" id="msClose">닫기</button></div>
 </div></div>
 
 <div class="modal center" id="mInst"><div class="sheet">
@@ -320,8 +320,8 @@ async function loadPdf() {
 }
 
 /* ───────── 화면 배치·렌더 ───────── */
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const p = pages.find(x => x.el === e.target); if (p) renderPage(p); } }), { root: $('#scroller'), rootMargin: '1200px 0px' });
-const ioFar = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) { const p = pages.find(x => x.el === e.target); if (p) releasePage(p); } }), { root: $('#scroller'), rootMargin: '4000px 0px' });
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const p = pages.find(x => x.el === e.target); if (p) renderPage(p); } }), { root: $('#scroller'), rootMargin: '700px 0px' });
+const ioFar = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) { const p = pages.find(x => x.el === e.target); if (p) releasePage(p); } }), { root: $('#scroller'), rootMargin: '2200px 0px' });
 
 function baseWidth() { return Math.max(200, $('#scroller').clientWidth - 16); }
 function layout() {
@@ -337,7 +337,8 @@ async function renderPage(p) {
   if (p.task) { try { p.task.cancel(); } catch (e) {} }
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   let cw = Math.round(p.cssW * dpr), s = cw / p.pw, ch = Math.round(p.ph * s);
-  if (cw * ch > 14e6) { const f = Math.sqrt(14e6 / (cw * ch)); cw = Math.round(cw * f); s = cw / p.pw; ch = Math.round(p.ph * s); }
+  const CAP = (navigator.deviceMemory && navigator.deviceMemory <= 4) ? 7e6 : 14e6;   // 메모리가 작은 폰은 쪽 그림을 더 작게
+  if (cw * ch > CAP) { const f = Math.sqrt(CAP / (cw * ch)); cw = Math.round(cw * f); s = cw / p.pw; ch = Math.round(p.ph * s); }
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   const ctx = c.getContext('2d', { willReadFrequently: false });
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
@@ -1065,6 +1066,42 @@ $('#bInstall').onclick = async () => {
   show('브라우저 오른쪽 위 <b>메뉴(⋮)</b> → <b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 누르세요.<br>삼성인터넷은 아래쪽 <b>메뉴(≡)</b> → <b>현재 페이지 추가 → 홈 화면</b>입니다.');
 };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* ───────── 작업 자동 저장·이어서 편집 (폰 안 임시 저장소 IndexedDB) ───────── */
+const idb = (() => {
+  let db = null;
+  const open = () => db ? Promise.resolve(db) : new Promise((res, rej) => { const r = indexedDB.open('sgpdf', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(db = r.result); r.onerror = () => rej(r.error); });
+  const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => res(r && r.result); t.onerror = t.onabort = () => rej(t.error); }); };
+  return { get: k => tx('readonly', s => s.get(k)), put: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
+})();
+let sv = { bytes: null, items: null, sig: '', busy: false, warned: false };
+async function saveSession() {
+  if (!bytes || sv.busy || !pdf || bytes === sv.off) return; sv.busy = true;
+  try {
+    const sc = $('#scroller'), sig = [zoom.toFixed(3), Math.round(sc.scrollTop / 20), Math.round(sc.scrollLeft / 20)].join();
+    if (bytes !== sv.bytes) { await idb.put('pdf', { bytes, name: baseName, t: Date.now() }); sv.bytes = bytes; sv.items = null; }
+    if (items !== sv.items || sig !== sv.sig) {
+      await idb.put('state', { items, nextId, zoom, top: sc.scrollTop, left: sc.scrollLeft, t: Date.now() }); sv.items = items; sv.sig = sig;
+    }
+  } catch (e) { if (!sv.warned) { sv.warned = true; toast('자동 저장 공간이 부족합니다. 작업 내용을 [저장]해 두세요.', 4200); } }
+  sv.busy = false;
+}
+setInterval(saveSession, 1500);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveSession(); }); window.addEventListener('pagehide', saveSession);
+async function restoreSession() {
+  try {
+    const f = await idb.get('pdf'); if (!f || !f.bytes) return; const s = await idb.get('state');
+    await busy(async () => {
+      bytes = new Uint8Array(f.bytes); baseName = f.name || '문서'; items = (s && s.items) || []; undoStack = []; selId = null; region = null;
+      nextId = Math.max((s && s.nextId) || 1, ...items.map(i => i.id + 1), 1);
+      await loadPdf(); sv.bytes = bytes; sv.items = items;
+      if (s) { zoom = s.zoom || 1; layout(); renderAllLayers(); const sc = $('#scroller'); sc.scrollTop = s.top || 0; sc.scrollLeft = s.left || 0; scheduleRerender(); }
+    });
+    toast('이전에 편집하던 문서를 불러왔습니다.', 3200);
+  } catch (e) { /* 저장본이 없거나 읽을 수 없으면 시작 화면 */ }
+}
+$('#msClear').onclick = async () => { try { await idb.del('pdf'); await idb.del('state'); sv.bytes = null; sv.off = bytes; toast('자동 저장본을 지웠습니다. (새 파일을 열면 다시 저장됩니다)'); } catch (e) {} };
+window.addEventListener('error', () => toast('오류가 발생했습니다. 작업 내용은 자동 저장되어 다시 열면 이어집니다.', 3600));
+if (!new URLSearchParams(location.search).get('shared')) restoreSession();
 // 다른 앱에서 공유로 보낸 파일 열기
 if (new URLSearchParams(location.search).get('shared')) (async () => {
   try {
