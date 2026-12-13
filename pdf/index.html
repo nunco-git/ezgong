@@ -1050,15 +1050,23 @@ $('#oDone').onclick = async () => {
 
 /* ───────── 설치 ───────── */
 let deferred = null;
+try { if (new URLSearchParams(location.search).get('source') === 'pwa') sessionStorage.setItem('sgpdf_pwa', '1'); } catch (e) {}
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
 window.addEventListener('appinstalled', () => { deferred = null; toast('홈 화면에 추가했습니다.'); });
 $('#miClose').onclick = () => closeModal('#mInst');
-$('#miOpen').onclick = () => { window.open(location.href, '_blank'); closeModal('#mInst'); };
+$('#miOpen').onclick = () => {
+  const base = location.origin + location.pathname;
+  if (/Android/i.test(navigator.userAgent)) location.href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(base) + ';end';   // Chrome 으로 열기
+  else window.open(base, '_blank');
+  closeModal('#mInst');
+};
 $('#bInstall').onclick = async () => {
   const ua = navigator.userAgent, standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
   const show = (msg, openBtn) => { $('#miBody').innerHTML = msg; $('#miOpen').style.display = openBtn ? '' : 'none'; openModal('#mInst'); };
-  if (standalone) return toast('이미 홈 화면 앱으로 실행 중입니다.');
+  const isPwa = sessionStorage.getItem('sgpdf_pwa') === '1', android = /Android/i.test(ua);
+  if (standalone && isPwa) return toast('이미 홈 화면 앱으로 실행 중입니다.');
+  if (standalone) return show('지금은 <b>다른 홈 화면 앱(예: 스마트공) 안</b>에서 열려 있어서 이 편집기만 따로 추가할 수 없습니다.<br>' + (android ? '아래 버튼으로 <b>Chrome</b>에서 연 뒤, 다시 이 버튼을 눌러 주세요.' : '<b>Safari·Chrome 브라우저</b>에서 이 주소(smartgong.kr/pdf)를 직접 열어 주세요.'), android);
   if (framed) return show('지금은 <b>스마트공 화면 안</b>에서 열려 있어서, 추가하면 스마트공 전체가 등록됩니다.<br>아래 버튼으로 <b>이 앱만 새 창</b>에서 연 뒤, 다시 이 버튼을 눌러 주세요.', true);
   if (deferred) { deferred.prompt(); try { await deferred.userChoice; } catch (e) {} deferred = null; return; }
   if (/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(ua)) return show('카카오톡·네이버 등 <b>앱 안의 브라우저</b>에서는 추가할 수 없습니다.<br>오른쪽 아래(또는 위) 메뉴에서 <b>다른 브라우저로 열기</b>(Chrome·Safari·삼성인터넷)를 누른 뒤 다시 시도해 주세요.');
