@@ -10,19 +10,20 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; margin: 0; height: 100%; background: #f8fafc; color: #1e293b; font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
-  body { display: flex; flex-direction: column; align-items: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); overflow-x: hidden; }
   h1 { font-family: "Jua", "Pretendard Variable", sans-serif; font-size: 1.8rem; font-weight: 400; margin: 4px 0 2px; }
   body { animation: fadein .45s ease-out; } @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   p.sub { margin: 0 0 10px; font-size: .9rem; color: #475569; text-align: center; line-height: 1.5; }
-  #wrap { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px 10px; box-shadow: 0 2px 8px rgba(15,23,42,.06); transition: border-color .2s, transform .2s, box-shadow .2s; }
+  #wrap { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0; box-shadow: 0 2px 8px rgba(15,23,42,.06); transition: border-color .2s, transform .2s, box-shadow .2s; }
   #wrap:hover { border-color: #64748b; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,.10); }
-  canvas { display: block; touch-action: none; background: #eef0f6; border-radius: 6px; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; touch-action: none; background: #eef0f6; border-radius: 11px; user-select: none; -webkit-user-select: none; }
   .row { display: flex; gap: 8px; margin-top: 12px; width: 100%; max-width: 560px; }
   button { flex: 1; font: inherit; font-size: 1rem; padding: 14px 8px; border-radius: 10px; border: 1px solid #94a3b8; background: #fff; color: #1e293b; }
   button.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; flex: 2; }
   button:disabled { opacity: .45; }
-  a.promo { flex: 1; display: block; text-align: center; text-decoration: none; font-size: 1rem; font-weight: 700; padding: 14px 8px; border-radius: 10px; border: 1px solid #2563eb; background: #fff; color: #2563eb; transition: border-color .2s, transform .2s, box-shadow .2s; -webkit-user-select: none; user-select: none; }
-  a.promo:hover, a.promo:active { border-color: #1d4ed8; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(37,99,235,.18); }
+  a.homebtn { flex: 1; display: block; text-align: center; text-decoration: none; font-size: 1rem; font-weight: 700; padding: 14px 8px; border-radius: 10px;
+    border: 1px solid #0f766e; background: #0d9488; color: #fff; transition: transform .2s, box-shadow .2s, background .2s; }
+  a.homebtn:hover, a.homebtn:active { background: #0f766e; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,.18); }
   #msg { margin-top: 12px; min-height: 1.4em; font-size: .95rem; text-align: center; color: #475569; }
   #msg.ok { color: #15803d; font-weight: 700; } #msg.err { color: #b91c1c; }
   .tip { margin-top: 6px; font-size: .8rem; color: #94a3b8; text-align: center; }
@@ -37,13 +38,14 @@
   <button id="clear" disabled>다시 쓰기</button>
 </div>
 <div class="row"><button id="send" class="primary" disabled>📤 PC로 보내기</button></div>
-<div class="row"><a class="promo" href="https://smartgong.kr" target="_blank" rel="noopener">🏠 스마트공 · smartgong.kr</a></div>
+<div class="row"><a id="home" class="homebtn" href="https://smartgong.kr/" target="_blank" rel="noopener">🏠 smartgong.kr (스마트공) 바로가기</a></div>
 <div id="msg"></div>
 <div class="tip">📱 휴대폰을 가로로 돌리면 더 크게 쓸 수 있어요 · 서명은 PC로 전달된 뒤 바로 지워집니다</div>
 <script>
 (function () {
   'use strict';
   /* 계약과 신청서류 도구모음용 (스마트PDF편집기용 smartgong.kr/sign 과 같은 화면, 서버만 applyform-2522d).
+     sign/index.html 이 바뀌면 이 파일도 같은 내용으로 맞출 것(아래 세 곳과 안내 문구만 다름).
      주소: #<서버 칸 번호>~<가로세로 비율>~<데이터베이스 번호>  — index.html(PC)의 PH.dbs 와 같은 순서 */
   var DBS = ['https://applyform-2522d-default-rtdb.firebaseio.com', 'https://applyform-2522d-default-rtdb.asia-southeast1.firebasedatabase.app', 'https://applyform-2522d-default-rtdb.europe-west1.firebasedatabase.app'];
   var $ = function (id) { return document.getElementById(id); };
@@ -58,8 +60,8 @@
   function fail(t) { say(t, 'err'); $('send').disabled = true; $('undo').disabled = true; $('clear').disabled = true; done = true; }
 
   function size() {
-    var aw = Math.min(window.innerWidth - 44, 900);
-    var ah = Math.max(120, window.innerHeight - 286);
+    var aw = Math.min(window.innerWidth - 14, 900);
+    var ah = Math.max(120, window.innerHeight - 244);
     W = Math.max(160, Math.min(aw, ah * aspect));
     H = W / aspect;
     dpr = Math.min(window.devicePixelRatio || 1, 3);
