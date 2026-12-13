@@ -565,8 +565,8 @@ async function onPageTap(p, ev) {
   if (mode === 'text' && await textHit(p, x, y)) { pickEditRegion(p, x, y, cell); return; }
   if (mode === 'text' && cell && await cellEdit(p, cell)) return;       // 표의 칸: 글자가 있는 칸은 칸 전체 글자를 수정 영역으로
   if (mode === 'text') {
-    const rect = cell || { x: Math.min(Math.max(0, x - 2), p.pw - 40), y: Math.max(0, y - 9), w: Math.min(220, p.pw - x), h: 18, free: true };
-    openText({ id: 0, page: p.idx, type: 'text', text: '', sz: null, ...rect, isNew: true });
+    const h = await layoutHint(p, x, y, cell), reg = { x: h.tx, y: h.by - h.size, w: h.right - h.tx, h: h.size * 1.3 };
+    openText({ id: 0, page: p.idx, type: 'edit', text: '', sz: null, isNew: true, cv: { x: h.tx, y: h.by - h.size, w: 0, h: 0 }, tx: h.tx, by: h.by, size: h.size, pitch: h.pitch, reg, bg: [255, 255, 255], lim: h.lim, align: h.align });
   } else if (mode === 'check') {
     let rect;
     if (cell && cell.w <= 44 && cell.h <= 44) rect = cell;
@@ -598,7 +598,7 @@ function textCanvas(it, k) {
 function textUrl(it) { return textCanvas(it, 3).toDataURL('image/png'); }
 function openText(it) {
   tCur = { ...it }; if (tCur.sz == null) tCur.sz = null;
-  $('#mtTitle').textContent = it.type === 'edit' ? '글자 수정 (줄바꿈 가능)' : it.isNew ? (it.free ? '글자 입력' : '이 칸에 입력') : '내용 수정';
+  $('#mtTitle').textContent = it.type === 'edit' ? (it.cv && it.cv.w === 0 ? '글자 입력 (칸·문단 모양에 맞춰 줄바꿈)' : '글자 수정 (줄바꿈 가능)') : it.isNew ? (it.free ? '글자 입력' : '이 칸에 입력') : '내용 수정';
   $('#mtInput').value = it.text || ''; $('#mtDel').style.display = it.isNew ? 'none' : '';
   szUpd(); openModal('#mText'); setTimeout(() => $('#mtInput').focus(), 60);
 }
@@ -614,6 +614,7 @@ $('#mtDel').onclick = () => { pushUndo(); items = items.filter(q => q.id !== tCu
 const mtOk = () => {
   let text = $('#mtInput').value; closeModal('#mText');
   if (tCur.type === 'edit') {
+    if (!text.trim() && tCur.cv.w === 0) { if (!tCur.isNew) { pushUndo(); items = items.filter(q => q.id !== tCur.id); selId = null; renderLayer(tCur.page); updateBar(); } return; }
     const n = buildEdit(tCur, text); pushUndo();
     if (tCur.isNew) { n.id = nextId++; items = [...items, n]; } else items = items.map(q => q.id === n.id ? n : q);
     selId = null; renderLayer(n.page); updateBar(); return;
@@ -653,9 +654,53 @@ function groupLines(sel) {                                   // 글자 조각들
   for (const l of lines) {
     l.its.sort((a, b) => a.x - b.x); let s = '';
     l.its.forEach((t, i) => { if (i) { const g = t.x - (l.its[i - 1].x + l.its[i - 1].w); if (g > l.size * .18 && !/\s$/.test(s) && !/^\s/.test(t.str)) s += ' '; } s += t.str; });
-    l.text = s.trim(); l.x = l.its[0].x;
+    l.text = s.trim(); l.x = l.its[0].x; l.x1 = Math.max(...l.its.map(q => q.x + q.w));
   }
   return lines;
+}
+function segmentsOf(its) {                                   // 글자 조각 → 줄 조각(간격이 큰 조각은 다른 칸·다른 단)
+  const rows = [];
+  for (const t of [...its].sort((a, b) => a.y - b.y)) { const r = rows.find(q => Math.abs(q.y - t.y) < Math.max(q.size, t.size) * .5); if (r) r.its.push(t); else rows.push({ y: t.y, size: t.size, its: [t] }); }
+  const segs = [];
+  for (const r of rows) {
+    r.its.sort((a, b) => a.x - b.x); let cur = null;
+    for (const t of r.its) {
+      if (cur && t.x - cur.x1 < Math.max(cur.size, t.size) * 2.2) { cur.x1 = Math.max(cur.x1, t.x + t.w); cur.size = Math.max(cur.size, t.size); }
+      else { cur = { x0: t.x, x1: t.x + t.w, y: r.y, size: t.size }; segs.push(cur); }
+    }
+  }
+  return segs;
+}
+const med = a => { const s = [...a].sort((m, n) => m - n); return s[s.length >> 1]; };
+async function layoutHint(p, x, y, cell) {                   // 새로 입력할 곳 둘레 글자의 문장 모양(왼쪽 여백·오른쪽 끝·글자 크기·줄 간격·정렬)을 따라 함
+  const segs = segmentsOf(await pageText(p)), tol = 2.5;
+  let near = null, nd = 1e9;
+  for (const s of segs) { const dx = x < s.x0 ? s.x0 - x : x > s.x1 ? x - s.x1 : 0, d = Math.abs(s.y - y) + dx * .3; if (d < nd) { nd = d; near = s; } }
+  const dflt = near ? near.size : 11;
+  if (cell) {                                                // 표의 빈 칸: 칸 안쪽에 맞춤, 글자 크기는 둘레 글자를 따름
+    const size = Math.max(7, Math.min(14, near && nd < 80 ? near.size : cell.h * .6)), tx = cell.x + 3, right = cell.x + cell.w - 3;
+    const by = cell.h < size * 2.4 ? cell.y + cell.h / 2 + size * .35 : cell.y + size * 1.3;
+    return { tx, right, size, pitch: size * 1.35, align: 'left', by, lim: { l: cell.x + 3, r: right, b: cell.y + cell.h - 1, t: cell.y + 1 } };
+  }
+  if (!near) { const size = 11; return { tx: Math.max(10, x), right: p.pw - 20, size, pitch: size * 1.35, align: 'left', by: y + size * .35, lim: { l: 10, r: p.pw - 20, b: p.ph - 8, t: y - size } }; }
+  const ov = s => Math.min(s.x1, near.x1) - Math.max(s.x0, near.x0) > .4 * Math.min(s.x1 - s.x0, near.x1 - near.x0);
+  const cand = segs.filter(s => Math.abs(s.size - near.size) < near.size * .25 && ov(s)).sort((a, b) => a.y - b.y);
+  let i = cand.indexOf(near), a = i, b = i; const gapMax = near.size * 2.6;
+  while (a > 0 && cand[a].y - cand[a - 1].y <= gapMax) a--;
+  while (b < cand.length - 1 && cand[b + 1].y - cand[b].y <= gapMax) b++;
+  const blk = cand.slice(a, b + 1), size = med(blk.map(s => s.size)) || dflt;
+  const diffs = blk.slice(1).map((s, k) => s.y - blk[k].y), pitch = diffs.length ? med(diffs) : size * 1.35;
+  const tx = med(blk.map(s => s.x0)); let right = Math.max(...blk.map(s => s.x1));
+  if (blk.length < 3) { const wide = segs.filter(s => s.x1 - s.x0 > p.pw * .45).map(s => s.x1); if (wide.length) right = Math.max(right, Math.max(...wide)); }
+  right = Math.min(right, p.pw - 8);
+  const lefts = blk.every(s => Math.abs(s.x0 - tx) <= tol), body = blk.slice(0, -1), rEq = body.length >= 1 && body.every(s => Math.abs(s.x1 - body[0].x1) <= tol), cs = blk.map(s => (s.x0 + s.x1) / 2);
+  let align = 'left';
+  if (blk.length >= 3 && lefts && rEq && Math.abs(body[0].x1 - right) <= tol + 4) align = 'justify';
+  else if (blk.length >= 2 && !lefts && cs.every(c => Math.abs(c - cs[0]) <= tol)) align = 'center';
+  else if (blk.length >= 2 && !lefts && blk.every(s => Math.abs(s.x1 - blk[0].x1) <= tol)) align = 'right';
+  let by = y + size * .35; const last = blk[blk.length - 1];
+  if (y > last.y && y - last.y < pitch * 2.2 && Math.abs(x - tx) < p.pw * .6) by = last.y + pitch;          // 문단 바로 아래면 줄 간격을 이어서
+  return { tx, right: Math.max(right, tx + 40), size, pitch, align, by, lim: { l: tx, r: Math.max(right, tx + 40), b: p.ph - 8, t: by - size * 1.2 } };
 }
 async function textHit(p, x, y) {                          // 누른 자리에 기존 글자가 있는가
   try { return (await pageText(p)).some(t => x >= t.x - 2 && x <= t.x + t.w + 2 && y >= t.top - 2 && y <= t.bottom + 2); } catch (e) { return false; }
@@ -666,7 +711,7 @@ async function cellEdit(p, cell) {
   if (!sel.length) return false;
   const x0 = Math.max(cell.x, Math.min(...sel.map(t => t.x)) - 2), x1 = Math.min(cell.x + cell.w, Math.max(...sel.map(t => t.x + t.w)) + 2), top = Math.max(cell.y, Math.min(...sel.map(t => t.top)) - 1), bot = Math.min(cell.y + cell.h, Math.max(...sel.map(t => t.bottom)) + 1);
   openRegion(p.idx, { x: x0, y: top, w: Math.max(24, x1 - x0), h: Math.max(14, bot - top) }, 'edit');
-  region.lim = { r: cell.x + cell.w - 2, b: cell.y + cell.h - 1, t: cell.y + 1 };
+  region.lim = { l: cell.x + 2, r: cell.x + cell.w - 2, b: cell.y + cell.h - 1, t: cell.y + 1 };
   return true;
 }
 async function pickEditRegion(p, x, y, cell) {
@@ -680,7 +725,8 @@ async function pickEditRegion(p, x, y, cell) {
   while (i1 < same.length - 1 && same[i1 + 1].x - (same[i1].x + same[i1].w) < hit.size * 2.2) i1++;
   const g = same.slice(i0, i1 + 1), x0 = Math.min(...g.map(t => t.x)), x1 = Math.max(...g.map(t => t.x + t.w)), top = Math.min(...g.map(t => t.top)), bot = Math.max(...g.map(t => t.bottom));
   openRegion(p.idx, { x: Math.max(0, x0 - 2), y: Math.max(0, top - 1), w: Math.min(p.pw, x1 + 2) - Math.max(0, x0 - 2), h: bot - top + 2 }, 'edit');
-  if (cell) region.lim = { r: cell.x + cell.w - 2, b: cell.y + cell.h - 1, t: cell.y + 1 };
+  if (cell) region.lim = { l: cell.x + 2, r: cell.x + cell.w - 2, b: cell.y + cell.h - 1, t: cell.y + 1 };
+  else { const h = await layoutHint(p, x, y, null); region.lim = { l: h.tx, r: h.right, b: p.ph - 8, t: Math.max(0, top - 1) }; region.align = h.align; }      // 본문: 문단의 오른쪽 끝·정렬을 따름
 }
 function sampleBg(p, r) {                                    // 글자 둘레의 바탕색(여러 곳의 중간값)
   try {
@@ -714,39 +760,55 @@ async function pasteRegion() {
   if (!text) return toast('붙여넣을 글자가 없습니다. 먼저 복사하거나, 입력창에서 길게 눌러 붙여넣으세요.');
   startEdit(text);
 }
+function alignOf(lines, lim) {                               // 고칠 글자 줄들의 정렬 (왼쪽·가운데·오른쪽·양쪽)
+  const tol = 2.5;
+  if (lines.length >= 2) {
+    const lefts = lines.every(l => Math.abs(l.x - lines[0].x) <= tol), body = lines.slice(0, -1), rEq = body.every(l => Math.abs(l.x1 - body[0].x1) <= tol), cs = lines.map(l => (l.x + l.x1) / 2);
+    if (lefts && lines.length >= 3 && rEq && lim && Math.abs(body[0].x1 - lim.r) <= 6) return 'justify';
+    if (lefts) return 'left';
+    if (cs.every(c => Math.abs(c - cs[0]) <= tol)) return 'center';
+    if (lines.every(l => Math.abs(l.x1 - lines[0].x1) <= tol)) return 'right';
+    return 'left';
+  }
+  if (lim && lim.l != null) { const l = lines[0], c = (l.x + l.x1) / 2, mid = (lim.l + lim.r) / 2; if (Math.abs(c - mid) <= 3 && l.x - lim.l > 4) return 'center'; if (Math.abs(l.x1 - lim.r) <= 4 && l.x - lim.l > (lim.r - lim.l) * .3) return 'right'; }
+  return 'left';
+}
 async function startEdit(over) {
   if (!region) return;
   const R = region, p = pages[R.page], its = await pageText(p), sel = await regionSel();
   if (!sel.length && over != null) {                         // 글자가 없는 영역: 붙여넣은 글자를 새 글자로 넣음
     const size = 11, reg = { x: R.x, y: R.y, w: R.w, h: R.h }; closeRegion();
-    openText({ id: 0, page: R.page, type: 'edit', text: over, sz: null, isNew: true, cv: { x: reg.x, y: reg.y, w: 0, h: 0 }, tx: reg.x + 2, by: reg.y + size, size, pitch: size * 1.35, reg, bg: [255, 255, 255], lim: R.lim }); return;
+    openText({ id: 0, page: R.page, type: 'edit', text: over, sz: null, isNew: true, cv: { x: reg.x, y: reg.y, w: 0, h: 0 }, tx: reg.x + 2, by: reg.y + size, size, pitch: size * 1.35, reg, bg: [255, 255, 255], lim: R.lim, align: 'left' }); return;
   }
   if (!sel.length) return toast('이 영역에는 고칠 글자가 없습니다. 영역을 글자 위로 옮기거나 늘려 보세요.');
   const lines = groupLines(sel), pad = 1;
   const x0 = Math.min(...sel.map(t => t.x)) - pad, x1 = Math.max(...sel.map(t => t.x + t.w)) + pad, y0 = Math.min(...sel.map(t => t.top)) - pad, y1 = Math.max(...sel.map(t => t.bottom)) + pad;
   const cv = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, sizes = lines.map(l => l.size).sort((a, b) => a - b), size = sizes[sizes.length >> 1];
   const pitch = lines.length > 1 ? (lines[lines.length - 1].y - lines[0].y) / (lines.length - 1) : size * 1.35;
-  const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, bg = sampleBg(p, cv), lim = R.lim;
+  const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, bg = sampleBg(p, cv), lim = R.lim, align = R.align || alignOf(lines, lim);
   closeRegion();
-  openText({ id: 0, page: R.page, type: 'edit', text: over != null ? over : lines.map(l => l.text).join('\n'), sz: null, isNew: true, cv, tx: Math.min(...lines.map(l => l.x)), by: lines[0].y, size, pitch, reg, bg, lim });
+  openText({ id: 0, page: R.page, type: 'edit', text: over != null ? over : lines.map(l => l.text).join('\n'), sz: null, isNew: true, cv, tx: Math.min(...lines.map(l => l.x)), by: lines[0].y, size, pitch, reg, bg, lim, align });
 }
 function wrapText(text, size, avail) {                       // 칸 너비에 맞춰 줄바꿈 (띄어쓰기 기준, 너무 긴 낱말은 글자 단위)
-  const out = [];
+  const out = []; out.ends = [];
+  const push = (s, end) => { out.push(s); out.ends.push(end); };
   for (const hard of text.split('\n')) {
-    if (!hard.trim()) { out.push(''); continue; }
+    if (!hard.trim()) { push('', true); continue; }
     let cur = '';
     for (const w of hard.split(/(?<= )/)) {
       if (measureText((cur + w).trimEnd(), size) <= avail) { cur += w; continue; }
-      if (cur) { out.push(cur.trimEnd()); cur = ''; }
+      if (cur) { push(cur.trimEnd(), false); cur = ''; }
       if (measureText(w.trimEnd(), size) <= avail) { cur = w; continue; }
-      for (const ch of w) { if (measureText(cur + ch, size) > avail && cur) { out.push(cur); cur = ''; } cur += ch; }
+      for (const ch of w) { if (measureText(cur + ch, size) > avail && cur) { push(cur, false); cur = ''; } cur += ch; }
     }
-    out.push(cur.trimEnd());
+    push(cur.trimEnd(), true);
   }
   return out;
 }
-function editLayout(it) {                                    // 글자 크기·줄 간격·줄바꿈 결정 (칸 안에 들어오도록 필요하면 조금 줄임)
-  const base = it.sz || it.size, L = it.lim, limit = Math.max(it.reg.x + it.reg.w, it.cv.x + it.cv.w, L ? L.r : 0), avail = Math.max(10, limit - it.tx - .5);
+function editLayout(it) {                                    // 글자 크기·줄 간격·줄바꿈·정렬 결정 (칸 안에 들어오도록 필요하면 조금 줄임)
+  const base = it.sz || it.size, L = it.lim, align = it.align || 'left';
+  const limit = Math.max(it.reg.x + it.reg.w, it.cv.x + it.cv.w, L ? L.r : 0);
+  const bl = (align === 'center' || align === 'right') && L && L.l != null ? L.l : it.tx, avail = Math.max(10, limit - bl - .5);
   const bottom = Math.max(it.reg.y + it.reg.h, it.cv.y + it.cv.h, L ? L.b : 0), top = Math.min(it.reg.y, it.cv.y, L ? L.t : 1e9);
   let size = base, lines = wrapText(it.text, size, avail);
   const need = (n, s) => (n - 1) * (it.pitch * s / base) + s * 1.3;           // 글자 덩어리 높이
@@ -754,11 +816,11 @@ function editLayout(it) {                                    // 글자 크기·�
   let by = it.by;                                                          // 칸 아래로 넘치면 위로 올려서 칸 안에 맞춤
   const endY = by + (lines.length - 1) * (it.pitch * size / base) + size * .3;
   if (endY > bottom - 1) by = Math.max(top + size * 1.05, by - (endY - (bottom - 1)));
-  return { lines, size, pitch: it.pitch * size / base, avail, by };
+  return { lines, ends: lines.ends, size, pitch: it.pitch * size / base, avail, by, bl, align };
 }
 function buildEdit(tc, text) {                               // 대화상자 결과 → 저장할 항목 (글자 상자 크기 결정)
   const L = editLayout({ ...tc, text }), lines = L.lines, size = L.size, last = L.by + (Math.max(lines.length, 1) - 1) * L.pitch + size * .3;
-  const x0 = Math.min(tc.reg.x, tc.cv.x, tc.tx), y0 = Math.min(tc.reg.y, tc.cv.y, L.by - size), x1 = Math.max(tc.reg.x + tc.reg.w, tc.cv.x + tc.cv.w, tc.lim ? tc.lim.r : 0), y1 = Math.max(tc.reg.y + tc.reg.h, tc.cv.y + tc.cv.h, last);
+  const x0 = Math.min(tc.reg.x, tc.cv.x, tc.tx, L.bl), y0 = Math.min(tc.reg.y, tc.cv.y, L.by - size), x1 = Math.max(tc.reg.x + tc.reg.w, tc.cv.x + tc.cv.w, tc.lim ? tc.lim.r : 0), y1 = Math.max(tc.reg.y + tc.reg.h, tc.cv.y + tc.cv.h, last);
   const n = { ...tc, text, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; delete n.isNew; return n;
 }
 function editCanvas(it, k) {                                 // 가려진 글자 자리에 얹을 새 글자 (여러 줄)
@@ -766,8 +828,14 @@ function editCanvas(it, k) {                                 // 가려진 글자
   const g = c.getContext('2d'), L = editLayout(it), size = L.size;
   g.fillStyle = INK; g.font = (size * k) + 'px ' + FONT; g.textBaseline = 'alphabetic';
   L.lines.forEach((ln, i) => {
-    const tw = g.measureText(ln).width / k, sx = tw > L.avail ? L.avail / tw : 1;      // 줄바꿈 뒤에도 넘치는 경우만 살짝 압축
-    g.save(); g.translate((it.tx - it.x) * k, (L.by - it.y + i * L.pitch) * k); g.scale(sx, 1); g.fillText(ln, 0, 0); g.restore();
+    const tw = g.measureText(ln).width / k, sx = tw > L.avail ? L.avail / tw : 1, w = Math.min(tw, L.avail), y = (L.by - it.y + i * L.pitch) * k;
+    let ox = L.bl;                                                          // 정렬: 왼쪽·가운데·오른쪽·양쪽(마지막 줄 제외)
+    if (L.align === 'center') ox = L.bl + (L.avail - w) / 2; else if (L.align === 'right') ox = L.bl + L.avail - w;
+    if (L.align === 'justify' && !L.ends[i] && ln.includes(' ') && tw < L.avail) {
+      const words = ln.split(' '), sum = words.reduce((s, q) => s + g.measureText(q).width / k, 0), gap = (L.avail - sum) / (words.length - 1);
+      let cx = L.bl; for (const q of words) { g.fillText(q, (cx - it.x) * k, y); cx += g.measureText(q).width / k + gap; } return;
+    }
+    g.save(); g.translate((ox - it.x) * k, y); g.scale(sx, 1); g.fillText(ln, 0, 0); g.restore();
   });
   return c;
 }
