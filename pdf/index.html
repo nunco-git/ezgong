@@ -739,6 +739,15 @@ let deferred = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#bInstall').style.display = ''; });
 $('#bInstall').onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#bInstall').style.display = 'none'; };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+// 다른 앱에서 공유로 보낸 파일 열기
+if (new URLSearchParams(location.search).get('shared')) (async () => {
+  try {
+    const c = await caches.open('sgpdf-share'), r = await c.match('shared-file'); if (!r) return;
+    const blob = await r.blob(), name = decodeURIComponent(r.headers.get('X-Name') || 'shared.pdf');
+    await c.delete('shared-file'); history.replaceState(null, '', location.pathname);
+    await openFile(new File([blob], name, { type: blob.type }));
+  } catch (e) { toast('공유받은 파일을 열지 못했습니다.'); }
+})();
 window.__app = { get items() { return items; }, get pages() { return pages; }, get mode() { return mode; } };   // 시험용
 </script>
 </body>
