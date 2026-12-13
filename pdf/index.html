@@ -71,6 +71,10 @@
   .region .lbl { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: .8rem; color: #5b21b6; font-weight: 700; pointer-events: none; white-space: nowrap; }
 
   #zoom { position: fixed; right: 8px; top: 42%; transform: translateY(-50%); display: none; flex-direction: column; gap: 6px; z-index: 4; }
+  #zoom.min { right: 0; }
+  #zoom.min .btn:not(#zHide) { display: none; }
+  #zoom.min #zHide { width: 22px; height: 46px; border-radius: 12px 0 0 12px; opacity: .65; font-size: 1rem; }
+  #zoom #zHide { width: 44px; height: 28px; font-size: .95rem; }
   #zoom .btn { width: 44px; height: 44px; padding: 0; font-size: 1.25rem; border-radius: 22px; box-shadow: 0 2px 8px rgba(15,23,42,.25); }
   #hint { display: none; flex: 0 0 auto; padding: 6px 10px; background: #fffbe6; border-top: 1px solid #f1d98a; color: #7a5200; font-size: .85rem; text-align: center; line-height: 1.4; }
   #actbar { display: none; flex: 0 0 auto; gap: 8px; padding: 8px; background: #fff; border-top: 1px solid #e2e8f0; justify-content: center; flex-wrap: wrap; }
@@ -147,7 +151,7 @@
 </section>
 
 <main id="scroller"><div id="pages"></div></main>
-<div id="zoom"><button class="btn" id="zGo" style="font-size:.85rem;font-weight:700">쪽↗</button><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button></div>
+<div id="zoom"><button class="btn" id="zHide" title="메뉴 숨기기">▸</button><button class="btn" id="zGo" style="font-size:.85rem;font-weight:700">쪽↗</button><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button></div>
 <div id="hint"></div>
 <div id="actbar"></div>
 <nav id="tools">
@@ -372,6 +376,8 @@ function goPage(n) {
   n = Math.min(pages.length, Math.max(1, Math.round(+n || 1))); const sc = $('#scroller'), p = pages[n - 1];
   sc.scrollTop += p.el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 6; sc.scrollLeft = 0; toast(n + ' / ' + pages.length + ' 쪽', 1200);
 }
+const zoomMin = v => { $('#zoom').classList.toggle('min', v); $('#zHide').textContent = v ? '◂' : '▸'; lsSet('sgpdf_zoom_min', v); };
+$('#zHide').onclick = () => zoomMin(!$('#zoom').classList.contains('min')); zoomMin(!!lsGet('sgpdf_zoom_min', false));
 $('#zGo').onclick = () => { $('#mgInfo').textContent = '전체 ' + pages.length + '쪽 · 지금 ' + curPageNo() + '쪽'; $('#mgNum').value = ''; $('#mgNum').max = pages.length; $('#mgNum').placeholder = '쪽 번호'; openModal('#mGo'); setTimeout(() => $('#mgNum').focus(), 60); };
 const mgGo = () => { const v = $('#mgNum').value; if (!v) return toast('이동할 쪽 번호를 입력하세요.'); closeModal('#mGo'); goPage(v); };
 $('#mgOk').onclick = mgGo; $('#mgNum').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mgGo(); } });
@@ -647,6 +653,7 @@ async function pickEditRegion(p, x, y, cell) {
   while (i1 < same.length - 1 && same[i1 + 1].x - (same[i1].x + same[i1].w) < hit.size * 2.2) i1++;
   const g = same.slice(i0, i1 + 1), x0 = Math.min(...g.map(t => t.x)), x1 = Math.max(...g.map(t => t.x + t.w)), top = Math.min(...g.map(t => t.top)), bot = Math.max(...g.map(t => t.bottom));
   openRegion(p.idx, { x: Math.max(0, x0 - 2), y: Math.max(0, top - 1), w: Math.min(p.pw, x1 + 2) - Math.max(0, x0 - 2), h: bot - top + 2 }, 'edit');
+  if (cell) region.lim = { r: cell.x + cell.w - 2, b: cell.y + cell.h - 1, t: cell.y + 1 };
 }
 function sampleBg(p, r) {                                    // 글자 둘레의 바탕색(여러 곳의 중간값)
   try {
@@ -659,12 +666,15 @@ function sampleBg(p, r) {                                    // 글자 둘레의
 }
 let clipText = '';                                           // 복사해 둔 글자 (클립보드를 못 읽는 브라우저용 보관본)
 async function regionSel() {
+  if (!region) return [];
   const R = region, p = pages[R.page], its = await pageText(p);
   return its.filter(t => { const cx = t.x + t.w / 2, cy = (t.top + t.bottom) / 2; return cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h; });
 }
 async function copyRegion() {
   const sel = await regionSel(); if (!sel.length) return toast('이 영역에는 복사할 글자가 없습니다.');
-  const text = groupLines(sel).map(l => l.text).join('\n'); clipText = text;
+  const gl = groupLines(sel), gaps = gl.slice(1).map((l, i) => l.y - gl[i].y), typ = gaps.length ? [...gaps].sort((a, b) => a - b)[gaps.length >> 1] : 0;
+  let text = gl[0].text; for (let i = 1; i < gl.length; i++) text += (gaps[i - 1] > typ * 1.5 ? '\n' : ' ') + gl[i].text;       // 같은 문단의 줄들은 한 문단으로 이어서 복사 (붙여넣을 때 칸 너비에 맞춰 줄바꿈)
+  clipText = text;
   try { await navigator.clipboard.writeText(text); } catch (e) {
     try { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } catch (e2) {}
   }
@@ -678,32 +688,59 @@ async function pasteRegion() {
   startEdit(text);
 }
 async function startEdit(over) {
+  if (!region) return;
   const R = region, p = pages[R.page], its = await pageText(p), sel = await regionSel();
   if (!sel.length && over != null) {                         // 글자가 없는 영역: 붙여넣은 글자를 새 글자로 넣음
-    const rect = { x: R.x, y: R.y, w: R.w, h: R.h }; closeRegion();
-    openText({ id: 0, page: R.page, type: 'text', text: over.replace(/\s*\n\s*/g, ' '), sz: null, ...rect, free: R.h < 24 && R.w < 40, isNew: true }); return;
+    const size = 11, reg = { x: R.x, y: R.y, w: R.w, h: R.h }; closeRegion();
+    openText({ id: 0, page: R.page, type: 'edit', text: over, sz: null, isNew: true, cv: { x: reg.x, y: reg.y, w: 0, h: 0 }, tx: reg.x + 2, by: reg.y + size, size, pitch: size * 1.35, reg, bg: [255, 255, 255], lim: R.lim }); return;
   }
   if (!sel.length) return toast('이 영역에는 고칠 글자가 없습니다. 영역을 글자 위로 옮기거나 늘려 보세요.');
   const lines = groupLines(sel), pad = 1;
   const x0 = Math.min(...sel.map(t => t.x)) - pad, x1 = Math.max(...sel.map(t => t.x + t.w)) + pad, y0 = Math.min(...sel.map(t => t.top)) - pad, y1 = Math.max(...sel.map(t => t.bottom)) + pad;
   const cv = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, sizes = lines.map(l => l.size).sort((a, b) => a - b), size = sizes[sizes.length >> 1];
   const pitch = lines.length > 1 ? (lines[lines.length - 1].y - lines[0].y) / (lines.length - 1) : size * 1.35;
-  const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, bg = sampleBg(p, cv);
+  const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, bg = sampleBg(p, cv), lim = R.lim;
   closeRegion();
-  openText({ id: 0, page: R.page, type: 'edit', text: over != null ? over : lines.map(l => l.text).join('\n'), sz: null, isNew: true, cv, tx: Math.min(...lines.map(l => l.x)), by: lines[0].y, size, pitch, reg, bg });
+  openText({ id: 0, page: R.page, type: 'edit', text: over != null ? over : lines.map(l => l.text).join('\n'), sz: null, isNew: true, cv, tx: Math.min(...lines.map(l => l.x)), by: lines[0].y, size, pitch, reg, bg, lim });
+}
+function wrapText(text, size, avail) {                       // 칸 너비에 맞춰 줄바꿈 (띄어쓰기 기준, 너무 긴 낱말은 글자 단위)
+  const out = [];
+  for (const hard of text.split('\n')) {
+    if (!hard.trim()) { out.push(''); continue; }
+    let cur = '';
+    for (const w of hard.split(/(?<= )/)) {
+      if (measureText((cur + w).trimEnd(), size) <= avail) { cur += w; continue; }
+      if (cur) { out.push(cur.trimEnd()); cur = ''; }
+      if (measureText(w.trimEnd(), size) <= avail) { cur = w; continue; }
+      for (const ch of w) { if (measureText(cur + ch, size) > avail && cur) { out.push(cur); cur = ''; } cur += ch; }
+    }
+    out.push(cur.trimEnd());
+  }
+  return out;
+}
+function editLayout(it) {                                    // 글자 크기·줄 간격·줄바꿈 결정 (칸 안에 들어오도록 필요하면 조금 줄임)
+  const base = it.sz || it.size, L = it.lim, limit = Math.max(it.reg.x + it.reg.w, it.cv.x + it.cv.w, L ? L.r : 0), avail = Math.max(10, limit - it.tx - .5);
+  const bottom = Math.max(it.reg.y + it.reg.h, it.cv.y + it.cv.h, L ? L.b : 0), top = Math.min(it.reg.y, it.cv.y, L ? L.t : 1e9);
+  let size = base, lines = wrapText(it.text, size, avail);
+  const need = (n, s) => (n - 1) * (it.pitch * s / base) + s * 1.3;           // 글자 덩어리 높이
+  if (!it.sz) while (size > base * .72 && need(lines.length, size) > bottom - top) { size -= .5; lines = wrapText(it.text, size, avail); }
+  let by = it.by;                                                          // 칸 아래로 넘치면 위로 올려서 칸 안에 맞춤
+  const endY = by + (lines.length - 1) * (it.pitch * size / base) + size * .3;
+  if (endY > bottom - 1) by = Math.max(top + size * 1.05, by - (endY - (bottom - 1)));
+  return { lines, size, pitch: it.pitch * size / base, avail, by };
 }
 function buildEdit(tc, text) {                               // 대화상자 결과 → 저장할 항목 (글자 상자 크기 결정)
-  const lines = text.split('\n'), size = tc.sz || tc.size, last = tc.by + (Math.max(lines.length, 1) - 1) * tc.pitch + size * .3;
-  const x0 = Math.min(tc.reg.x, tc.cv.x, tc.tx), y0 = Math.min(tc.reg.y, tc.cv.y), x1 = Math.max(tc.reg.x + tc.reg.w, tc.cv.x + tc.cv.w), y1 = Math.max(tc.reg.y + tc.reg.h, tc.cv.y + tc.cv.h, last);
+  const L = editLayout({ ...tc, text }), lines = L.lines, size = L.size, last = L.by + (Math.max(lines.length, 1) - 1) * L.pitch + size * .3;
+  const x0 = Math.min(tc.reg.x, tc.cv.x, tc.tx), y0 = Math.min(tc.reg.y, tc.cv.y, L.by - size), x1 = Math.max(tc.reg.x + tc.reg.w, tc.cv.x + tc.cv.w, tc.lim ? tc.lim.r : 0), y1 = Math.max(tc.reg.y + tc.reg.h, tc.cv.y + tc.cv.h, last);
   const n = { ...tc, text, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; delete n.isNew; return n;
 }
 function editCanvas(it, k) {                                 // 가려진 글자 자리에 얹을 새 글자 (여러 줄)
   const c = document.createElement('canvas'); c.width = Math.max(2, Math.round(it.w * k)); c.height = Math.max(2, Math.round(it.h * k));
-  const g = c.getContext('2d'), size = it.sz || it.size, avail = it.x + it.w - it.tx - .5;
+  const g = c.getContext('2d'), L = editLayout(it), size = L.size;
   g.fillStyle = INK; g.font = (size * k) + 'px ' + FONT; g.textBaseline = 'alphabetic';
-  it.text.split('\n').forEach((ln, i) => {
-    const tw = g.measureText(ln).width / k, sx = tw > avail ? avail / tw : 1;
-    g.save(); g.translate((it.tx - it.x) * k, (it.by - it.y + i * it.pitch) * k); g.scale(sx, 1); g.fillText(ln, 0, 0); g.restore();
+  L.lines.forEach((ln, i) => {
+    const tw = g.measureText(ln).width / k, sx = tw > L.avail ? L.avail / tw : 1;      // 줄바꿈 뒤에도 넘치는 경우만 살짝 압축
+    g.save(); g.translate((it.tx - it.x) * k, (L.by - it.y + i * L.pitch) * k); g.scale(sx, 1); g.fillText(ln, 0, 0); g.restore();
   });
   return c;
 }
@@ -840,7 +877,7 @@ async function bake() {
     }
     if (it.type === 'edit') {
       const [cx, cy] = toPdf(it.cv.x, it.cv.y + it.cv.h);
-      pgo.drawRectangle({ x: cx, y: cy, width: it.cv.w, height: it.cv.h, color: rgb(it.bg[0] / 255, it.bg[1] / 255, it.bg[2] / 255), borderWidth: 0, rotate: degrees(R) });
+      if (it.cv.w > 0 && it.cv.h > 0) pgo.drawRectangle({ x: cx, y: cy, width: it.cv.w, height: it.cv.h, color: rgb(it.bg[0] / 255, it.bg[1] / 255, it.bg[2] / 255), borderWidth: 0, rotate: degrees(R) });
       if (!it.text.trim()) continue;
     }
     let url, r;
