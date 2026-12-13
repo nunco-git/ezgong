@@ -689,10 +689,14 @@ async function onPageTap(p, ev) {
   } else if (mode === 'sig') {
     if (cell && cell.w >= 40 && cell.h >= 14) {                         // 같은 칸에 날짜·이름이 같이 있으면 서명 자리만 (옆 항목 앞에서 끊음)
       const its = await pageText(p), gs = rowGroups(its, cell, y), on = gs.find(q => x >= q.x0 - 2 && x <= q.x1 + 2);
-      if (gs.length && (gs.length > 1 || !on)) {
+      if (gs.length && (gs.length > 1 || !on)) {                       // (서명)·(인) 같은 표시 둘레만: 왼쪽으로 약 70pt, 표시 오른쪽 끝까지
+        const isMark = q => /서명|\(인|인\)|날인|서\)/.test(q.items.map(i => i.str).join(''));
+        const mk = on && isMark(on) ? on : gs.find(q => q.x0 >= x && isMark(q));
         let l = cell.x, r = cell.x + cell.w;
-        for (const q of gs) { if (q === on) continue; if (q.x1 <= x) l = Math.max(l, q.x1 + 1); else if (q.x0 >= x) { if (!on && /서명|\(인|인\)|날인|서\)/.test(q.items.map(i => i.str).join(''))) continue; r = Math.min(r, q.x0 - 1); } }
-        if (r - l >= 40) cell = { x: l, y: cell.y, w: r - l, h: cell.h };
+        for (const q of gs) { if (q === on || q === mk) continue; if (q.x1 <= (mk ? mk.x0 : x)) l = Math.max(l, q.x1 + 1); else if (q.x0 >= (mk ? mk.x1 : x)) r = Math.min(r, q.x0 - 1); }
+        if (mk) { l = Math.max(l, mk.x0 - 70); r = Math.min(r, mk.x1 + 6); }
+        else if (r - l > 140) { l = Math.min(Math.max(l, x - 70), r - 140); r = l + 140; }
+        if (r - l >= 40) { const hh = Math.min(cell.h, 46), cy = Math.min(Math.max(y, cell.y + hh / 2), cell.y + cell.h - hh / 2); cell = { x: l, y: cy - hh / 2, w: r - l, h: hh }; }
       }
     }
     let rect = cell && cell.w >= 40 && cell.h >= 14 ? cell : { x: Math.min(Math.max(2, x - 90), p.pw - 182), y: Math.min(Math.max(2, y - 30), p.ph - 62), w: 180, h: 60 };
@@ -789,7 +793,13 @@ async function pageText(p) {
     const tr = pdfjsLib.Util.transform(vp.transform, it.transform), size = Math.hypot(tr[2], tr[3]);
     if (!size || Math.abs(tr[1]) > Math.abs(tr[0]) * .05 || tr[0] < 0) continue;      // 가로 글자만
     const w = it.width * Math.hypot(vp.transform[0], vp.transform[1]);
-    out.push({ str: it.str, x: tr[4], y: tr[5], w, size, top: tr[5] - size * .85, bottom: tr[5] + size * .25 });
+    const base = { y: tr[5], size, top: tr[5] - size * .85, bottom: tr[5] + size * .25 };
+    if (/[ \u3000]{3,}/.test(it.str.trim())) {            // '신청인 :        (서명)' 처럼 공백으로 띄운 한 덩어리는 항목별로 쪼갬
+      const s = it.str, tot = measureText(s, 10) || 1, re = /[^ \u3000]+(?:[ \u3000]{1,2}[^ \u3000]+)*/g; let m;
+      while ((m = re.exec(s))) { const f0 = measureText(s.slice(0, m.index), 10) / tot, f1 = measureText(s.slice(0, m.index + m[0].length), 10) / tot; out.push({ ...base, str: m[0], x: tr[4] + w * f0, w: w * (f1 - f0) }); }
+      continue;
+    }
+    out.push({ str: it.str, x: tr[4], w, ...base });
   }
   return (p.txt = out);
 }
