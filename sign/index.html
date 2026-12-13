@@ -21,6 +21,9 @@
   button { flex: 1; font: inherit; font-size: 1rem; padding: 14px 8px; border-radius: 10px; border: 1px solid #94a3b8; background: #fff; color: #1e293b; }
   button.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; flex: 2; }
   button:disabled { opacity: .45; }
+  a.homebtn { flex: 1; display: block; text-align: center; text-decoration: none; font-size: 1rem; font-weight: 700; padding: 14px 8px; border-radius: 10px;
+    border: 1px solid #0f766e; background: #0d9488; color: #fff; transition: transform .2s, box-shadow .2s, background .2s; }
+  a.homebtn:hover, a.homebtn:active { background: #0f766e; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,.18); }
   #msg { margin-top: 12px; min-height: 1.4em; font-size: .95rem; text-align: center; color: #475569; }
   #msg.ok { color: #15803d; font-weight: 700; } #msg.err { color: #b91c1c; }
   .tip { margin-top: 6px; font-size: .8rem; color: #94a3b8; text-align: center; }
@@ -35,6 +38,7 @@
   <button id="clear" disabled>다시 쓰기</button>
 </div>
 <div class="row"><button id="send" class="primary" disabled>📤 PC로 보내기</button></div>
+<div class="row"><a id="home" class="homebtn" href="https://smartgong.kr/" target="_blank" rel="noopener">🏠 smartgong.kr (스마트공) 바로가기</a></div>
 <div id="msg"></div>
 <div class="tip">📱 휴대폰을 가로로 돌리면 더 크게 쓸 수 있어요 · 서명은 PC로 전달된 뒤 바로 지워집니다</div>
 <script>
