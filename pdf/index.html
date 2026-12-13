@@ -140,8 +140,7 @@
   <button class="btn green big" id="bInstall" style="display:none">📲 홈 화면에 설치</button>
   <div class="card"><b>🖊 필기</b><span>글자 대신 손글씨로 직접 쓰고 싶을 때, 칸을 정해 손가락이나 펜으로 씁니다. 쓴 크기 그대로 칸에 들어갑니다.</span></div>
   <div class="card"><b>✍ 서명 넣기</b><span>손가락이나 펜으로 서명하고 원하는 칸 크기에 맞춰 넣습니다. 자주 쓰는 서명은 저장해 둘 수 있습니다.</span></div>
-  <div class="card"><b>📝 글자수정</b><span>칸 안에 여러 줄이 있어도 수정할 줄을 누르면 네모 영역이 잡힙니다. 모서리를 끌어 여러 줄로 넓히면 한꺼번에 고칠 수 있습니다.</span></div>
-  <div class="card"><b>✏️ 신청서 입력 · ✔ 체크</b><span>칸을 누르면 칸 크기가 자동으로 잡히고, 글자를 입력하거나 체크 표시를 합니다.</span></div>
+  <div class="card"><b>✏️ 입력·수정 · ✔ 체크</b><span>빈 칸을 누르면 글자를 입력하고, 이미 있는 글자를 누르면 그 줄을 고칠 수 있습니다. 여러 줄은 네모 칸을 늘려 한꺼번에 수정합니다.</span></div>
   <div class="card"><b>🗂 쪽 정리</b><span>쪽 회전 · 삭제 · 순서 바꾸기. 끝나면 저장하거나 카카오톡·메일로 공유합니다.</span></div>
   <a class="home" href="https://smartgong.kr/" target="_blank" rel="noopener">🏠 smartgong.kr (스마트공) 바로가기</a>
   <div class="note">PC용 스마트PDF Editor와 같은 기능을 폰에 맞게 만든 웹앱입니다. 크롬 메뉴의 [홈 화면에 추가]로 앱처럼 설치할 수 있습니다.</div>
@@ -153,8 +152,7 @@
 <div id="actbar"></div>
 <nav id="tools">
   <button data-m="view" class="on"><span class="i">👆</span>보기</button>
-  <button data-m="edit"><span class="i">📝</span>글자수정</button>
-  <button data-m="text"><span class="i">✏️</span>입력</button>
+  <button data-m="text"><span class="i">✏️</span>입력·수정</button>
   <button data-m="check"><span class="i">✔</span>체크</button>
   <button data-m="hand"><span class="i">🖊</span>필기</button>
   <button data-m="sig"><span class="i">✍</span>서명</button>
@@ -356,7 +354,7 @@ window.addEventListener('resize', () => { if (pages.length) { layout(); schedule
 const HINTS = {
   view: '손가락 두 개로 확대·축소, 위아래로 밀어서 넘기세요.',
   edit: '고칠 글자를 누르세요. 누른 한 줄이 선택됩니다. 여러 줄을 고치려면 주황 네모 칸의 모서리를 끌어 늘리세요.',
-  text: '글자를 넣을 칸을 누르세요. 칸 크기는 자동으로 잡힙니다.',
+  text: '빈 칸을 누르면 글자를 입력하고, 이미 있는 글자를 누르면 그 줄을 수정합니다. (여러 줄은 주황 네모 칸의 모서리를 끌어 늘리세요)',
   check: '체크할 칸을 누르세요. 체크한 곳을 다시 누르면 지워집니다.',
   hand: '손글씨를 쓸 칸이나 위치를 누르세요. 칸 크기가 잡히면 [여기에 쓰기]를 누르세요. 모서리를 끌어 영역을 조절할 수 있습니다.',
   sig: '서명할 칸이나 위치를 누르세요. 그다음 네모 칸 크기를 정합니다.'
@@ -503,15 +501,16 @@ function flash(p, r) {
 }
 
 /* ───────── 쪽 누르기 ───────── */
-function onPageTap(p, ev) {
+async function onPageTap(p, ev) {
   if (ev.target.closest('.ov, .region') || performance.now() - lastOvTap < 450) return;
   const r = p.el.getBoundingClientRect();
   const x = (ev.clientX - r.left) / r.width * p.pw, y = (ev.clientY - r.top) / r.height * p.ph;
   if (mode === 'view') { select(null); return; }
-  if ((mode === 'sig' || mode === 'edit' || mode === 'hand') && region) return;
+  if ((mode === 'sig' || mode === 'edit' || mode === 'hand' || mode === 'text') && region) return;
   const cell = detectCell(p, x, y);
   if (cell) flash(p, cell);
   if (mode === 'edit') { pickEditRegion(p, x, y, cell); return; }
+  if (mode === 'text' && await textHit(p, x, y)) { pickEditRegion(p, x, y, cell); return; }
   if (mode === 'text') {
     const rect = cell || { x: Math.min(Math.max(0, x - 2), p.pw - 40), y: Math.max(0, y - 9), w: Math.min(220, p.pw - x), h: 18, free: true };
     openText({ id: 0, page: p.idx, type: 'text', text: '', sz: null, ...rect, isNew: true });
@@ -604,6 +603,9 @@ function groupLines(sel) {                                   // 글자 조각들
     l.text = s.trim(); l.x = l.its[0].x;
   }
   return lines;
+}
+async function textHit(p, x, y) {                          // 누른 자리에 기존 글자가 있는가
+  try { return (await pageText(p)).some(t => x >= t.x - 2 && x <= t.x + t.w + 2 && y >= t.top - 2 && y <= t.bottom + 2); } catch (e) { return false; }
 }
 async function pickEditRegion(p, x, y, cell) {
   const its = await pageText(p);
