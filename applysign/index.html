@@ -4,121 +4,141 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="robots" content="noindex, nofollow">
-<title>휴대폰 서명</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<title>휴대폰으로 서명 · 스마트공</title>
 <style>
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; height:100%; background:#f8fafc; color:#223; font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",system-ui,sans-serif; overscroll-behavior:none; }
-  body { display:flex; flex-direction:column; height:100dvh; animation:fi .3s ease-out both; }
-  @keyframes fi { from { opacity:0; } to { opacity:1; } }
-  header { padding:10px 14px 6px; }
-  header b { font-size:17px; }
-  header p { margin:2px 0 0; font-size:13px; color:#667; }
-  #wrap { flex:1; min-height:0; position:relative; margin:0 10px; }
-  canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; background:#fff; border:1px solid #d9dfec; border-radius:10px; }
-  .tip { text-align:center; font-size:12.5px; color:#778; padding:6px 0 0; }
-  .bar { display:flex; flex-wrap:wrap; gap:8px; padding:10px; }
-  .bar button:not(.go) { flex:1 1 0; padding:11px 6px; font-size:14px; white-space:nowrap; }
-  button { font:inherit; font-size:15px; border:1px solid #c9d2e6; background:#fff; color:#334; border-radius:10px; padding:12px 14px; cursor:pointer; transition:border-color .15s, transform .15s, box-shadow .15s; }
-  button:hover { border-color:#7d93d6; transform:translateY(-1px); box-shadow:0 4px 10px rgba(40,60,120,.12); }
-  button.go { flex:1 1 100%; order:9; background:#1971c2; border-color:#1971c2; color:#fff; font-weight:700; font-size:16px; }
-  button:disabled { opacity:.5; transform:none; box-shadow:none; }
-  #msg { display:none; position:absolute; inset:0; background:#f8fafc; align-items:center; justify-content:center; text-align:center; padding:24px; font-size:17px; line-height:1.6; }
-  #msg.on { display:flex; white-space:pre-line; }
-  #msg.err { color:#c0392b; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; margin: 0; height: 100%; background: #f8fafc; color: #1e293b; font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+  h1 { font-family: "Jua", "Pretendard Variable", sans-serif; font-size: 1.8rem; font-weight: 400; margin: 4px 0 2px; }
+  body { animation: fadein .45s ease-out; } @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  p.sub { margin: 0 0 10px; font-size: .9rem; color: #475569; text-align: center; line-height: 1.5; }
+  #wrap { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px 10px; box-shadow: 0 2px 8px rgba(15,23,42,.06); transition: border-color .2s, transform .2s, box-shadow .2s; }
+  #wrap:hover { border-color: #64748b; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,.10); }
+  canvas { display: block; touch-action: none; background: #eef0f6; border-radius: 6px; user-select: none; -webkit-user-select: none; }
+  .row { display: flex; gap: 8px; margin-top: 12px; width: 100%; max-width: 560px; }
+  button { flex: 1; font: inherit; font-size: 1rem; padding: 14px 8px; border-radius: 10px; border: 1px solid #94a3b8; background: #fff; color: #1e293b; }
+  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; flex: 2; }
+  button:disabled { opacity: .45; }
+  #msg { margin-top: 12px; min-height: 1.4em; font-size: .95rem; text-align: center; color: #475569; }
+  #msg.ok { color: #15803d; font-weight: 700; } #msg.err { color: #b91c1c; }
+  .tip { margin-top: 6px; font-size: .8rem; color: #94a3b8; text-align: center; }
 </style>
 </head>
 <body>
-<header><b>✍ 휴대폰 서명</b><p id="who">점선 칸 안에 손가락이나 펜으로 서명하세요.</p></header>
-<div id="wrap"><canvas id="cv"></canvas></div>
-<div class="tip">📱 휴대폰을 가로로 돌리면 더 크게 쓸 수 있어요 · 서명은 전송 즉시 서버에서 지워집니다</div>
-<div class="bar">
-  <button id="undo">↶ 한 획 지우기</button>
-  <button id="clr">다시 쓰기</button>
-  <button id="zm" title="점선 칸을 키우거나 실제 크기로">🔍 실제 크기</button>
-  <button id="send" class="go">PC로 보내기</button>
+<h1>✍ 휴대폰으로 서명</h1>
+<p class="sub" id="sub">손가락이나 펜으로 점선 칸 안에 크게 서명하세요.</p>
+<div id="wrap"><canvas id="pad"></canvas></div>
+<div class="row">
+  <button id="undo" disabled>↶ 한 획 지우기</button>
+  <button id="clear" disabled>다시 쓰기</button>
 </div>
+<div class="row"><button id="send" class="primary" disabled>📤 PC로 보내기</button></div>
 <div id="msg"></div>
+<div class="tip">📱 휴대폰을 가로로 돌리면 더 크게 쓸 수 있어요 · 서명은 PC로 전달된 뒤 바로 지워집니다</div>
 <script>
-/* 휴대폰 서명 — 계약과 신청서류 도구모음(PC)이 만든 QR 로 열림.  주소: sign.html#<서버 칸 번호 32자리>~<가로세로 비율>~<데이터베이스 번호>
-   (뒤에 ~가로pt~세로pt 가 붙으면 점선 칸을 서명 칸의 실제 크기대로 그림)
-   쓴 획을 서버(Firebase Realtime Database)의 sign/<번호> 칸에 적으면 PC가 받아 가고 칸을 지움.
-   획: [[ [x, y, ms], ... ], ...] — x·y 는 점선 칸 안 위치를 0~1000 으로 나타낸 값 (index.html 의 PH.dbs 와 같은 순서) */
-const DBS = ['https://applyform-2522d-default-rtdb.firebaseio.com', 'https://applyform-2522d-default-rtdb.asia-southeast1.firebasedatabase.app', 'https://applyform-2522d-default-rtdb.europe-west1.firebasedatabase.app'];
-const $ = id => document.getElementById(id);
-const m = location.hash.slice(1).match(/^([0-9a-f]{32})~([0-9.]+)(?:~(\d+))?(?:~([0-9.]+)~([0-9.]+))?$/);
-const msg = (t, err) => { const e = $('msg'); e.textContent = t; e.className = 'on' + (err ? ' err' : ''); };
-if (!m) { msg('이 주소는 PC 화면의 QR코드로만 열 수 있습니다.', true); throw 0; }
-const sid = m[1], asp = Math.max(0.3, Math.min(+m[2] || 2, 15)), db = DBS[+m[3] || 0] || DBS[0], url = `${db}/sign/${sid}.json`;
-const PW = +m[4] || 0, PHT = +m[5] || 0;      // 서명 칸 실제 크기(pt). 없으면 화면에 꽉 차게
-let zoom = 1;
-const net = (method, body) => fetch(url, { method, body, cache: 'no-store' });
+(function () {
+  'use strict';
+  /* 계약과 신청서류 도구모음용 (스마트PDF편집기용 smartgong.kr/sign 과 같은 화면, 서버만 applyform-2522d).
+     주소: #<서버 칸 번호>~<가로세로 비율>~<데이터베이스 번호>  — index.html(PC)의 PH.dbs 와 같은 순서 */
+  var DBS = ['https://applyform-2522d-default-rtdb.firebaseio.com', 'https://applyform-2522d-default-rtdb.asia-southeast1.firebasedatabase.app', 'https://applyform-2522d-default-rtdb.europe-west1.firebasedatabase.app'];
+  var $ = function (id) { return document.getElementById(id); };
+  var msg = $('msg'), cv = $('pad'), ctx = cv.getContext('2d');
+  var m = /^#([0-9a-f]{32})~([0-9.]+)(?:~(\d+))?(?:~[0-9.]+~[0-9.]+)?$/.exec(location.hash || '');
+  var DB = DBS[m ? (+m[3] || 0) : 0] || DBS[0];
+  var sid = m ? m[1] : '', aspect = m ? Math.max(0.5, Math.min(parseFloat(m[2]) || 2.2, 12)) : 2.2;
+  var strokes = [], cur = null, t0 = 0, done = false, W = 0, H = 0, dpr = 1;
+  var urlSess = DB + '/sign/' + sid + '.json';
 
-const cv = $('cv'), cx = cv.getContext('2d');
-let B = { x: 0, y: 0, w: 1, h: 1 }, S = [], cur = null, t0 = 0, dpr = 1;
-const VMARGIN = 3;                                                  // 위·아래 여백 합계 = 서명 칸 높이의 3배 (위 1.5배 + 아래 1.5배)
-function boxSize(availW, availH) {                                  // 서명 칸 실제 크기(pt) → 화면 크기
-  const pxPerPt = Math.max(4, Math.min(Math.min(screen.width, screen.height) / 64, 7)) * 0.3528 * zoom;   // 화면 폭을 약 64mm로 보고 1mm당 화면 점 수 어림
-  let w = PW * pxPerPt, h = PHT * pxPerPt; const f = Math.min(1, availW / w, availH / (h * (1 + VMARGIN))); return { w: w * f, h: h * f };
-}
-function layout() {
-  dpr = window.devicePixelRatio || 1;
-  const wrap = $('wrap');
-  if (PW > 0 && PHT > 0) {                                          // 서명판 높이 = 칸 높이 + 위아래 여백. 나머지 화면은 비움
-    const room = innerHeight - wrap.getBoundingClientRect().top - 150, s = boxSize(wrap.clientWidth - 12, room);
-    wrap.style.flex = 'none'; wrap.style.height = Math.round(s.h * (1 + VMARGIN)) + 'px';
+  function say(t, cls) { msg.textContent = t; msg.className = cls || ''; }
+  function fail(t) { say(t, 'err'); $('send').disabled = true; $('undo').disabled = true; $('clear').disabled = true; done = true; }
+
+  function size() {
+    var aw = Math.min(window.innerWidth - 44, 900);
+    var ah = Math.max(120, window.innerHeight - 286);
+    W = Math.max(160, Math.min(aw, ah * aspect));
+    H = W / aspect;
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    draw();
   }
-  const r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-  let w = r.width - 24, h = w / asp; if (h > r.height - 24) { h = r.height - 24; w = h * asp; }
-  if (PW > 0 && PHT > 0) { const s = boxSize(r.width - 12, innerHeight); w = s.w; h = s.h; }
-  B = { x: (r.width - w) / 2, y: (r.height - h) / 2, w, h }; draw();
-}
-function draw() {
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
-  cx.fillStyle = '#f0f4ff'; cx.fillRect(B.x, B.y, B.w, B.h);
-  cx.setLineDash([8, 6]); cx.lineWidth = 1.5; cx.strokeStyle = '#5b7be0'; cx.strokeRect(B.x, B.y, B.w, B.h); cx.setLineDash([]);
-  if (!S.length) { cx.fillStyle = 'rgba(47,91,211,.45)'; cx.font = `${Math.min(B.h * 0.3, 30)}px sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('여기에 서명', B.x + B.w / 2, B.y + B.h / 2); }
-  cx.strokeStyle = cx.fillStyle = '#111'; cx.lineCap = cx.lineJoin = 'round'; cx.lineWidth = Math.max(2, B.h * 0.028);
-  S.forEach(s => {
-    const P = s.map(p => [B.x + p[0] / 1000 * B.w, B.y + p[1] / 1000 * B.h]);
-    if (P.length === 1) { cx.beginPath(); cx.arc(P[0][0], P[0][1], cx.lineWidth / 2, 0, 7); cx.fill(); return; }
-    cx.beginPath(); cx.moveTo(P[0][0], P[0][1]);
-    for (let i = 1; i < P.length - 1; i++) cx.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2);
-    cx.lineTo(P[P.length - 1][0], P[P.length - 1][1]); cx.stroke();
+  function px(p) { return [p[0] / 1000 * W * dpr, p[1] / 1000 * H * dpr]; }
+  function draw() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.strokeStyle = '#4c6ef5'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([8 * dpr, 6 * dpr]);
+    ctx.strokeRect(1 * dpr, 1 * dpr, cv.width - 2 * dpr, cv.height - 2 * dpr); ctx.setLineDash([]);
+    ctx.fillStyle = '#c3c9e6'; ctx.font = (12 * dpr) + 'px sans-serif'; ctx.fillText('이 칸 안에만 서명이 들어갑니다', 8 * dpr, 18 * dpr);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+    var lw = Math.max(2, Math.min(5, H * 0.03)) * dpr;
+    strokes.forEach(function (s) {
+      if (!s.length) return;
+      ctx.lineWidth = lw; ctx.beginPath();
+      var a = px(s[0]); ctx.moveTo(a[0], a[1]);
+      if (s.length === 1) ctx.lineTo(a[0] + 0.1, a[1]);
+      for (var i = 1; i < s.length; i++) { var b = px(s[i]); ctx.lineTo(b[0], b[1]); }
+      ctx.stroke();
+    });
+    var n = strokes.length;
+    $('undo').disabled = !n || done; $('clear').disabled = !n || done; $('send').disabled = !n || done;
+  }
+  function pos(e) {
+    var r = cv.getBoundingClientRect();
+    var x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    x = Math.max(0, Math.min(1, x)); y = Math.max(0, Math.min(1, y));        // 칸 밖으로 나가면 가장자리에 멈춤
+    if (!t0) t0 = performance.now();
+    return [Math.round(x * 1000), Math.round(y * 1000), Math.round(performance.now() - t0)];
+  }
+  cv.addEventListener('pointerdown', function (e) {
+    if (done) return;
+    e.preventDefault();
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    cur = [pos(e)]; strokes.push(cur); draw();
   });
-}
-const pt = e => { const r = cv.getBoundingClientRect(), c = v => Math.max(0, Math.min(1000, v));          // 점선 칸 밖은 칸 가장자리로
-  return [Math.round(c((e.clientX - r.left - B.x) / B.w * 1000)), Math.round(c((e.clientY - r.top - B.y) / B.h * 1000)), Math.round(performance.now() - t0)]; };
-cv.addEventListener('pointerdown', e => { e.preventDefault(); if (!S.length) t0 = performance.now(); cv.setPointerCapture(e.pointerId); cur = [pt(e)]; S.push(cur); draw(); });
-cv.addEventListener('pointermove', e => { if (!cur) return; e.preventDefault(); (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(ev => cur.push(pt(ev))); draw(); });
-const end = () => { cur = null; };
-cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-$('undo').onclick = () => { S.pop(); draw(); };
-$('clr').onclick = () => { S = []; draw(); };
-if (PW > 0 && PHT > 0) $('zm').onclick = () => { zoom = zoom >= 3 ? 1 : zoom === 1 ? 1.5 : zoom === 1.5 ? 2 : 3; $('zm').textContent = zoom === 1 ? '🔍 실제 크기' : `🔍 ${zoom}배`; layout(); };
-else $('zm').hidden = true;
-addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 200));
+  cv.addEventListener('pointermove', function (e) {
+    if (!cur) return;
+    e.preventDefault();
+    var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    if (!evs.length) evs = [e];
+    evs.forEach(function (ev) {
+      var p = pos(ev), l = cur[cur.length - 1];
+      if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) >= 2) cur.push(p);
+    });
+    draw();
+  });
+  function end(e) { if (cur) { cur = null; draw(); } }
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  $('undo').onclick = function () { strokes.pop(); draw(); };
+  $('clear').onclick = function () { strokes = []; draw(); };
+  window.addEventListener('resize', size);
 
-$('send').onclick = async () => {
-  if (!S.length) { alert('점선 칸 안에 먼저 서명하세요.'); return; }
-  let st = S.map(s => s.map(p => p.slice())), js = JSON.stringify(st);
-  while (js.length > 59000) { st = st.map(s => s.length > 3 ? s.filter((p, i) => i % 2 === 0 || i === s.length - 1) : s); js = JSON.stringify(st); if (js.length > 59000 && st.every(s => s.length <= 3)) break; }   // 서버 한도(6만 글자) 안으로 점을 성기게
-  $('send').disabled = true; $('send').textContent = '보내는 중…';
-  try {
-    const r = await net('PATCH', JSON.stringify({ s: js }));
-    if (!r.ok) throw Object.assign(new Error('http'), { code: r.status });
-    msg('✔ PC로 보냈습니다.\n이 화면은 닫아도 됩니다.');
-  } catch (e) {
-    $('send').disabled = false; $('send').textContent = 'PC로 보내기';
-    alert(e.code === 401 || e.code === 403 || e.code === 404 ? '이 QR코드는 이미 쓰였거나 닫혔습니다. PC 화면에서 QR코드를 다시 만들어 주세요.' : '보내지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
-  }
-};
-(async () => {                                                      // 열리면 PC에 "연결됨"을 알림 (칸이 없으면 만료)
-  layout();
-  try {
-    const r = await net('GET'); const d = r.ok ? await r.json() : undefined;
-    if (d === null) { msg('이 QR코드는 이미 쓰였거나 닫혔습니다.\nPC 화면에서 QR코드를 다시 만들어 주세요.', true); return; }
-    net('PATCH', JSON.stringify({ o: { '.sv': 'timestamp' } })).catch(() => {});
-  } catch (e) { /* 연결 확인에 실패해도 서명은 시도해 볼 수 있음 */ }
+  $('send').onclick = function () {
+    if (done || !strokes.length) return;
+    var data = strokes.filter(function (s) { return s.length; });
+    var json = JSON.stringify(data), k = 1;
+    while (json.length > 55000 && k < 8) {                                   // 너무 길면 점을 솎아 냄
+      k++;
+      json = JSON.stringify(data.map(function (s) { return s.filter(function (p, i) { return i % k === 0 || i === s.length - 1; }); }));
+    }
+    $('send').disabled = true; say('보내는 중…');
+    fetch(urlSess, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s: json }) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function () { done = true; draw(); say('✔ PC로 보냈습니다. 이제 PC 화면을 확인하세요. (이 창은 닫아도 됩니다)', 'ok'); })
+      .catch(function (err) { $('send').disabled = false; say('보내지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. (' + err.message + ')', 'err'); });
+  };
+
+  if (!sid) { size(); fail('PC 화면의 QR 코드를 카메라로 찍어서 들어오세요.'); return; }
+  size();
+  say('연결 확인 중…');
+  fetch(urlSess).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+    if (!d) { fail('만료되었거나 이미 사용한 QR 입니다. PC에서 [QR코드 촬영해서 휴대폰에서 서명]을 다시 눌러 새 QR 을 만드세요.'); return; }
+    say('');
+    fetch(urlSess, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ o: 1 }) }).catch(function () {});
+  }).catch(function (err) { fail('서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요. (' + err.message + ')'); });
 })();
 </script>
 </body>
