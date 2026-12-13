@@ -137,6 +137,7 @@
   <button class="btn" id="bOpen">📂 열기</button>
   <div class="name" id="fname"></div>
   <button class="btn" id="bPages">🗂 쪽 정리</button>
+  <button class="btn red" id="bReset">↺ 초기화</button>
   <button class="btn primary" id="bSave">💾 저장</button>
 </header>
 
@@ -216,6 +217,13 @@
   <div class="row"><button class="btn" id="msClear" style="font-size:.85rem">🗑 자동 저장본 지우기</button><button class="btn" id="msClose">닫기</button></div>
 </div></div>
 
+<!-- 초기화 -->
+<div class="modal center" id="mReset"><div class="sheet">
+  <h2>↺ 초기화</h2>
+  <p style="line-height:1.6;margin:6px 0 10px">이 문서에 입력한 내용(글자·체크·필기·서명)과 쪽 정리(회전·삭제·순서)를 <b>모두 지우고, 처음 열었을 때의 상태</b>로 되돌립니다.<br>저장하지 않은 내용은 되돌릴 수 없습니다.</p>
+  <div class="row"><button class="btn red" id="mrOk">초기화</button><button class="btn" id="mrCancel">취소</button></div>
+</div></div>
+
 <div class="modal center" id="mInst"><div class="sheet">
   <h2>📲 홈 화면에 바로가기 추가</h2>
   <p id="miBody" style="line-height:1.6;margin:6px 0 10px"></p>
@@ -242,7 +250,7 @@ const $ = s => document.querySelector(s);
 const INK = '#111827';
 const FONT = '"Noto Sans KR","Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo","Pretendard Variable",sans-serif';
 
-let bytes = null, pdf = null, baseName = '문서';
+let bytes = null, pdf = null, baseName = '문서', origBytes = null;
 let pages = [];                 // {page, pw, ph, el, layer, canvas, cssW, rendered, task, num, ana}
 let items = [], undoStack = [];
 let mode = 'view', zoom = 1, selId = null, region = null, nextId = 1;
@@ -291,7 +299,7 @@ async function openFile(f) {
     let data = new Uint8Array(await f.arrayBuffer());
     if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) data = await imageToPdf(data, f.type);
     baseName = f.name.replace(/\.[^.]+$/, '') || '문서';
-    bytes = data; items = []; undoStack = []; selId = null; region = null;
+    bytes = data; origBytes = data; items = []; undoStack = []; selId = null; region = null;
     await loadPdf();
   });
 }
@@ -1321,6 +1329,7 @@ async function saveSession() {
   if (!bytes || sv.busy || !pdf || bytes === sv.off) return; sv.busy = true;
   try {
     const sc = $('#scroller'), sig = [zoom.toFixed(3), Math.round(sc.scrollTop / 20), Math.round(sc.scrollLeft / 20)].join();
+    if (origBytes && origBytes !== sv.orig) { await idb.put('orig', origBytes); sv.orig = origBytes; }
     if (bytes !== sv.bytes) { await idb.put('pdf', { bytes, name: baseName, t: Date.now() }); sv.bytes = bytes; sv.items = null; }
     if (items !== sv.items || sig !== sv.sig) {
       await idb.put('state', { items, nextId, zoom, top: sc.scrollTop, left: sc.scrollLeft, t: Date.now() }); sv.items = items; sv.sig = sig;
@@ -1334,7 +1343,7 @@ async function restoreSession() {
   try {
     const f = await idb.get('pdf'); if (!f || !f.bytes) return; const s = await idb.get('state');
     await busy(async () => {
-      bytes = new Uint8Array(f.bytes); baseName = f.name || '문서'; items = (s && s.items) || []; undoStack = []; selId = null; region = null;
+      bytes = new Uint8Array(f.bytes); try { const o = await idb.get('orig'); origBytes = o ? new Uint8Array(o) : bytes; sv.orig = origBytes; } catch (e) { origBytes = bytes; } baseName = f.name || '문서'; items = (s && s.items) || []; undoStack = []; selId = null; region = null;
       nextId = Math.max((s && s.nextId) || 1, ...items.map(i => i.id + 1), 1);
       await loadPdf(); sv.bytes = bytes; sv.items = items;
       if (s) { zoom = s.zoom || 1; layout(); renderAllLayers(); const sc = $('#scroller'); sc.scrollTop = s.top || 0; sc.scrollLeft = s.left || 0; scheduleRerender(); }
@@ -1342,7 +1351,18 @@ async function restoreSession() {
     toast('이전에 편집하던 문서를 불러왔습니다.', 3200);
   } catch (e) { /* 저장본이 없거나 읽을 수 없으면 시작 화면 */ }
 }
-$('#msClear').onclick = async () => { try { await idb.del('pdf'); await idb.del('state'); sv.bytes = null; sv.off = bytes; toast('자동 저장본을 지웠습니다. (새 파일을 열면 다시 저장됩니다)'); } catch (e) {} };
+$('#bReset').onclick = () => openModal('#mReset');
+$('#mrCancel').onclick = () => closeModal('#mReset');
+$('#mrOk').onclick = async () => {
+  closeModal('#mReset');
+  await busy(async () => {
+    bytes = origBytes || bytes; items = []; undoStack = []; selId = null; region = null; nextId = 1;
+    await loadPdf();
+    try { await idb.put('pdf', { bytes, name: baseName, t: Date.now() }); await idb.put('state', { items, nextId, zoom, top: 0, left: 0, t: Date.now() }); sv.bytes = bytes; sv.items = items; } catch (e) {}
+  });
+  toast('처음 상태로 되돌렸습니다.');
+};
+$('#msClear').onclick = async () => { try { await idb.del('pdf'); await idb.del('state'); await idb.del('orig'); sv.orig = null; sv.bytes = null; sv.off = bytes; toast('자동 저장본을 지웠습니다. (새 파일을 열면 다시 저장됩니다)'); } catch (e) {} };
 window.addEventListener('error', () => toast('오류가 발생했습니다. 작업 내용은 자동 저장되어 다시 열면 이어집니다.', 3600));
 if (!new URLSearchParams(location.search).get('shared')) restoreSession();
 // 다른 앱에서 공유로 보낸 파일 열기
