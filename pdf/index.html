@@ -137,7 +137,7 @@
   <h1>스마트폰용 PDF편집기</h1>
   <p class="sub">PDF 편집, 신청서 및 서명 입력<br>파일은 폰 안에서만 처리되고 서버로 보내지 않습니다.</p>
   <button class="btn primary big" id="bOpen2">📂 PDF · 사진 열기</button>
-  <button class="btn green big" id="bInstall" style="display:none">📲 홈 화면에 설치</button>
+  <button class="btn green big" id="bInstall">📲 홈 화면에 바로가기 추가</button>
   <div class="card"><b>🖊 필기</b><span>글자 대신 손글씨로 직접 쓰고 싶을 때, 칸을 정해 손가락이나 펜으로 씁니다. 쓴 크기 그대로 칸에 들어갑니다.</span></div>
   <div class="card"><b>✍ 서명 넣기</b><span>손가락이나 펜으로 서명하고 원하는 칸 크기에 맞춰 넣습니다. 자주 쓰는 서명은 저장해 둘 수 있습니다.</span></div>
   <div class="card"><b>✏️ 입력·수정 · ✔ 체크</b><span>빈 칸을 누르면 글자를 입력하고, 이미 있는 글자를 누르면 그 줄을 고칠 수 있습니다. 여러 줄은 네모 칸을 늘려 한꺼번에 수정합니다.</span></div>
@@ -204,6 +204,12 @@
   <p id="msInfo"></p>
   <div class="row"><button class="btn primary" id="msDown">📥 폰에 저장</button><button class="btn green" id="msShare">📤 공유 (카톡·메일)</button></div>
   <div class="row"><button class="btn" id="msClose">닫기</button></div>
+</div></div>
+
+<div class="modal center" id="mInst"><div class="sheet">
+  <h2>📲 홈 화면에 바로가기 추가</h2>
+  <p id="miBody" style="line-height:1.6;margin:6px 0 10px"></p>
+  <div class="row"><button class="btn primary" id="miOpen" style="display:none">🔗 이 앱만 새 창으로 열기</button><button class="btn" id="miClose">닫기</button></div>
 </div></div>
 
 <div id="toast"></div>
@@ -865,8 +871,21 @@ $('#oDone').onclick = async () => {
 
 /* ───────── 설치 ───────── */
 let deferred = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#bInstall').style.display = ''; });
-$('#bInstall').onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#bInstall').style.display = 'none'; };
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+window.addEventListener('appinstalled', () => { deferred = null; toast('홈 화면에 추가했습니다.'); });
+$('#miClose').onclick = () => closeModal('#mInst');
+$('#miOpen').onclick = () => { window.open(location.href, '_blank'); closeModal('#mInst'); };
+$('#bInstall').onclick = async () => {
+  const ua = navigator.userAgent, standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+  const show = (msg, openBtn) => { $('#miBody').innerHTML = msg; $('#miOpen').style.display = openBtn ? '' : 'none'; openModal('#mInst'); };
+  if (standalone) return toast('이미 홈 화면 앱으로 실행 중입니다.');
+  if (framed) return show('지금은 <b>스마트공 화면 안</b>에서 열려 있어서, 추가하면 스마트공 전체가 등록됩니다.<br>아래 버튼으로 <b>이 앱만 새 창</b>에서 연 뒤, 다시 이 버튼을 눌러 주세요.', true);
+  if (deferred) { deferred.prompt(); try { await deferred.userChoice; } catch (e) {} deferred = null; return; }
+  if (/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(ua)) return show('카카오톡·네이버 등 <b>앱 안의 브라우저</b>에서는 추가할 수 없습니다.<br>오른쪽 아래(또는 위) 메뉴에서 <b>다른 브라우저로 열기</b>(Chrome·Safari·삼성인터넷)를 누른 뒤 다시 시도해 주세요.');
+  if (/iPhone|iPad|iPod/i.test(ua)) return show('아이폰은 <b>Safari</b>에서 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b>를 누르세요.<br>(Chrome 이라면 주소창 옆 공유 버튼 → 홈 화면에 추가)');
+  show('브라우저 오른쪽 위 <b>메뉴(⋮)</b> → <b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 누르세요.<br>삼성인터넷은 아래쪽 <b>메뉴(≡)</b> → <b>현재 페이지 추가 → 홈 화면</b>입니다.');
+};
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 // 다른 앱에서 공유로 보낸 파일 열기
 if (new URLSearchParams(location.search).get('shared')) (async () => {
