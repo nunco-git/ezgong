@@ -175,9 +175,8 @@
 <!-- 글자 입력 -->
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">이 칸에 입력</h2>
-  <div class="opts"><button class="btn" id="mtMic" style="padding:8px 12px">🎤 음성으로 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
+  <div class="opts"><button class="btn" id="mtMic" style="padding:8px 12px">🎤 음성으로 입력</button><button class="btn" id="mtClr" style="padding:8px 12px;display:none" aria-pressed="false">☐ 기존 내용 삭제하고 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div class="opts" id="dtRow" style="display:none"><button class="btn" id="dtBtn" style="padding:8px 12px">📅 오늘 날짜 넣기</button><select id="dtFmt" style="padding:8px;border-radius:8px;border:1px solid #cbd5e1"><option value="kor">2026년 12월 13일</option><option value="dot">2026. 12. 13.</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select><label class="btn" style="padding:8px 12px;position:relative;cursor:pointer">🗓 달력에서 선택<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div>
-  <div class="opts" id="clrRow" style="display:none"><label style="font-weight:600"><input type="checkbox" id="mtClr"> 기존 내용 삭제하고 입력</label></div>
   <textarea id="mtInput" rows="3" placeholder="입력할 내용" autocomplete="off"></textarea>
   <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span></div>
   <div class="opts"><span>글자 크기</span><span class="seg"><button id="szM">A−</button><button id="szA" class="on">자동</button><button id="szP">A＋</button></span><span id="szV"></span></div>
@@ -752,13 +751,15 @@ function textUrl(it) { return textCanvas(it, 3).toDataURL('image/png'); }
 function openText(it) {
   tCur = { ...it }; if (tCur.sz == null) tCur.sz = null;
   $('#mtTitle').textContent = it.type === 'edit' ? (it.cv && it.cv.w === 0 ? '글자 입력 (칸·문단 모양에 맞춰 줄바꿈)' : '글자 수정 (줄바꿈 가능)') : it.isNew ? (it.free ? '글자 입력' : '이 칸에 입력') : '내용 수정';
-  $('#mtInput').value = it.text || ''; clrOrig = it.text || ''; $('#mtClr').checked = false; $('#clrRow').style.display = (it.text || '').trim() ? '' : 'none'; $('#mtDel').style.display = it.isNew ? 'none' : '';
+  $('#mtInput').value = it.text || ''; clrOrig = it.text || ''; setClr(false); $('#mtClr').style.display = (it.text || '').trim() ? '' : 'none'; $('#mtDel').style.display = it.isNew ? 'none' : '';
   szUpd(); alUpd(); $('#dtRow').style.display = 'none'; openModal('#mText'); setTimeout(() => $('#mtInput').focus(), 60);
   detectDate(tCur);
 }
-$('#mtClr').onchange = () => {            // 체크하면 칸 안의 기존 내용을 모두 비우고 새로 입력, 체크를 풀면(아직 아무것도 안 썼을 때) 기존 내용 복원
+const setClr = on => { const b = $('#mtClr'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on); b.textContent = (on ? '☑' : '☐') + ' 기존 내용 삭제하고 입력'; };
+$('#mtClr').onclick = () => {            // 체크하면 칸 안의 기존 내용을 모두 비우고 새로 입력, 체크를 풀면(아직 아무것도 안 썼을 때) 기존 내용 복원
   const ta = $('#mtInput'); stopMic();
-  if ($('#mtClr').checked) { clrOrig = ta.value; ta.value = ''; } else if (!ta.value.trim()) ta.value = clrOrig;
+  const on = $('#mtClr').getAttribute('aria-pressed') !== 'true'; setClr(on);
+  if (on) { clrOrig = ta.value; ta.value = ''; } else if (!ta.value.trim()) ta.value = clrOrig;
   ta.focus();
 };
 function alUpd() { const e = tCur.type === 'edit'; $('#alRow').style.display = e ? '' : 'none'; document.querySelectorAll('#alSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === (tCur.align || 'left'))); }
