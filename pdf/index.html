@@ -147,7 +147,7 @@
 </section>
 
 <main id="scroller"><div id="pages"></div></main>
-<div id="zoom"><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button></div>
+<div id="zoom"><button class="btn" id="zGo" style="font-size:.85rem;font-weight:700">쪽↗</button><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button></div>
 <div id="hint"></div>
 <div id="actbar"></div>
 <nav id="tools">
@@ -210,6 +210,13 @@
   <h2>📲 홈 화면에 바로가기 추가</h2>
   <p id="miBody" style="line-height:1.6;margin:6px 0 10px"></p>
   <div class="row"><button class="btn primary" id="miOpen" style="display:none">🔗 이 앱만 새 창으로 열기</button><button class="btn" id="miClose">닫기</button></div>
+</div></div>
+
+<div class="modal center" id="mGo"><div class="sheet">
+  <h2>🔢 쪽 바로가기</h2>
+  <p id="mgInfo" style="margin:4px 0 8px"></p>
+  <input id="mgNum" type="number" inputmode="numeric" min="1" style="width:100%;font-size:1.3rem;padding:10px;border:2px solid #cbd5e1;border-radius:10px;text-align:center">
+  <div class="row" style="margin-top:10px"><button class="btn" id="mgFirst">처음</button><button class="btn" id="mgLast">끝</button><button class="btn" id="mgCancel">취소</button><button class="btn primary" id="mgOk">이동</button></div>
 </div></div>
 
 <div id="toast"></div>
@@ -356,6 +363,21 @@ $('#zFit').onclick = () => { setZoom(1); $('#scroller').scrollLeft = 0; };
 })();
 window.addEventListener('resize', () => { if (pages.length) { layout(); scheduleRerender(); } });
 
+/* ───────── 쪽 바로가기 ───────── */
+function curPageNo() {
+  const sc = $('#scroller'), top = sc.getBoundingClientRect().top + sc.clientHeight * .3; let n = 0;
+  pages.forEach((p, i) => { if (p.el.getBoundingClientRect().top <= top) n = i; }); return n + 1;
+}
+function goPage(n) {
+  n = Math.min(pages.length, Math.max(1, Math.round(+n || 1))); const sc = $('#scroller'), p = pages[n - 1];
+  sc.scrollTop += p.el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 6; sc.scrollLeft = 0; toast(n + ' / ' + pages.length + ' 쪽', 1200);
+}
+$('#zGo').onclick = () => { $('#mgInfo').textContent = '전체 ' + pages.length + '쪽 · 지금 ' + curPageNo() + '쪽'; $('#mgNum').value = ''; $('#mgNum').max = pages.length; $('#mgNum').placeholder = '쪽 번호'; openModal('#mGo'); setTimeout(() => $('#mgNum').focus(), 60); };
+const mgGo = () => { const v = $('#mgNum').value; if (!v) return toast('이동할 쪽 번호를 입력하세요.'); closeModal('#mGo'); goPage(v); };
+$('#mgOk').onclick = mgGo; $('#mgNum').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mgGo(); } });
+$('#mgCancel').onclick = () => closeModal('#mGo');
+$('#mgFirst').onclick = () => { closeModal('#mGo'); goPage(1); }; $('#mgLast').onclick = () => { closeModal('#mGo'); goPage(pages.length); };
+
 /* ───────── 도구 모드 ───────── */
 const HINTS = {
   view: '손가락 두 개로 확대·축소, 위아래로 밀어서 넘기세요.',
@@ -435,8 +457,9 @@ function select(id) { selId = id; renderAllLayers(); updateBar(); }
 function updateBar() {
   const bar = $('#actbar');
   if (region && region.kind === 'edit') {
-    bar.innerHTML = '<button class="btn primary" id="rOk" style="background:#ea580c;border-color:#c2410c">📝 이 글자 수정하기</button><button class="btn" id="rCancel">취소</button>';
-    bar.style.display = 'flex'; $('#rOk').onclick = startEdit; $('#rCancel').onclick = () => closeRegion();
+    bar.innerHTML = '<button class="btn primary" id="rOk" style="background:#ea580c;border-color:#c2410c">📝 이 글자 수정하기</button><button class="btn" id="rCopy">📋 복사</button><button class="btn" id="rPaste">📥 붙여넣기</button><button class="btn" id="rCancel">취소</button>';
+    bar.style.display = 'flex'; $('#rOk').onclick = () => startEdit(); $('#rCancel').onclick = () => closeRegion();
+    $('#rCopy').onclick = copyRegion; $('#rPaste').onclick = pasteRegion;
     return;
   }
   if (region && region.kind === 'hand') {
@@ -634,9 +657,32 @@ function sampleBg(p, r) {                                    // 글자 둘레의
     return [med(0), med(1), med(2)];
   } catch (e) { return [255, 255, 255]; }
 }
-async function startEdit() {
+let clipText = '';                                           // 복사해 둔 글자 (클립보드를 못 읽는 브라우저용 보관본)
+async function regionSel() {
   const R = region, p = pages[R.page], its = await pageText(p);
-  const sel = its.filter(t => { const cx = t.x + t.w / 2, cy = (t.top + t.bottom) / 2; return cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h; });
+  return its.filter(t => { const cx = t.x + t.w / 2, cy = (t.top + t.bottom) / 2; return cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h; });
+}
+async function copyRegion() {
+  const sel = await regionSel(); if (!sel.length) return toast('이 영역에는 복사할 글자가 없습니다.');
+  const text = groupLines(sel).map(l => l.text).join('\n'); clipText = text;
+  try { await navigator.clipboard.writeText(text); } catch (e) {
+    try { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } catch (e2) {}
+  }
+  toast('복사했습니다. (' + text.replace(/\n/g, ' ').slice(0, 20) + (text.length > 20 ? '…' : '') + ')');
+}
+async function pasteRegion() {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch (e) {}
+  if (!text) text = clipText;
+  if (!text) return toast('붙여넣을 글자가 없습니다. 먼저 복사하거나, 입력창에서 길게 눌러 붙여넣으세요.');
+  startEdit(text);
+}
+async function startEdit(over) {
+  const R = region, p = pages[R.page], its = await pageText(p), sel = await regionSel();
+  if (!sel.length && over != null) {                         // 글자가 없는 영역: 붙여넣은 글자를 새 글자로 넣음
+    const rect = { x: R.x, y: R.y, w: R.w, h: R.h }; closeRegion();
+    openText({ id: 0, page: R.page, type: 'text', text: over.replace(/\s*\n\s*/g, ' '), sz: null, ...rect, free: R.h < 24 && R.w < 40, isNew: true }); return;
+  }
   if (!sel.length) return toast('이 영역에는 고칠 글자가 없습니다. 영역을 글자 위로 옮기거나 늘려 보세요.');
   const lines = groupLines(sel), pad = 1;
   const x0 = Math.min(...sel.map(t => t.x)) - pad, x1 = Math.max(...sel.map(t => t.x + t.w)) + pad, y0 = Math.min(...sel.map(t => t.top)) - pad, y1 = Math.max(...sel.map(t => t.bottom)) + pad;
@@ -644,7 +690,7 @@ async function startEdit() {
   const pitch = lines.length > 1 ? (lines[lines.length - 1].y - lines[0].y) / (lines.length - 1) : size * 1.35;
   const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, bg = sampleBg(p, cv);
   closeRegion();
-  openText({ id: 0, page: R.page, type: 'edit', text: lines.map(l => l.text).join('\n'), sz: null, isNew: true, cv, tx: Math.min(...lines.map(l => l.x)), by: lines[0].y, size, pitch, reg, bg });
+  openText({ id: 0, page: R.page, type: 'edit', text: over != null ? over : lines.map(l => l.text).join('\n'), sz: null, isNew: true, cv, tx: Math.min(...lines.map(l => l.x)), by: lines[0].y, size, pitch, reg, bg });
 }
 function buildEdit(tc, text) {                               // 대화상자 결과 → 저장할 항목 (글자 상자 크기 결정)
   const lines = text.split('\n'), size = tc.sz || tc.size, last = tc.by + (Math.max(lines.length, 1) - 1) * tc.pitch + size * .3;
