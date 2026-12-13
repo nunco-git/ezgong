@@ -54,6 +54,7 @@
   .page .num { position: absolute; right: 6px; top: 4px; font-size: .7rem; color: #64748b; background: rgba(255,255,255,.8); border-radius: 6px; padding: 1px 6px; pointer-events: none; }
   .layer { position: absolute; inset: 0; }
   .ov { position: absolute; touch-action: none; }
+  body[data-mode=sig] .ov.text, body[data-mode=sig] .ov.edit, body[data-mode=sig] .ov.check, body[data-mode=hand] .ov.text, body[data-mode=hand] .ov.edit, body[data-mode=hand] .ov.check { pointer-events: none; }   /* 서명·필기 중에는 입력해 둔 글자 상자가 눌림을 가로채지 않게 */
   .ov img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
   .ov svg { width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible; }
   .ov.sel { outline: 2px dashed #1971c2; outline-offset: 1px; background: rgba(25,113,194,.08); }
@@ -415,7 +416,7 @@ const HINTS = {
 };
 document.querySelectorAll('#tools button[data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
 function setMode(m) {
-  mode = m; closeRegion(); clearSelCell(); select(null);
+  mode = m; document.body.dataset.mode = m; closeRegion(); clearSelCell(); select(null);
   document.querySelectorAll('#tools button[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   const h = $('#hint'); h.textContent = HINTS[m]; h.style.display = m === 'view' ? 'none' : 'block';
   if (m === 'sig' && !lsGet('sgpdf_guide_off', false)) openModal('#mGuide');
