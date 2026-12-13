@@ -60,6 +60,9 @@
   @keyframes flash { to { opacity: 0; } }
   .region { position: absolute; border: 2px dashed #7c3aed; background: rgba(124,58,237,.12); touch-action: none; }
   .region .h { position: absolute; width: 26px; height: 26px; background: #7c3aed; border: 3px solid #fff; border-radius: 50%; touch-action: none; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  .region.edit { border-color: #ea580c; background: rgba(234,88,12,.12); }
+  .region.edit .h { background: #ea580c; }
+  .region.edit .lbl { color: #9a3412; }
   .region .h.nw { left: -13px; top: -13px; } .region .h.ne { right: -13px; top: -13px; }
   .region .h.sw { left: -13px; bottom: -13px; } .region .h.se { right: -13px; bottom: -13px; }
   .region .lbl { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: .8rem; color: #5b21b6; font-weight: 700; pointer-events: none; white-space: nowrap; }
@@ -69,7 +72,7 @@
   #hint { display: none; flex: 0 0 auto; padding: 6px 10px; background: #fffbe6; border-top: 1px solid #f1d98a; color: #7a5200; font-size: .85rem; text-align: center; line-height: 1.4; }
   #actbar { display: none; flex: 0 0 auto; gap: 8px; padding: 8px; background: #fff; border-top: 1px solid #e2e8f0; justify-content: center; flex-wrap: wrap; }
   #tools { display: none; flex: 0 0 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
-  #tools button { flex: 1; border: 0; background: none; padding: 6px 2px; border-radius: 10px; color: #475569; font-size: .72rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  #tools button { flex: 1; min-width: 0; border: 0; background: none; padding: 6px 2px; border-radius: 10px; color: #475569; font-size: .72rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px;
     transition: background .2s, transform .2s; }
   #tools button .i { font-size: 1.35rem; line-height: 1.2; }
   #tools button.on { background: #dbeafe; color: #1864ab; }
@@ -97,8 +100,9 @@
   @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
   .sheet h2 { margin: 0 0 8px; font-size: 1.1rem; }
   .sheet p { margin: 6px 0; line-height: 1.55; font-size: .92rem; color: #334155; }
-  .sheet input[type=text] { width: 100%; font: inherit; font-size: 1.1rem; padding: 12px; border: 2px solid #94a3b8; border-radius: 10px; -webkit-user-select: text; user-select: text; }
-  .sheet input[type=text]:focus { outline: none; border-color: #1971c2; }
+  .sheet input[type=text], .sheet textarea { width: 100%; font: inherit; font-size: 1.1rem; padding: 12px; border: 2px solid #94a3b8; border-radius: 10px; -webkit-user-select: text; user-select: text; }
+  .sheet textarea { resize: vertical; line-height: 1.45; }
+  .sheet input[type=text]:focus, .sheet textarea:focus { outline: none; border-color: #1971c2; }
   .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
   .row .btn { flex: 1; min-width: 90px; padding: 12px 8px; }
   #padwrap { background: #eef0f6; border-radius: 10px; padding: 6px; display: flex; justify-content: center; }
@@ -132,6 +136,7 @@
   <button class="btn primary big" id="bOpen2">📂 PDF · 사진 열기</button>
   <button class="btn green big" id="bInstall" style="display:none">📲 홈 화면에 설치</button>
   <div class="card"><b>✍ 서명 넣기</b><span>손가락이나 펜으로 서명하고 원하는 칸 크기에 맞춰 넣습니다. 자주 쓰는 서명은 저장해 둘 수 있습니다.</span></div>
+  <div class="card"><b>📝 글자수정</b><span>칸 안에 여러 줄이 있어도 수정할 줄을 누르면 네모 영역이 잡힙니다. 모서리를 끌어 여러 줄로 넓히면 한꺼번에 고칠 수 있습니다.</span></div>
   <div class="card"><b>✏️ 신청서 입력 · ✔ 체크</b><span>칸을 누르면 칸 크기가 자동으로 잡히고, 글자를 입력하거나 체크 표시를 합니다.</span></div>
   <div class="card"><b>🗂 쪽 정리</b><span>쪽 회전 · 삭제 · 순서 바꾸기. 끝나면 저장하거나 카카오톡·메일로 공유합니다.</span></div>
   <a class="home" href="https://smartgong.kr/" target="_blank" rel="noopener">🏠 smartgong.kr (스마트공) 바로가기</a>
@@ -144,6 +149,7 @@
 <div id="actbar"></div>
 <nav id="tools">
   <button data-m="view" class="on"><span class="i">👆</span>보기</button>
+  <button data-m="edit"><span class="i">📝</span>글자수정</button>
   <button data-m="text"><span class="i">✏️</span>입력</button>
   <button data-m="check"><span class="i">✔</span>체크</button>
   <button data-m="sig"><span class="i">✍</span>서명</button>
@@ -158,7 +164,7 @@
 <!-- 글자 입력 -->
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">이 칸에 입력</h2>
-  <input type="text" id="mtInput" placeholder="입력할 내용" autocomplete="off" enterkeyhint="done">
+  <textarea id="mtInput" rows="3" placeholder="입력할 내용" autocomplete="off"></textarea>
   <div class="opts"><span>글자 크기</span><span class="seg"><button id="szM">A−</button><button id="szA" class="on">자동</button><button id="szP">A＋</button></span><span id="szV"></span></div>
   <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
 </div></div>
@@ -344,6 +350,7 @@ window.addEventListener('resize', () => { if (pages.length) { layout(); schedule
 /* ───────── 도구 모드 ───────── */
 const HINTS = {
   view: '손가락 두 개로 확대·축소, 위아래로 밀어서 넘기세요.',
+  edit: '고칠 글자를 누르세요. 누른 한 줄이 선택됩니다. 여러 줄을 고치려면 주황 네모 칸의 모서리를 끌어 늘리세요.',
   text: '글자를 넣을 칸을 누르세요. 칸 크기는 자동으로 잡힙니다.',
   check: '체크할 칸을 누르세요. 체크한 곳을 다시 누르면 지워집니다.',
   sig: '서명할 칸이나 위치를 누르세요. 그다음 네모 칸 크기를 정합니다.'
@@ -381,6 +388,10 @@ function itemEl(p, it) {
   if (it.type === 'check') {
     place(el, p, it);
     el.innerHTML = `<svg viewBox="0 0 ${it.w} ${it.h}"><polyline points="${checkPts({ x: 0, y: 0, w: it.w, h: it.h }).map(q => q.join(',')).join(' ')}" fill="none" stroke="${INK}" stroke-width="${checkWidth(it)}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  } else if (it.type === 'edit') {
+    place(el, p, it);
+    const cv = document.createElement('div'); cv.style.cssText = `position:absolute;background:rgb(${it.bg.join(',')});left:${(it.cv.x - it.x) / it.w * 100}%;top:${(it.cv.y - it.y) / it.h * 100}%;width:${it.cv.w / it.w * 100}%;height:${it.cv.h / it.h * 100}%`;
+    el.appendChild(cv); const im = new Image(); im.src = editCanvas(it, 3).toDataURL('image/png'); im.style.cssText = 'position:absolute;left:0;top:0'; el.appendChild(im);
   } else if (it.type === 'text') {
     place(el, p, it); const im = new Image(); im.src = textUrl(it); el.appendChild(im);
   } else {
@@ -398,7 +409,7 @@ function attachDrag(el, p, it) {
     const u = p.cssW / p.pw, dx = (e.clientX - sx) / u, dy = (e.clientY - sy) / u;
     if (!moved && Math.hypot(dx, dy) * u < 7) return;
     moved = true;
-    if (it.type === 'check' && mode === 'check') return;
+    if ((it.type === 'check' && mode === 'check') || it.type === 'edit') return;
     it._x = Math.min(Math.max(0, ox + dx), p.pw - it.w); it._y = Math.min(Math.max(0, oy + dy), p.ph - it.h);
     el.style.left = (it._x / p.pw * 100) + '%'; el.style.top = (it._y / p.ph * 100) + '%';
   });
@@ -409,11 +420,15 @@ function attachDrag(el, p, it) {
     if (it.type === 'check' && mode === 'check') { pushUndo(); items = items.filter(q => q !== it); renderLayer(p.idx); return; }
     select(it.id);
   });
-  el.addEventListener('click', e => e.stopPropagation());
 }
 function select(id) { selId = id; renderAllLayers(); updateBar(); }
 function updateBar() {
   const bar = $('#actbar');
+  if (region && region.kind === 'edit') {
+    bar.innerHTML = '<button class="btn primary" id="rOk" style="background:#ea580c;border-color:#c2410c">📝 이 글자 수정하기</button><button class="btn" id="rCancel">취소</button>';
+    bar.style.display = 'flex'; $('#rOk').onclick = startEdit; $('#rCancel').onclick = () => closeRegion();
+    return;
+  }
   if (region) {
     bar.innerHTML = '<button class="btn primary" id="rOk">✍ 서명하기</button><button class="btn" id="rBig">↔ 최대한 크게</button><button class="btn" id="rCancel">취소</button>';
     bar.style.display = 'flex';
@@ -423,11 +438,11 @@ function updateBar() {
   }
   const it = items.find(q => q.id === selId);
   if (!it) { bar.style.display = 'none'; return; }
-  bar.innerHTML = (it.type === 'text' ? '<button class="btn" id="sEdit">✏️ 수정</button>' : '') + '<button class="btn red" id="sDel">🗑 삭제</button><button class="btn" id="sClose">닫기</button>';
+  bar.innerHTML = (it.type === 'text' || it.type === 'edit' ? '<button class="btn" id="sEdit">✏️ 수정</button>' : '') + '<button class="btn red" id="sDel">🗑 삭제</button><button class="btn" id="sClose">닫기</button>';
   bar.style.display = 'flex';
   $('#sDel').onclick = () => { pushUndo(); items = items.filter(q => q !== it); selId = null; renderAllLayers(); updateBar(); };
   $('#sClose').onclick = () => select(null);
-  if (it.type === 'text') $('#sEdit').onclick = () => openText(it);
+  if (it.type === 'text' || it.type === 'edit') $('#sEdit').onclick = () => openText(it);
 }
 
 /* ───────── 칸 자동 인식 (그림 속 선으로 둘러싸인 칸 찾기) ───────── */
@@ -482,9 +497,10 @@ function onPageTap(p, ev) {
   const r = p.el.getBoundingClientRect();
   const x = (ev.clientX - r.left) / r.width * p.pw, y = (ev.clientY - r.top) / r.height * p.ph;
   if (mode === 'view') { select(null); return; }
-  if (mode === 'sig' && region) return;
+  if ((mode === 'sig' || mode === 'edit') && region) return;
   const cell = detectCell(p, x, y);
   if (cell) flash(p, cell);
+  if (mode === 'edit') { pickEditRegion(p, x, y, cell); return; }
   if (mode === 'text') {
     const rect = cell || { x: Math.min(Math.max(0, x - 2), p.pw - 40), y: Math.max(0, y - 9), w: Math.min(220, p.pw - x), h: 18, free: true };
     openText({ id: 0, page: p.idx, type: 'text', text: '', sz: null, ...rect, isNew: true });
@@ -516,21 +532,27 @@ function textCanvas(it, k) {
 function textUrl(it) { return textCanvas(it, 3).toDataURL('image/png'); }
 function openText(it) {
   tCur = { ...it }; if (tCur.sz == null) tCur.sz = null;
-  $('#mtTitle').textContent = it.isNew ? (it.free ? '글자 입력' : '이 칸에 입력') : '내용 수정';
+  $('#mtTitle').textContent = it.type === 'edit' ? '글자 수정 (줄바꿈 가능)' : it.isNew ? (it.free ? '글자 입력' : '이 칸에 입력') : '내용 수정';
   $('#mtInput').value = it.text || ''; $('#mtDel').style.display = it.isNew ? 'none' : '';
   szUpd(); openModal('#mText'); setTimeout(() => $('#mtInput').focus(), 60);
 }
 function szUpd() {
   const auto = tCur.sz == null; $('#szA').classList.toggle('on', auto); $('#szV').textContent = auto ? '' : tCur.sz.toFixed(1) + 'pt';
 }
-function curAutoSize() { return Math.max(6, Math.min(14, tCur.h * .62)); }
+function curAutoSize() { return tCur.type === 'edit' ? tCur.size : Math.max(6, Math.min(14, tCur.h * .62)); }
 $('#szM').onclick = () => { tCur.sz = Math.max(4, (tCur.sz ?? curAutoSize()) - 1); szUpd(); };
 $('#szP').onclick = () => { tCur.sz = Math.min(40, (tCur.sz ?? curAutoSize()) + 1); szUpd(); };
 $('#szA').onclick = () => { tCur.sz = null; szUpd(); };
 $('#mtCancel').onclick = () => closeModal('#mText');
 $('#mtDel').onclick = () => { pushUndo(); items = items.filter(q => q.id !== tCur.id); selId = null; closeModal('#mText'); renderAllLayers(); updateBar(); };
 const mtOk = () => {
-  const text = $('#mtInput').value; closeModal('#mText');
+  let text = $('#mtInput').value; closeModal('#mText');
+  if (tCur.type === 'edit') {
+    const n = buildEdit(tCur, text); pushUndo();
+    if (tCur.isNew) { n.id = nextId++; items = [...items, n]; } else items = items.map(q => q.id === n.id ? n : q);
+    selId = null; renderLayer(n.page); updateBar(); return;
+  }
+  text = text.replace(/\s*\n\s*/g, ' ');
   if (!text.trim()) { if (!tCur.isNew) { pushUndo(); items = items.filter(q => q.id !== tCur.id); selId = null; renderAllLayers(); updateBar(); } return; }
   const n = { ...tCur, text }; delete n.isNew;
   if (n.free) {                                           // 칸이 없는 곳: 글자 길이에 맞춰 상자 크기 결정
@@ -541,15 +563,90 @@ const mtOk = () => {
   if (tCur.isNew) { n.id = nextId++; items = [...items, n]; } else items = items.map(q => q.id === n.id ? n : q);
   selId = null; renderLayer(n.page); updateBar();
 };
-$('#mtOk').onclick = mtOk; $('#mtInput').addEventListener('keydown', e => { if (e.key === 'Enter') mtOk(); });
+$('#mtOk').onclick = mtOk; $('#mtInput').addEventListener('keydown', e => { if (e.key === 'Enter' && tCur && tCur.type !== 'edit') { e.preventDefault(); mtOk(); } });
+
+/* ───────── 기존 글자 수정 (글자를 가리고 새 글자를 얹음) ───────── */
+async function pageText(p) {
+  if (p.txt) return p.txt;
+  const tc = await p.page.getTextContent(), vp = p.page.getViewport({ scale: 1 }), out = [];
+  for (const it of tc.items) {
+    if (!it.str || !it.str.trim()) continue;
+    const tr = pdfjsLib.Util.transform(vp.transform, it.transform), size = Math.hypot(tr[2], tr[3]);
+    if (!size || Math.abs(tr[1]) > Math.abs(tr[0]) * .05 || tr[0] < 0) continue;      // 가로 글자만
+    const w = it.width * Math.hypot(vp.transform[0], vp.transform[1]);
+    out.push({ str: it.str, x: tr[4], y: tr[5], w, size, top: tr[5] - size * .85, bottom: tr[5] + size * .25 });
+  }
+  return (p.txt = out);
+}
+function groupLines(sel) {                                   // 글자 조각들 → 줄 (위에서 아래, 왼쪽에서 오른쪽)
+  const lines = [];
+  for (const t of [...sel].sort((a, b) => a.y - b.y)) {
+    const L = lines.find(l => Math.abs(l.y - t.y) < Math.max(l.size, t.size) * .5);
+    if (L) { L.its.push(t); L.y = (L.y * (L.its.length - 1) + t.y) / L.its.length; L.size = Math.max(L.size, t.size); } else lines.push({ y: t.y, size: t.size, its: [t] });
+  }
+  for (const l of lines) {
+    l.its.sort((a, b) => a.x - b.x); let s = '';
+    l.its.forEach((t, i) => { if (i) { const g = t.x - (l.its[i - 1].x + l.its[i - 1].w); if (g > l.size * .18 && !/\s$/.test(s) && !/^\s/.test(t.str)) s += ' '; } s += t.str; });
+    l.text = s.trim(); l.x = l.its[0].x;
+  }
+  return lines;
+}
+async function pickEditRegion(p, x, y, cell) {
+  const its = await pageText(p);
+  let hit = null, bd = 1e9;
+  for (const t of its) { const dx = x < t.x ? t.x - x : x > t.x + t.w ? x - t.x - t.w : 0, dy = y < t.top ? t.top - y : y > t.bottom ? y - t.bottom : 0, d = Math.hypot(dx, dy); if (d < bd) { bd = d; hit = t; } }
+  if (!hit || bd > 12) { toast('이 자리에는 글자가 없습니다. 네모 칸을 끌어서 영역을 정해 보세요.'); const r = cell || { x: Math.max(0, x - 60), y: Math.max(0, y - 10), w: 120, h: 20 }; openRegion(p.idx, r, 'edit'); return; }
+  const same = its.filter(t => Math.abs(t.y - hit.y) < hit.size * .5 && (!cell || (t.x + t.w / 2 >= cell.x && t.x + t.w / 2 <= cell.x + cell.w))).sort((a, b) => a.x - b.x);
+  let i0 = same.indexOf(hit), i1 = i0;                          // 누른 글자와 이어진 조각들만 (간격이 크면 다른 칸)
+  while (i0 > 0 && same[i0].x - (same[i0 - 1].x + same[i0 - 1].w) < hit.size * 2.2) i0--;
+  while (i1 < same.length - 1 && same[i1 + 1].x - (same[i1].x + same[i1].w) < hit.size * 2.2) i1++;
+  const g = same.slice(i0, i1 + 1), x0 = Math.min(...g.map(t => t.x)), x1 = Math.max(...g.map(t => t.x + t.w)), top = Math.min(...g.map(t => t.top)), bot = Math.max(...g.map(t => t.bottom));
+  openRegion(p.idx, { x: Math.max(0, x0 - 2), y: Math.max(0, top - 1), w: Math.min(p.pw, x1 + 2) - Math.max(0, x0 - 2), h: bot - top + 2 }, 'edit');
+}
+function sampleBg(p, r) {                                    // 글자 둘레의 바탕색(여러 곳의 중간값)
+  try {
+    const c = p.canvas, k = c.width / p.pw, g = c.getContext('2d', { willReadFrequently: true }), pts = [], o = 1.5;
+    const xs = [r.x - o, r.x + r.w / 2, r.x + r.w + o], ys = [r.y - o, r.y + r.h / 2, r.y + r.h + o];
+    for (const px of xs) for (const py of ys) { if (px === xs[1] && py === ys[1]) continue; const X = Math.min(c.width - 1, Math.max(0, Math.round(px * k))), Y = Math.min(c.height - 1, Math.max(0, Math.round(py * k))); pts.push(g.getImageData(X, Y, 1, 1).data); }
+    const med = i => { const a = pts.map(d => d[i]).sort((m, n) => m - n); return a[a.length >> 1]; };
+    return [med(0), med(1), med(2)];
+  } catch (e) { return [255, 255, 255]; }
+}
+async function startEdit() {
+  const R = region, p = pages[R.page], its = await pageText(p);
+  const sel = its.filter(t => { const cx = t.x + t.w / 2, cy = (t.top + t.bottom) / 2; return cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h; });
+  if (!sel.length) return toast('이 영역에는 고칠 글자가 없습니다. 영역을 글자 위로 옮기거나 늘려 보세요.');
+  const lines = groupLines(sel), pad = 1;
+  const x0 = Math.min(...sel.map(t => t.x)) - pad, x1 = Math.max(...sel.map(t => t.x + t.w)) + pad, y0 = Math.min(...sel.map(t => t.top)) - pad, y1 = Math.max(...sel.map(t => t.bottom)) + pad;
+  const cv = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, sizes = lines.map(l => l.size).sort((a, b) => a - b), size = sizes[sizes.length >> 1];
+  const pitch = lines.length > 1 ? (lines[lines.length - 1].y - lines[0].y) / (lines.length - 1) : size * 1.35;
+  const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, bg = sampleBg(p, cv);
+  closeRegion();
+  openText({ id: 0, page: R.page, type: 'edit', text: lines.map(l => l.text).join('\n'), sz: null, isNew: true, cv, tx: Math.min(...lines.map(l => l.x)), by: lines[0].y, size, pitch, reg, bg });
+}
+function buildEdit(tc, text) {                               // 대화상자 결과 → 저장할 항목 (글자 상자 크기 결정)
+  const lines = text.split('\n'), size = tc.sz || tc.size, last = tc.by + (Math.max(lines.length, 1) - 1) * tc.pitch + size * .3;
+  const x0 = Math.min(tc.reg.x, tc.cv.x, tc.tx), y0 = Math.min(tc.reg.y, tc.cv.y), x1 = Math.max(tc.reg.x + tc.reg.w, tc.cv.x + tc.cv.w), y1 = Math.max(tc.reg.y + tc.reg.h, tc.cv.y + tc.cv.h, last);
+  const n = { ...tc, text, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; delete n.isNew; return n;
+}
+function editCanvas(it, k) {                                 // 가려진 글자 자리에 얹을 새 글자 (여러 줄)
+  const c = document.createElement('canvas'); c.width = Math.max(2, Math.round(it.w * k)); c.height = Math.max(2, Math.round(it.h * k));
+  const g = c.getContext('2d'), size = it.sz || it.size, avail = it.x + it.w - it.tx - .5;
+  g.fillStyle = INK; g.font = (size * k) + 'px ' + FONT; g.textBaseline = 'alphabetic';
+  it.text.split('\n').forEach((ln, i) => {
+    const tw = g.measureText(ln).width / k, sx = tw > avail ? avail / tw : 1;
+    g.save(); g.translate((it.tx - it.x) * k, (it.by - it.y + i * it.pitch) * k); g.scale(sx, 1); g.fillText(ln, 0, 0); g.restore();
+  });
+  return c;
+}
 
 /* ───────── 서명 영역(네모 칸) 조절 ───────── */
-function openRegion(pi, rect) {
-  closeRegion(); region = { page: pi, ...rect };
-  const p = pages[pi], el = document.createElement('div'); el.className = 'region';
-  el.innerHTML = '<div class="lbl">서명 영역</div><div class="h nw" data-h="nw"></div><div class="h ne" data-h="ne"></div><div class="h sw" data-h="sw"></div><div class="h se" data-h="se"></div>';
+function openRegion(pi, rect, kind = 'sig') {
+  closeRegion(); region = { page: pi, kind, ...rect };
+  const p = pages[pi], el = document.createElement('div'); el.className = 'region ' + kind;
+  el.innerHTML = '<div class="lbl">' + (kind === 'edit' ? '수정 영역' : '서명 영역') + '</div><div class="h nw" data-h="nw"></div><div class="h ne" data-h="ne"></div><div class="h sw" data-h="sw"></div><div class="h se" data-h="se"></div>';
   p.layer.appendChild(el); region.el = el; drawRegion(); updateBar();
-  $('#hint').textContent = '모서리의 동그라미를 끌어 서명 영역을 가능한 한 크게 만든 뒤 [서명하기]를 누르세요.'; $('#hint').style.display = 'block';
+  $('#hint').textContent = kind === 'edit' ? '모서리의 동그라미를 끌어 고칠 줄을 포함하도록 영역을 조절한 뒤 [이 글자 수정하기]를 누르세요.' : '모서리의 동그라미를 끌어 서명 영역을 가능한 한 크게 만든 뒤 [서명하기]를 누르세요.'; $('#hint').style.display = 'block';
   let drag = null;
   el.addEventListener('pointerdown', e => {
     e.stopPropagation(); const h = e.target.dataset.h || 'move';
@@ -566,7 +663,6 @@ function openRegion(pi, rect) {
     region.x = x0; region.y = y0; region.w = x1 - x0; region.h = y1 - y0; drawRegion();
   });
   el.addEventListener('pointerup', () => { drag = null; });
-  el.addEventListener('click', e => e.stopPropagation());
 }
 function drawRegion() { if (region) place(region.el, pages[region.page], region); }
 function closeRegion() { if (region) { region.el.remove(); region = null; $('#actbar').style.display = 'none'; if (mode !== 'view') { $('#hint').textContent = HINTS[mode]; } } }
@@ -663,8 +759,14 @@ async function bake() {
       for (let i = 0; i < 2; i++) pgo.drawLine({ start: { x: pts[i][0], y: pts[i][1] }, end: { x: pts[i + 1][0], y: pts[i + 1][1] }, thickness: th, color: rgb(.067, .094, .153), lineCap: LineCapStyle.Round });
       continue;
     }
+    if (it.type === 'edit') {
+      const [cx, cy] = toPdf(it.cv.x, it.cv.y + it.cv.h);
+      pgo.drawRectangle({ x: cx, y: cy, width: it.cv.w, height: it.cv.h, color: rgb(it.bg[0] / 255, it.bg[1] / 255, it.bg[2] / 255), borderWidth: 0, rotate: degrees(R) });
+      if (!it.text.trim()) continue;
+    }
     let url, r;
-    if (it.type === 'text') { url = textCanvas(it, 6).toDataURL('image/png'); r = { x: it.x, y: it.y, w: it.w, h: it.h }; }
+    if (it.type === 'edit') { url = editCanvas(it, 6).toDataURL('image/png'); r = { x: it.x, y: it.y, w: it.w, h: it.h }; }
+    else if (it.type === 'text') { url = textCanvas(it, 6).toDataURL('image/png'); r = { x: it.x, y: it.y, w: it.w, h: it.h }; }
     else {                                                  // 서명: 영역 안에 비율을 유지하고 가운데로
       url = it.url; const k = Math.min(it.w / it.iw, it.h / it.ih), w = it.iw * k, h = it.ih * k;
       r = { x: it.x + (it.w - w) / 2, y: it.y + (it.h - h) / 2, w, h };
