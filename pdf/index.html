@@ -60,6 +60,10 @@
   @keyframes flash { to { opacity: 0; } }
   .region { position: absolute; border: 2px dashed #7c3aed; background: rgba(124,58,237,.12); touch-action: none; }
   .region .h { position: absolute; width: 26px; height: 26px; background: #7c3aed; border: 3px solid #fff; border-radius: 50%; touch-action: none; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  #scroller.pen { touch-action: none; }
+  #scroller.pen .layer { touch-action: none; cursor: crosshair; }
+  .ov.ink { left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  .ov.ink svg, #livePen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .region.hand { border-color: #0d9488; background: rgba(13,148,136,.10); }
   .region.hand .h { background: #0d9488; }
   .region.hand .lbl { color: #0f766e; }
@@ -138,6 +142,7 @@
   <p class="sub">PDF 보기 · 서명 · 신청서 입력·체크 · 쪽 정리<br>파일은 폰 안에서만 처리되고 서버로 보내지 않습니다.</p>
   <button class="btn primary big" id="bOpen2">📂 PDF · 사진 열기</button>
   <button class="btn green big" id="bInstall" style="display:none">📲 홈 화면에 설치</button>
+  <div class="card"><b>✒️ 펜</b><span>프린트한 양식에 펜으로 쓰듯, 화면을 확대해 PDF 위에 바로 씁니다. 두 손가락으로 확대·이동하고 한 손가락(또는 S펜)으로 씁니다.</span></div>
   <div class="card"><b>🖊 필기</b><span>글자 대신 손글씨로 직접 쓰고 싶을 때, 칸을 정해 손가락이나 펜으로 씁니다. 쓴 크기 그대로 칸에 들어갑니다.</span></div>
   <div class="card"><b>✍ 서명 넣기</b><span>손가락이나 펜으로 서명하고 원하는 칸 크기에 맞춰 넣습니다. 자주 쓰는 서명은 저장해 둘 수 있습니다.</span></div>
   <div class="card"><b>📝 글자수정</b><span>칸 안에 여러 줄이 있어도 수정할 줄을 누르면 네모 영역이 잡힙니다. 모서리를 끌어 여러 줄로 넓히면 한꺼번에 고칠 수 있습니다.</span></div>
@@ -156,6 +161,7 @@
   <button data-m="edit"><span class="i">📝</span>글자수정</button>
   <button data-m="text"><span class="i">✏️</span>입력</button>
   <button data-m="check"><span class="i">✔</span>체크</button>
+  <button data-m="pen"><span class="i">✒️</span>펜</button>
   <button data-m="hand"><span class="i">🖊</span>필기</button>
   <button data-m="sig"><span class="i">✍</span>서명</button>
   <button id="bUndo"><span class="i">↶</span>되돌리기</button>
@@ -277,7 +283,7 @@ async function loadPdf() {
     const num = document.createElement('div'); num.className = 'num'; num.textContent = (i + 1) + ' / ' + pdf.numPages;
     el.append(canvas, layer, num);
     const p = { page, pw: vp.width, ph: vp.height, el, layer, canvas, cssW: 0, rendered: false, task: null, ana: null, idx: i };
-    el.onclick = ev => onPageTap(p, ev);
+    el.onclick = ev => onPageTap(p, ev); attachPen(p);
     host.appendChild(el); pages.push(p);
     io.observe(el); ioFar.observe(el);
   }
@@ -341,11 +347,15 @@ function setZoom(z, ax, ay) {
 $('#zIn').onclick = () => setZoom(zoom * 1.3); $('#zOut').onclick = () => setZoom(zoom / 1.3);
 $('#zFit').onclick = () => { setZoom(1); $('#scroller').scrollLeft = 0; };
 (function pinch() {
-  const sc = $('#scroller'); let d0 = 0, z0 = 1;
+  const sc = $('#scroller'); let d0 = 0, z0 = 1, m0 = null;
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  sc.addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = zoom; } }, { passive: true });
+  sc.addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = zoom; m0 = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; } }, { passive: true });
   sc.addEventListener('touchmove', e => {
-    if (e.touches.length === 2 && d0) { e.preventDefault(); setZoom(z0 * dist(e.touches) / d0, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2); }
+    if (e.touches.length === 2 && d0) {
+      e.preventDefault(); const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      setZoom(z0 * dist(e.touches) / d0, mx, my);
+      if (m0) { sc.scrollLeft -= mx - m0.x; sc.scrollTop -= my - m0.y; } m0 = { x: mx, y: my };   // 두 손가락 이동
+    }
   }, { passive: false });
   sc.addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; });
   sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY); } }, { passive: false });
@@ -358,6 +368,7 @@ const HINTS = {
   edit: '고칠 글자를 누르세요. 누른 한 줄이 선택됩니다. 여러 줄을 고치려면 주황 네모 칸의 모서리를 끌어 늘리세요.',
   text: '글자를 넣을 칸을 누르세요. 칸 크기는 자동으로 잡힙니다.',
   check: '체크할 칸을 누르세요. 체크한 곳을 다시 누르면 지워집니다.',
+  pen: '두 손가락으로 확대·이동하고, 한 손가락(또는 펜)으로 PDF 위에 바로 쓰세요. 많이 확대할수록 작은 칸에 또렷하게 쓸 수 있어요.',
   hand: '손글씨를 쓸 칸이나 위치를 누르세요. 칸 크기가 잡히면 [여기에 쓰기]를 누르세요. 모서리를 끌어 영역을 조절할 수 있습니다.',
   sig: '서명할 칸이나 위치를 누르세요. 그다음 네모 칸 크기를 정합니다.'
 };
@@ -365,7 +376,10 @@ document.querySelectorAll('#tools button[data-m]').forEach(b => b.onclick = () =
 function setMode(m) {
   mode = m; closeRegion(); select(null);
   document.querySelectorAll('#tools button[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('#scroller').classList.toggle('pen', m === 'pen');
+  if (m === 'pen' && zoom < 1.8) setZoom(2);
   const h = $('#hint'); h.textContent = HINTS[m]; h.style.display = m === 'view' ? 'none' : 'block';
+  if (m === 'pen') updateBar();
   if (m === 'sig' && !lsGet('sgpdf_guide_off', false)) openModal('#mGuide');
 }
 $('#gOk').onclick = () => { if ($('#gOff').checked) lsSet('sgpdf_guide_off', true); closeModal('#mGuide'); };
@@ -394,6 +408,9 @@ function itemEl(p, it) {
   if (it.type === 'check') {
     place(el, p, it);
     el.innerHTML = `<svg viewBox="0 0 ${it.w} ${it.h}"><polyline points="${checkPts({ x: 0, y: 0, w: it.w, h: it.h }).map(q => q.join(',')).join(' ')}" fill="none" stroke="${INK}" stroke-width="${checkWidth(it)}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  } else if (it.type === 'ink') {
+    el.innerHTML = `<svg viewBox="0 0 ${p.pw} ${p.ph}" preserveAspectRatio="none"><path d="${inkPath(it.pts)}" fill="none" stroke="${it.c}" stroke-width="${it.lw}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    return el;
   } else if (it.type === 'edit') {
     place(el, p, it);
     const cv = document.createElement('div'); cv.style.cssText = `position:absolute;background:rgb(${it.bg.join(',')});left:${(it.cv.x - it.x) / it.w * 100}%;top:${(it.cv.y - it.y) / it.h * 100}%;width:${it.cv.w / it.w * 100}%;height:${it.cv.h / it.h * 100}%`;
@@ -430,6 +447,8 @@ function attachDrag(el, p, it) {
 function select(id) { selId = id; renderAllLayers(); updateBar(); }
 function updateBar() {
   const bar = $('#actbar');
+  if (mode === 'pen') { penBar(); return; }
+  bar.style.flexWrap = '';
   if (region && region.kind === 'edit') {
     bar.innerHTML = '<button class="btn primary" id="rOk" style="background:#ea580c;border-color:#c2410c">📝 이 글자 수정하기</button><button class="btn" id="rCancel">취소</button>';
     bar.style.display = 'flex'; $('#rOk').onclick = startEdit; $('#rCancel').onclick = () => closeRegion();
@@ -507,6 +526,7 @@ function onPageTap(p, ev) {
   if (ev.target.closest('.ov, .region') || performance.now() - lastOvTap < 450) return;
   const r = p.el.getBoundingClientRect();
   const x = (ev.clientX - r.left) / r.width * p.pw, y = (ev.clientY - r.top) / r.height * p.ph;
+  if (mode === 'pen') return;
   if (mode === 'view') { select(null); return; }
   if ((mode === 'sig' || mode === 'edit' || mode === 'hand') && region) return;
   const cell = detectCell(p, x, y);
@@ -527,6 +547,63 @@ function onPageTap(p, ev) {
     let rect = cell && cell.w >= 40 && cell.h >= 14 ? cell : { x: Math.min(Math.max(2, x - 90), p.pw - 182), y: Math.min(Math.max(2, y - 30), p.ph - 62), w: 180, h: 60 };
     openRegion(p.idx, rect);
   }
+}
+
+/* ───────── 펜(PDF 위에 바로 쓰기) ───────── */
+const pen = { lw: 1.2, c: '#111827', erase: false, seen: false };
+function inkPath(pts) {
+  if (pts.length === 1) return `M${pts[0][0]} ${pts[0][1]}l0.01 0`;
+  let d = `M${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
+  for (let i = 1; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; d += `Q${a[0].toFixed(2)} ${a[1].toFixed(2)} ${((a[0] + b[0]) / 2).toFixed(2)} ${((a[1] + b[1]) / 2).toFixed(2)}`; }
+  const l = pts[pts.length - 1]; return d + `L${l[0].toFixed(2)} ${l[1].toFixed(2)}`;
+}
+function penBar() {
+  const bar = $('#actbar'), W = [[.7, '가늘게'], [1.2, '보통'], [2.2, '굵게']], C = ['#111827', '#0b3d91', '#c1121f'];
+  bar.innerHTML = W.map(([w, n]) => `<button class="btn${!pen.erase && pen.lw === w ? ' primary' : ''}" data-w="${w}" style="padding:8px 9px">${n}</button>`).join('') +
+    C.map(c => `<button class="btn${!pen.erase && pen.c === c ? ' primary' : ''}" data-c="${c}" style="width:34px;padding:0"><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${c};vertical-align:middle"></span></button>`).join('') +
+    `<button class="btn${pen.erase ? ' primary' : ''}" id="pErase" style="padding:8px 9px">🧽 지우개</button>`;
+  bar.style.display = 'flex'; bar.style.flexWrap = 'nowrap'; bar.style.gap = '5px';
+  bar.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { pen.lw = +b.dataset.w; pen.erase = false; penBar(); });
+  bar.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { pen.c = b.dataset.c; pen.erase = false; penBar(); });
+  $('#pErase').onclick = () => { pen.erase = !pen.erase; penBar(); };
+}
+function attachPen(p) {
+  let cur = null, live = null, active = new Set(), erased = false;
+  const pt = e => { const r = p.el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * p.pw, (e.clientY - r.top) / r.height * p.ph]; };
+  const stop = () => { if (live) live.remove(); cur = live = null; };
+  const eraseAt = q => {
+    const rad = Math.max(5, 14 / (p.cssW / p.pw)), hit = items.filter(it => it.type === 'ink' && it.page === p.idx && it.pts.some(a => Math.hypot(a[0] - q[0], a[1] - q[1]) < rad));
+    if (!hit.length) return; if (!erased) { pushUndo(); erased = true; }
+    items = items.filter(it => !hit.includes(it)); renderLayer(p.idx);
+  };
+  p.layer.addEventListener('pointerdown', e => {
+    if (mode !== 'pen') return;
+    active.add(e.pointerId);
+    if (e.pointerType === 'pen') pen.seen = true;
+    if (active.size > 1 || (pen.seen && e.pointerType === 'touch')) { stop(); return; }      // 두 손가락(확대·이동)·손바닥은 쓰지 않음
+    e.preventDefault(); p.layer.setPointerCapture(e.pointerId); erased = false;
+    if (pen.erase) { cur = { erase: true }; eraseAt(pt(e)); return; }
+    cur = { pts: [pt(e)] };
+    live = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); live.id = 'livePen'; live.setAttribute('viewBox', `0 0 ${p.pw} ${p.ph}`); live.setAttribute('preserveAspectRatio', 'none');
+    live.innerHTML = `<path fill="none" stroke="${pen.c}" stroke-width="${pen.lw}" stroke-linecap="round" stroke-linejoin="round"/>`; p.layer.appendChild(live);
+    live.firstChild.setAttribute('d', inkPath(cur.pts));
+  });
+  p.layer.addEventListener('pointermove', e => {
+    if (!cur || mode !== 'pen') return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const q of (evs.length ? evs : [e])) {
+      const a = pt(q);
+      if (cur.erase) { eraseAt(a); continue; }
+      const l = cur.pts[cur.pts.length - 1]; if (Math.hypot(a[0] - l[0], a[1] - l[1]) * p.cssW / p.pw >= 1.2) cur.pts.push(a);
+    }
+    if (live) live.firstChild.setAttribute('d', inkPath(cur.pts));
+  });
+  const end = e => {
+    active.delete(e.pointerId);
+    if (cur && !cur.erase && cur.pts.length) { pushUndo(); items = [...items, { id: nextId++, page: p.idx, type: 'ink', pts: cur.pts, c: pen.c, lw: pen.lw }]; stop(); renderLayer(p.idx); }
+    else stop();
+  };
+  p.layer.addEventListener('pointerup', end); p.layer.addEventListener('pointercancel', end);
 }
 
 /* ───────── 글자 입력 ───────── */
@@ -782,6 +859,12 @@ async function bake() {
     if (it.type === 'check') {
       const pts = checkPts(it).map(q => toPdf(q[0], q[1])), th = checkWidth(it);
       for (let i = 0; i < 2; i++) pgo.drawLine({ start: { x: pts[i][0], y: pts[i][1] }, end: { x: pts[i + 1][0], y: pts[i + 1][1] }, thickness: th, color: rgb(.067, .094, .153), lineCap: LineCapStyle.Round });
+      continue;
+    }
+    if (it.type === 'ink') {
+      const c = it.c, col = rgb(parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255), q = it.pts.map(a => toPdf(a[0], a[1]));
+      if (q.length === 1) pgo.drawCircle({ x: q[0][0], y: q[0][1], size: it.lw / 2, color: col, borderWidth: 0 });
+      for (let i = 1; i < q.length; i++) pgo.drawLine({ start: { x: q[i - 1][0], y: q[i - 1][1] }, end: { x: q[i][0], y: q[i][1] }, thickness: it.lw, color: col, lineCap: LineCapStyle.Round });
       continue;
     }
     if (it.type === 'edit') {
