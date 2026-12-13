@@ -175,6 +175,8 @@
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">이 칸에 입력</h2>
   <textarea id="mtInput" rows="3" placeholder="입력할 내용" autocomplete="off"></textarea>
+  <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span></div>
+  <div class="opts" id="dtRow" style="display:none"><button class="btn" id="dtBtn" style="padding:8px 12px">📅 오늘 날짜 넣기</button><select id="dtFmt" style="padding:8px;border-radius:8px;border:1px solid #cbd5e1"><option value="kor">2026년 12월 13일</option><option value="dot">2026. 12. 13.</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select></div>
   <div class="opts"><button class="btn" id="mtMic" style="padding:8px 12px">🎤 음성으로 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div class="opts"><span>글자 크기</span><span class="seg"><button id="szM">A−</button><button id="szA" class="on">자동</button><button id="szP">A＋</button></span><span id="szV"></span></div>
   <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
@@ -671,7 +673,7 @@ async function onPageTap(p, ev) {
   if (mode === 'text' && cell && await cellEdit(p, cell)) return;       // 표의 칸: 글자가 있는 칸은 칸 전체 글자를 수정 영역으로
   if (mode === 'text') {
     const h = await layoutHint(p, x, y, cell), reg = { x: h.tx, y: h.by - h.size, w: h.right - h.tx, h: h.size * 1.3 };
-    openText({ id: 0, page: p.idx, type: 'edit', text: '', sz: null, isNew: true, cv: { x: h.tx, y: h.by - h.size, w: 0, h: 0 }, tx: h.tx, by: h.by, size: h.size, pitch: h.pitch, reg, bg: [255, 255, 255], lim: h.lim, align: h.align });
+    openText({ id: 0, page: p.idx, type: 'edit', text: '', sz: null, isNew: true, cv: { x: h.tx, y: h.by - h.size, w: 0, h: 0 }, tx: h.tx, by: h.by, size: h.size, pitch: h.pitch, reg, bg: [255, 255, 255], lim: h.lim, align: h.align, valign: h.valign });
   } else if (mode === 'check') {
     let rect;
     if (cell && cell.w <= 44 && cell.h <= 44) rect = cell;
@@ -705,8 +707,35 @@ function openText(it) {
   tCur = { ...it }; if (tCur.sz == null) tCur.sz = null;
   $('#mtTitle').textContent = it.type === 'edit' ? (it.cv && it.cv.w === 0 ? '글자 입력 (칸·문단 모양에 맞춰 줄바꿈)' : '글자 수정 (줄바꿈 가능)') : it.isNew ? (it.free ? '글자 입력' : '이 칸에 입력') : '내용 수정';
   $('#mtInput').value = it.text || ''; $('#mtDel').style.display = it.isNew ? 'none' : '';
-  szUpd(); openModal('#mText'); setTimeout(() => $('#mtInput').focus(), 60);
+  szUpd(); alUpd(); $('#dtRow').style.display = 'none'; openModal('#mText'); setTimeout(() => $('#mtInput').focus(), 60);
+  detectDate(tCur);
 }
+function alUpd() { const e = tCur.type === 'edit'; $('#alRow').style.display = e ? '' : 'none'; document.querySelectorAll('#alSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === (tCur.align || 'left'))); }
+document.querySelectorAll('#alSeg button').forEach(b => b.onclick = () => { tCur.align = b.dataset.a; alUpd(); });
+/* 날짜 칸: 둘레 글자(칸 안 글자·왼쪽 이름표·위쪽 머리글)에 년·월·일·날짜 따위가 있으면 [오늘 날짜] 버튼을 보여줌 */
+const DATE_RE = /년|월\s*일|일자|날짜|일시|연도|작성일|신청일|접수일|생년월일|발급일|기준일|기간|\b(19|20)\d{2}\b/;
+async function detectDate(it) {
+  try {
+    const p = pages[it.page], its = await pageText(p), L = it.lim, r = L ? { x: L.l - 3, y: L.t - 1, w: L.r - L.l + 6, h: L.b - L.t + 2 } : { x: it.reg.x, y: it.reg.y, w: it.reg.w, h: it.reg.h };
+    const inR = t => { const cx = t.x + t.w / 2, cy = (t.top + t.bottom) / 2; return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h; };
+    const left = t => { const cy = (t.top + t.bottom) / 2; return t.x + t.w <= r.x + 2 && r.x - (t.x + t.w) <= 90 && cy >= r.y - 2 && cy <= r.y + r.h + 2; };
+    const above = t => { const cx = t.x + t.w / 2; return cx >= r.x && cx <= r.x + r.w && t.bottom <= r.y + 2 && r.y - t.bottom <= 30; };
+    const ctx = (it.text || '') + ' ' + its.filter(t => inR(t) || left(t) || above(t)).map(t => t.str).join(' ');
+    if (!DATE_RE.test(ctx)) return;
+    const fmt = /\d{4}\s*[-/]\s*\d/.test(ctx) ? 'dash' : /\d{4}\s*\.\s*\d/.test(ctx) ? 'dot' : /월/.test(ctx) && !/년|연도|\d{4}/.test(ctx) ? 'md' : (/연도|년도/.test(ctx) && !/월|일/.test(ctx)) ? 'yr' : 'kor';
+    if (tCur !== it && tCur && tCur.id !== it.id) return;
+    $('#dtFmt').value = fmt; $('#dtRow').style.display = '';
+  } catch (e) { /* 날짜 칸이 아니면 버튼 없음 */ }
+}
+const dateStr = f => { const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, dd = d.getDate(), z = n => String(n).padStart(2, '0');
+  return f === 'dot' ? `${y}. ${m}. ${dd}.` : f === 'dash' ? `${y}-${z(m)}-${z(dd)}` : f === 'yr' ? String(y) : f === 'md' ? `${m}월 ${dd}일` : `${y}년 ${m}월 ${dd}일`; };
+$('#dtBtn').onclick = () => {
+  const ta = $('#mtInput'), s = dateStr($('#dtFmt').value), a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? ta.value.length;
+  const hasBlank = /(^|\s)(\d{0,4})\s*년\s*(\d{0,2})\s*월\s*(\d{0,2})\s*일\s*$/.test(ta.value.trim()) && !/\d{4}.*\d+월.*\d+일/.test(ta.value);
+  if (ta.value.trim() && hasBlank && a === b) ta.value = ta.value.replace(/(\d{0,4})\s*년\s*(\d{0,2})\s*월\s*(\d{0,2})\s*일\s*$/, s);      // "    년   월   일" 같은 빈 날짜 칸은 통째로 바꿈
+  else { ta.value = ta.value.slice(0, a) + s + ta.value.slice(b); const c = a + s.length; try { ta.setSelectionRange(c, c); } catch (e) {} }
+  ta.focus();
+};
 function szUpd() {
   const auto = tCur.sz == null; $('#szA').classList.toggle('on', auto); $('#szV').textContent = auto ? '' : tCur.sz.toFixed(1) + 'pt';
 }
@@ -791,7 +820,7 @@ async function layoutHint(p, x, y, cell) {                   // 새로 입력할
       if (right - (ink.x1 + size * .6) >= size * 3) { tx = ink.x1 + size * .6; by = base; }          // 같은 줄 뒤쪽
       else by = base + size * 1.35;                                                                  // 자리가 없으면 아래 줄
     }
-    return { tx, right, size, pitch: size * 1.35, align: 'left', by, lim: { l: cell.x + 3, r: right, b: cell.y + cell.h - 1, t: cell.y + 1 } };
+    return { tx, right, size, pitch: size * 1.35, align: ink ? 'left' : 'center', valign: ink ? null : 'middle', by, lim: { l: cell.x + 3, r: right, b: cell.y + cell.h - 1, t: cell.y + 1 } };
   }
   if (!near) { const size = 11; return { tx: Math.max(10, x), right: p.pw - 20, size, pitch: size * 1.35, align: 'left', by: y + size * .35, lim: { l: 10, r: p.pw - 20, b: p.ph - 8, t: y - size } }; }
   const ov = s => Math.min(s.x1, near.x1) - Math.max(s.x0, near.x0) > .4 * Math.min(s.x1 - s.x0, near.x1 - near.x0);
@@ -940,6 +969,10 @@ function editLayout(it) {                                    // 글자 크기·�
   let by = it.by;                                                          // 칸 아래로 넘치면 위로 올려서 칸 안에 맞춤
   const endY = by + (lines.length - 1) * (it.pitch * size / base) + size * .3;
   if (endY > bottom - 1) by = Math.max(top + size * 1.05, by - (endY - (bottom - 1)));
+  if (it.valign === 'middle' && L && L.t != null && L.b != null) {                  // 표 칸: 위아래 가운데
+    const pitch = it.pitch * size / base, mid = (L.t + L.b) / 2;
+    by = Math.max(L.t + size * .85, mid - ((lines.length - 1) * pitch + size) / 2 + size * .8);
+  }
   return { lines, ends: lines.ends, size, pitch: it.pitch * size / base, avail, by, bl, align };
 }
 function buildEdit(tc, text) {                               // 대화상자 결과 → 저장할 항목 (글자 상자 크기 결정)
