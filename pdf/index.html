@@ -60,6 +60,9 @@
   @keyframes flash { to { opacity: 0; } }
   .region { position: absolute; border: 2px dashed #7c3aed; background: rgba(124,58,237,.12); touch-action: none; }
   .region .h { position: absolute; width: 26px; height: 26px; background: #7c3aed; border: 3px solid #fff; border-radius: 50%; touch-action: none; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  .region.hand { border-color: #0d9488; background: rgba(13,148,136,.10); }
+  .region.hand .h { background: #0d9488; }
+  .region.hand .lbl { color: #0f766e; }
   .region.edit { border-color: #ea580c; background: rgba(234,88,12,.12); }
   .region.edit .h { background: #ea580c; }
   .region.edit .lbl { color: #9a3412; }
@@ -135,6 +138,7 @@
   <p class="sub">PDF 보기 · 서명 · 신청서 입력·체크 · 쪽 정리<br>파일은 폰 안에서만 처리되고 서버로 보내지 않습니다.</p>
   <button class="btn primary big" id="bOpen2">📂 PDF · 사진 열기</button>
   <button class="btn green big" id="bInstall" style="display:none">📲 홈 화면에 설치</button>
+  <div class="card"><b>🖊 필기</b><span>글자 대신 손글씨로 직접 쓰고 싶을 때, 칸을 정해 손가락이나 펜으로 씁니다. 쓴 크기 그대로 칸에 들어갑니다.</span></div>
   <div class="card"><b>✍ 서명 넣기</b><span>손가락이나 펜으로 서명하고 원하는 칸 크기에 맞춰 넣습니다. 자주 쓰는 서명은 저장해 둘 수 있습니다.</span></div>
   <div class="card"><b>📝 글자수정</b><span>칸 안에 여러 줄이 있어도 수정할 줄을 누르면 네모 영역이 잡힙니다. 모서리를 끌어 여러 줄로 넓히면 한꺼번에 고칠 수 있습니다.</span></div>
   <div class="card"><b>✏️ 신청서 입력 · ✔ 체크</b><span>칸을 누르면 칸 크기가 자동으로 잡히고, 글자를 입력하거나 체크 표시를 합니다.</span></div>
@@ -152,6 +156,7 @@
   <button data-m="edit"><span class="i">📝</span>글자수정</button>
   <button data-m="text"><span class="i">✏️</span>입력</button>
   <button data-m="check"><span class="i">✔</span>체크</button>
+  <button data-m="hand"><span class="i">🖊</span>필기</button>
   <button data-m="sig"><span class="i">✍</span>서명</button>
   <button id="bUndo"><span class="i">↶</span>되돌리기</button>
 </nav>
@@ -353,6 +358,7 @@ const HINTS = {
   edit: '고칠 글자를 누르세요. 누른 한 줄이 선택됩니다. 여러 줄을 고치려면 주황 네모 칸의 모서리를 끌어 늘리세요.',
   text: '글자를 넣을 칸을 누르세요. 칸 크기는 자동으로 잡힙니다.',
   check: '체크할 칸을 누르세요. 체크한 곳을 다시 누르면 지워집니다.',
+  hand: '손글씨를 쓸 칸이나 위치를 누르세요. 칸 크기가 잡히면 [여기에 쓰기]를 누르세요. 모서리를 끌어 영역을 조절할 수 있습니다.',
   sig: '서명할 칸이나 위치를 누르세요. 그다음 네모 칸 크기를 정합니다.'
 };
 document.querySelectorAll('#tools button[data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
@@ -429,6 +435,11 @@ function updateBar() {
     bar.style.display = 'flex'; $('#rOk').onclick = startEdit; $('#rCancel').onclick = () => closeRegion();
     return;
   }
+  if (region && region.kind === 'hand') {
+    bar.innerHTML = '<button class="btn primary" id="rOk" style="background:#0d9488;border-color:#0f766e">🖊 여기에 쓰기</button><button class="btn" id="rCancel">취소</button>';
+    bar.style.display = 'flex'; $('#rOk').onclick = startSign; $('#rCancel').onclick = () => closeRegion();
+    return;
+  }
   if (region) {
     bar.innerHTML = '<button class="btn primary" id="rOk">✍ 서명하기</button><button class="btn" id="rBig">↔ 최대한 크게</button><button class="btn" id="rCancel">취소</button>';
     bar.style.display = 'flex';
@@ -497,7 +508,7 @@ function onPageTap(p, ev) {
   const r = p.el.getBoundingClientRect();
   const x = (ev.clientX - r.left) / r.width * p.pw, y = (ev.clientY - r.top) / r.height * p.ph;
   if (mode === 'view') { select(null); return; }
-  if ((mode === 'sig' || mode === 'edit') && region) return;
+  if ((mode === 'sig' || mode === 'edit' || mode === 'hand') && region) return;
   const cell = detectCell(p, x, y);
   if (cell) flash(p, cell);
   if (mode === 'edit') { pickEditRegion(p, x, y, cell); return; }
@@ -509,6 +520,9 @@ function onPageTap(p, ev) {
     if (cell && cell.w <= 44 && cell.h <= 44) rect = cell;
     else { const s = 14; rect = { x: Math.min(Math.max(0, x - s / 2), p.pw - s), y: Math.min(Math.max(0, y - s / 2), p.ph - s), w: s, h: s }; }
     pushUndo(); items = [...items, { id: nextId++, page: p.idx, type: 'check', ...rect }]; renderLayer(p.idx);
+  } else if (mode === 'hand') {
+    const rect = cell && cell.w >= 20 && cell.h >= 10 ? cell : { x: Math.min(Math.max(2, x - 100), p.pw - 202), y: Math.min(Math.max(2, y - 20), p.ph - 42), w: 200, h: 40 };
+    openRegion(p.idx, rect, 'hand');
   } else if (mode === 'sig') {
     let rect = cell && cell.w >= 40 && cell.h >= 14 ? cell : { x: Math.min(Math.max(2, x - 90), p.pw - 182), y: Math.min(Math.max(2, y - 30), p.ph - 62), w: 180, h: 60 };
     openRegion(p.idx, rect);
@@ -644,9 +658,9 @@ function editCanvas(it, k) {                                 // 가려진 글자
 function openRegion(pi, rect, kind = 'sig') {
   closeRegion(); region = { page: pi, kind, ...rect };
   const p = pages[pi], el = document.createElement('div'); el.className = 'region ' + kind;
-  el.innerHTML = '<div class="lbl">' + (kind === 'edit' ? '수정 영역' : '서명 영역') + '</div><div class="h nw" data-h="nw"></div><div class="h ne" data-h="ne"></div><div class="h sw" data-h="sw"></div><div class="h se" data-h="se"></div>';
+  el.innerHTML = '<div class="lbl">' + (kind === 'edit' ? '수정 영역' : kind === 'hand' ? '필기 영역' : '서명 영역') + '</div><div class="h nw" data-h="nw"></div><div class="h ne" data-h="ne"></div><div class="h sw" data-h="sw"></div><div class="h se" data-h="se"></div>';
   p.layer.appendChild(el); region.el = el; drawRegion(); updateBar();
-  $('#hint').textContent = kind === 'edit' ? '모서리의 동그라미를 끌어 고칠 줄을 포함하도록 영역을 조절한 뒤 [이 글자 수정하기]를 누르세요.' : '모서리의 동그라미를 끌어 서명 영역을 가능한 한 크게 만든 뒤 [서명하기]를 누르세요.'; $('#hint').style.display = 'block';
+  $('#hint').textContent = kind === 'hand' ? '모서리의 동그라미를 끌어 글씨 쓸 영역을 조절한 뒤 [여기에 쓰기]를 누르세요.' : kind === 'edit' ? '모서리의 동그라미를 끌어 고칠 줄을 포함하도록 영역을 조절한 뒤 [이 글자 수정하기]를 누르세요.' : '모서리의 동그라미를 끌어 서명 영역을 가능한 한 크게 만든 뒤 [서명하기]를 누르세요.'; $('#hint').style.display = 'block';
   let drag = null;
   el.addEventListener('pointerdown', e => {
     e.stopPropagation(); const h = e.target.dataset.h || 'move';
@@ -669,17 +683,20 @@ function closeRegion() { if (region) { region.el.remove(); region = null; $('#ac
 
 /* ───────── 서명판 ───────── */
 const pad = $('#pad'), pg = pad.getContext('2d');
-let strokes = [], cur = null, penW = 3.4, penC = '#111827', padW = 340, padH = 170, sigTarget = null;
-function startSign() { sigTarget = { ...region }; openPad(); }
+let strokes = [], cur = null, penW = 3.4, penC = '#111827', padW = 340, padH = 170, sigTarget = null, hand = false;
+function startSign() { sigTarget = { ...region }; hand = region.kind === 'hand'; openPad(); }
 function openPad() {
   strokes = []; cur = null; $('#sigSave').checked = false;
+  $('#mSig h2').textContent = hand ? '🖊 손글씨로 써 주세요' : '✍ 서명해 주세요';
+  $('#sigSave').closest('.opts').style.display = hand ? 'none' : '';
+  $('#sgOk').textContent = hand ? '글씨 넣기' : '서명 넣기';
   openModal('#mSig');
   const sheet = $('#mSig .sheet'), aw = Math.min(sheet.clientWidth, 560) - 44, ah = window.innerHeight * .46;
-  const asp = Math.min(3, Math.max(1.5, sigTarget.w / sigTarget.h));      // 칸 모양을 참고하되 너무 납작하지 않게
+  const asp = hand ? Math.min(6, Math.max(.6, sigTarget.w / sigTarget.h)) : Math.min(3, Math.max(1.5, sigTarget.w / sigTarget.h));      // 칸 모양을 참고하되 너무 납작하지 않게
   padW = Math.min(aw, ah * asp); padH = padW / asp;
   const dpr = window.devicePixelRatio || 1;
   pad.style.width = padW + 'px'; pad.style.height = padH + 'px'; pad.width = Math.round(padW * dpr); pad.height = Math.round(padH * dpr);
-  redrawPad(); drawSaved();
+  redrawPad(); drawSaved(); if (hand) $('#savedWrap').style.display = 'none';
 }
 function segWidth(a, b, base) {                              // 속도·압력에 따라 굵기 변화
   const dt = Math.max(1, b.t - a.t), v = Math.hypot(b.x - a.x, b.y - a.y) / dt * 1000;   // 정규화 폭 단위/초
@@ -715,6 +732,11 @@ $('#sgCancel').onclick = () => closeModal('#mSig');
 document.querySelectorAll('#penW button').forEach(b => b.onclick = () => { penW = +b.dataset.w; document.querySelectorAll('#penW button').forEach(x => x.classList.toggle('on', x === b)); });
 document.querySelectorAll('.dot').forEach(b => b.onclick = () => { penC = b.dataset.c; document.querySelectorAll('.dot').forEach(x => x.classList.toggle('on', x === b)); });
 
+function exportHand() {                                      // 패드 전체를 그대로(자르지 않고) 투명 PNG 로: 쓴 크기 그대로 칸에 들어감
+  if (!strokes.length) return null;
+  const EW = 1600, EH = Math.round(EW * padH / padW), c = document.createElement('canvas'); c.width = EW; c.height = EH;
+  drawStrokes(c.getContext('2d'), EW, EH, strokes); return { url: c.toDataURL('image/png'), iw: EW, ih: EH };
+}
 function exportSig() {                                       // 글씨가 있는 부분만 잘라 투명 PNG 로
   if (!strokes.length) return null;
   const EW = 1600, EH = Math.round(EW * padH / padW);
@@ -728,13 +750,16 @@ function exportSig() {                                       // 글씨가 있는
   return { url: o.toDataURL('image/png'), iw: o.width, ih: o.height };
 }
 function insertSig(url, iw, ih) {
-  const t = sigTarget; pushUndo();
+  const t = { ...sigTarget }; pushUndo();
+  if (hand) {                                                // 패드 비율대로 칸 안에 맞춰(가운데) 배치
+    const a = iw / ih, s = Math.min(t.w / a, t.h) ; const w = s * a, h = s; t.x += (t.w - w) / 2; t.y += (t.h - h) / 2; t.w = w; t.h = h;
+  }
   items = [...items, { id: nextId++, page: t.page, type: 'sig', x: t.x, y: t.y, w: t.w, h: t.h, url, iw, ih }];
-  closeModal('#mSig'); closeRegion(); renderLayer(t.page); setMode('view'); toast('서명을 넣었습니다. 끌어서 옮기거나 눌러서 지울 수 있어요.');
+  closeModal('#mSig'); closeRegion(); renderLayer(t.page); setMode('view'); toast((hand ? '손글씨를' : '서명을') + ' 넣었습니다. 끌어서 옮기거나 눌러서 지울 수 있어요.');
 }
 $('#sgOk').onclick = () => {
-  const s = exportSig(); if (!s) return toast('서명을 먼저 써 주세요.');
-  if ($('#sigSave').checked) { const l = lsGet('sgpdf_sigs', []); l.unshift({ url: s.url, iw: s.iw, ih: s.ih, t: Date.now() }); lsSet('sgpdf_sigs', l.slice(0, 20)); }
+  const s = hand ? exportHand() : exportSig(); if (!s) return toast(hand ? '글씨를 먼저 써 주세요.' : '서명을 먼저 써 주세요.');
+  if (!hand && $('#sigSave').checked) { const l = lsGet('sgpdf_sigs', []); l.unshift({ url: s.url, iw: s.iw, ih: s.ih, t: Date.now() }); lsSet('sgpdf_sigs', l.slice(0, 20)); }
   insertSig(s.url, s.iw, s.ih);
 };
 function drawSaved() {
