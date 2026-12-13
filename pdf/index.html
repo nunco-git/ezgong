@@ -550,6 +550,57 @@ function detectCell(p, x, y) {                              // x,y: 쪽 좌표(p
   if (r.w > p.pw * .95 || r.h > p.ph * .6) return null;
   return r;
 }
+/* ── 표 칸 찾기(벡터): PDF 에 그려진 선·사각형을 직접 읽어 칸을 찾음 (PC 스마트PDF Editor 와 같은 방식) ── */
+async function vecSegs(p) {
+  if (p.vsegs !== undefined) return p.vsegs;
+  p.vsegs = null;
+  try {
+    const O = pdfjsLib.OPS, ol = await p.page.getOperatorList(), vp = p.page.getViewport({ scale: 1 }), T = pdfjsLib.Util.transform;
+    const paint = new Set([O.stroke, O.closeStroke, O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]);
+    let m = [1, 0, 0, 1, 0, 0]; const stack = [], hs = [], vs = []; let ph = [], pv = [];          // ph/pv: 아직 칠하기·선긋기 전의 경로 (clip 용 경로는 버림)
+    const H = (y, a, b) => ph.push([y, Math.min(a, b), Math.max(a, b)]), V = (x, a, b) => pv.push([x, Math.min(a, b), Math.max(a, b)]);
+    const P = (x, y) => { const c = T(vp.transform, m); return [c[0] * x + c[2] * y + c[4], c[1] * x + c[3] * y + c[5]]; };
+    for (let i = 0; i < ol.fnArray.length; i++) {
+      const f = ol.fnArray[i], a = ol.argsArray[i];
+      if (f === O.save) stack.push(m.slice()); else if (f === O.restore) { if (stack.length) m = stack.pop(); }
+      else if (f === O.transform) m = T(m, a);
+      else if (paint.has(f)) { hs.push(...ph); vs.push(...pv); ph = []; pv = []; }
+      else if (f === O.endPath) { ph = []; pv = []; }
+      else if (f === O.constructPath) {
+        const ops = a[0], co = a[1]; let k = 0, cur = null, start = null;
+        const seg = (p1, p2) => { if (Math.abs(p1[1] - p2[1]) <= 1.5) H((p1[1] + p2[1]) / 2, p1[0], p2[0]); else if (Math.abs(p1[0] - p2[0]) <= 1.5) V((p1[0] + p2[0]) / 2, p1[1], p2[1]); };
+        for (const op of ops) {
+          if (op === 13) { cur = P(co[k], co[k + 1]); start = cur; k += 2; }
+          else if (op === 14) { const q = P(co[k], co[k + 1]); if (cur) seg(cur, q); cur = q; k += 2; }
+          else if (op === 15) { cur = P(co[k + 4], co[k + 5]); k += 6; } else if (op === 16 || op === 17) { cur = P(co[k + 2], co[k + 3]); k += 4; }
+          else if (op === 18) { if (cur && start) seg(cur, start); cur = start; }
+          else if (op === 19) {
+            const x0 = co[k], y0 = co[k + 1], x1 = x0 + co[k + 2], y1 = y0 + co[k + 3]; k += 4;
+            const A = P(x0, y0), B = P(x1, y1), L = Math.min(A[0], B[0]), R = Math.max(A[0], B[0]), Tp = Math.min(A[1], B[1]), Bt = Math.max(A[1], B[1]);
+            if (Bt - Tp <= 2.5) H((Tp + Bt) / 2, L, R); else if (R - L <= 2.5) V((L + R) / 2, Tp, Bt);
+            else { H(Tp, L, R); H(Bt, L, R); V(L, Tp, Bt); V(R, Tp, Bt); }
+          }
+        }
+      }
+    }
+    p.vsegs = { hs, vs };
+  } catch (e) { console.log('vecSegs', e); p.vsegs = null; }
+  return p.vsegs;
+}
+async function vectorCell(p, x, y) {
+  const sg = await vecSegs(p); if (!sg || !(sg.hs.length && sg.vs.length)) return null;
+  const { hs, vs } = sg, tol = 2;
+  const ups = hs.filter(([yy, a, b]) => yy < y - .5 && a - tol <= x && x <= b + tol).map(s => s[0]), dns = hs.filter(([yy, a, b]) => yy > y + .5 && a - tol <= x && x <= b + tol).map(s => s[0]);
+  let lfs = vs.filter(([xx, a, b]) => xx < x - .5 && a - tol <= y && y <= b + tol).map(s => s[0]), rts = vs.filter(([xx, a, b]) => xx > x + .5 && a - tol <= y && y <= b + tol).map(s => s[0]);
+  if (ups.length && dns.length && !(lfs.length && rts.length)) {            // 좌우 바깥선이 없는 표(가로줄만 있는 양식): 가로줄 끝까지를 칸으로
+    const yu = Math.max(...ups), yd = Math.min(...dns), cov = hs.filter(([yy, a, b]) => (Math.abs(yy - yu) < .8 || Math.abs(yy - yd) < .8) && a - tol <= x && x <= b + tol);
+    if (cov.length) { if (!lfs.length) lfs = [Math.max(...cov.map(s => s[1]))]; if (!rts.length) rts = [Math.min(...cov.map(s => s[2]))]; }
+  }
+  if (!(ups.length && dns.length && lfs.length && rts.length)) return null;
+  const r = { x: Math.max(...lfs), y: Math.max(...ups), w: Math.min(...rts) - Math.max(...lfs), h: Math.min(...dns) - Math.max(...ups) };
+  if (r.w < 6 || r.h < 6 || r.w > p.pw * .98 || r.h > p.ph * .98) return null;
+  return r;
+}
 async function lightCell(p, x, y) {                          // 옅은 선(연한 회색 등)으로 된 표 칸도 찾음: 눌린 줄의 좌우로 세로선, 위아래로 가로선
   const c = p.canvas; if (!c || c.width < 60) return null;
   let g; try { g = c.getContext('2d'); } catch (e) { return null; }
@@ -605,8 +656,9 @@ async function onPageTap(p, ev) {
   const x = (ev.clientX - r.left) / r.width * p.pw, y = (ev.clientY - r.top) / r.height * p.ph;
   if (mode === 'view') { select(null); return; }
   if ((mode === 'sig' || mode === 'edit' || mode === 'hand' || mode === 'text') && region) return;
-  let cell = detectCell(p, x, y);
-  if (mode === 'text' || mode === 'edit') {                 // 입력·수정: 옅은 선 표도 찾고, 둘 중 더 좁은 칸을 씀 (다른 칸으로 넘어가지 않게)
+  let cell = await vectorCell(p, x, y);                      // 1순위: PDF 에 그려진 표 선 (정확) → 없으면 화면 그림에서 찾기
+  const vec = !!cell; if (!cell) cell = detectCell(p, x, y);
+  if (!vec && (mode === 'text' || mode === 'edit')) {                 // 입력·수정: 옅은 선 표도 찾고, 둘 중 더 좁은 칸을 씀 (다른 칸으로 넘어가지 않게)
     const lc = await lightCell(p, x, y);
     if (lc && (!cell || lc.w * lc.h < cell.w * cell.h * .98 || cell.w > lc.w + 3)) cell = cell ? { x: Math.max(cell.x, lc.x), y: Math.max(cell.y, lc.y), w: Math.min(cell.x + cell.w, lc.x + lc.w) - Math.max(cell.x, lc.x), h: Math.min(cell.y + cell.h, lc.y + lc.h) - Math.max(cell.y, lc.y) } : lc;
   }
@@ -1185,7 +1237,7 @@ if (new URLSearchParams(location.search).get('shared')) (async () => {
     await openFile(new File([blob], name, { type: blob.type }));
   } catch (e) { toast('공유받은 파일을 열지 못했습니다.'); }
 })();
-window.__app = { lightCell, detectCell, get items() { return items; }, get pages() { return pages; }, get mode() { return mode; } };   // 시험용
+window.__app = { lightCell, detectCell, vecSegs, vectorCell, get items() { return items; }, get pages() { return pages; }, get mode() { return mode; } };   // 시험용
 </script>
 </body>
 </html>
