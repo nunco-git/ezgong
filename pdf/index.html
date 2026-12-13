@@ -46,7 +46,8 @@
   .note { max-width: 420px; color: #64748b; font-size: .8rem; line-height: 1.5; margin-top: 10px; }
 
   /* 문서 보기 */
-  #scroller { flex: 1; overflow: auto; background: #cbd5e1; display: none; touch-action: pan-x pan-y; position: relative; -webkit-overflow-scrolling: touch; }
+  html, body { overscroll-behavior: none; }
+  #scroller { overscroll-behavior: contain; flex: 1; overflow: auto; background: #cbd5e1; display: none; touch-action: pan-x pan-y; position: relative; -webkit-overflow-scrolling: touch; }
   #pages { padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; min-width: 100%; }
   .page { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(15,23,42,.3); flex: 0 0 auto; }
   .page canvas { display: block; width: 100%; height: 100%; }
@@ -1198,6 +1199,21 @@ $('#bInstall').onclick = async () => {
   show('브라우저 오른쪽 위 <b>메뉴(⋮)</b> → <b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 누르세요.<br>삼성인터넷은 아래쪽 <b>메뉴(≡)</b> → <b>현재 페이지 추가 → 홈 화면</b>입니다.');
 };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* ───────── 화면 쓸어서 뒤로가기·나가기 잠금 ───────── */
+(function backLock() {
+  let armed = false, lastToast = -1e9;
+  const arm = () => {                                         // 브라우저는 '손으로 만진 뒤'에 쌓은 기록만 뒤로가기에 반영하므로 첫 터치 때 준비
+    if (armed) return; armed = true;
+    try { history.pushState({ sgpdf: 1 }, '', location.href); history.pushState({ sgpdf: 2 }, '', location.href); } catch (e) {}
+  };
+  ['pointerdown', 'touchstart', 'click'].forEach(ev => window.addEventListener(ev, arm, { once: false, passive: true, capture: true }));
+  window.addEventListener('popstate', () => {                 // 가장자리 쓸기·뒤로가기 → 화면을 떠나지 않고 제자리
+    try { history.pushState({ sgpdf: 2 }, '', location.href); } catch (e) {}
+    if (performance.now() - lastToast > 2500) { lastToast = performance.now(); toast('화면을 쓸어서 뒤로가거나 닫는 동작이 잠겨 있습니다.', 2000); }
+  });
+  window.addEventListener('beforeunload', e => { if (items.length) { e.preventDefault(); e.returnValue = ''; } });
+})();
+
 /* ───────── 작업 자동 저장·이어서 편집 (폰 안 임시 저장소 IndexedDB) ───────── */
 const idb = (() => {
   let db = null;
