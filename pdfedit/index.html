@@ -153,7 +153,6 @@
   <h2 id="mtTitle">글자 입력</h2>
   <div class="opts"><button class="btn" id="mtMic" style="padding:6px 10px">🎤 음성입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div class="opts" id="dtRow" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:6px 9px">📅 오늘날짜</button><select id="dtFmt" style="min-width:0;flex:1 1 auto;max-width:170px"><option value="kor">2026년 12월 15일</option><option value="dot">2026. 12. 15.</option><option value="dash">2026-12-15</option><option value="yr">2026 (연도)</option><option value="md">12월 15일</option></select><button class="btn" id="dtCal" style="padding:6px 9px;position:relative">🗓 달력입력<input type="date" id="dtPick" tabindex="-1" style="position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none"></button></div>
-  <div id="mtBase" title="기존 내용(수정되지 않음)" style="display:none;margin:0 0 4px;padding:8px 10px;border:1px dashed #94a3b8;border-radius:10px;background:#f1f5f9;color:#475569;white-space:pre-wrap;word-break:break-all;max-height:7em;overflow:auto;font-size:.92rem"></div>
   <textarea id="mtInput" rows="4" placeholder="내용" autocomplete="off"></textarea>
   <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span><button class="btn" id="mtClr" style="padding:5px 9px;display:none" aria-pressed="false">☐ 내용삭제 후 입력</button></div>
   <div class="opts"><span>글자 크기</span><button class="btn" id="szM" style="padding:4px 10px">A−</button><b id="szV" style="min-width:34px;text-align:center"></b><button class="btn" id="szP" style="padding:4px 10px">A＋</button>
@@ -744,20 +743,18 @@ $('#dtPick').onchange = e => { const v = e.target.value; if (!v) return; const [
 function openText(it, kind) {
   stopMic(); tCur = { it, kind }; const isMemo = kind === 'memo';
   $('#mtTitle').textContent = isMemo ? '📝 메모' : (it.type === 'edit' ? '✎ 글자 고치기' : '✎ 새 글자');
-  const keep = !isMemo && (it.text || '').trim() !== ''; tBase = keep ? it.text : ''; tBaseOn = keep;       // 기존 글자는 그대로 두고 그 뒤에 이어서 입력
-  $('#mtInput').value = keep ? '' : it.text; $('#mtInput').placeholder = isMemo ? '메모 내용' : keep ? '기존 내용 뒤에 이어서 입력 (바꾸려면 ‘내용삭제 후 입력’)' : '입력할 내용';
-  $('#mtBase').textContent = tBase; $('#mtBase').style.display = keep ? '' : 'none';
+  $('#mtInput').value = it.text; $('#mtInput').placeholder = isMemo ? '메모 내용' : '입력할 내용';
   $('#mtDel').style.display = it.isNew ? 'none' : ''; szUpd();
   const al = !isMemo && (it.type === 'edit' || it.lim); $('#alRow').style.display = al || (!isMemo && (it.text || '').trim()) ? 'flex' : 'none'; $('#alSeg').style.display = al ? 'inline-flex' : 'none';
   clrOrig = it.text || ''; setClr(false); $('#mtClr').style.display = !isMemo && (it.text || '').trim() ? '' : 'none'; alUpd(); tCur.a0 = it.align;
   $('#mtColors').innerHTML = isMemo ? ['#fff59d', '#ffd6e0', '#c8f7c5'].map(c => `<button class="dot${(it.bg || '#fff59d') === c ? ' on' : ''}" data-c="${c}" data-k="bg" style="background:${c}"></button>`).join('')
     : ['#111827', '#0b3d91', '#c1121f', '#0d7a3e'].map(c => `<button class="dot${(it.color || '#111827') === c ? ' on' : ''}" data-c="${c}" data-k="color" style="background:${c}"></button>`).join('');
   $('#mtColors').querySelectorAll('.dot').forEach(b => b.onclick = () => { tCur.it = { ...tCur.it, [b.dataset.k]: b.dataset.c }; $('#mtColors').querySelectorAll('.dot').forEach(x => x.classList.toggle('on', x === b)); });
-  openM('#mText'); setTimeout(() => { const q = $('#mtInput'); q.focus(); if (tBaseOn) q.setSelectionRange(q.value.length, q.value.length); else q.select(); }, 60);
+  openM('#mText'); setTimeout(() => { $('#mtInput').focus(); $('#mtInput').select(); }, 60);
 }
-let clrOrig = '', tBase = '', tBaseOn = false;
+let clrOrig = '';
 const setClr = on => { const b = $('#mtClr'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on); b.textContent = (on ? '☑' : '☐') + ' 내용삭제 후 입력'; };
-$('#mtClr').onclick = () => { const ta = $('#mtInput'); stopMic(); const on = $('#mtClr').getAttribute('aria-pressed') !== 'true'; setClr(on); tBaseOn = !on; $('#mtBase').style.display = on ? 'none' : ''; ta.placeholder = on ? '새로 입력할 내용 (기존 내용은 지워집니다)' : '기존 내용 뒤에 이어서 입력 (바꾸려면 ‘내용삭제 후 입력’)'; ta.focus(); };
+$('#mtClr').onclick = () => { const ta = $('#mtInput'); stopMic(); const on = $('#mtClr').getAttribute('aria-pressed') !== 'true'; setClr(on); if (on) { clrOrig = ta.value; ta.value = ''; } else if (!ta.value.trim()) ta.value = clrOrig; ta.focus(); };
 function alUpd() { document.querySelectorAll('#alSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === (tCur.it.align || 'left'))); }
 document.querySelectorAll('#alSeg button').forEach(b => b.onclick = () => { tCur.it = { ...tCur.it, align: b.dataset.a }; alUpd(); });
 function szUpd() { $('#szV').textContent = tCur.it.size; }
@@ -766,7 +763,7 @@ $('#szP').onclick = () => { tCur.it = { ...tCur.it, size: Math.min(80, tCur.it.s
 $('#mtCancel').onclick = () => closeM('#mText');
 $('#mtDel').onclick = () => { const o = tCur.it; push(); items = items.filter(q => q.id !== o.id); paintAll(); closeM('#mText'); };
 $('#mtOk').onclick = () => {
-  const n = { ...tCur.it, text: (tBaseOn ? tBase : '') + $('#mtInput').value }; delete n.isNew; closeM('#mText');
+  const n = { ...tCur.it, text: $('#mtInput').value }; delete n.isNew; closeM('#mText');
   const exists = items.some(q => q.id === n.id);
   if (!exists && !n.text.trim() && n.type !== 'edit') return;                       // 빈 새 글자는 만들지 않음
   if (!exists && n.type === 'edit' && n.text === n.orig && n.align === tCur.a0) { status('내용이 그대로입니다.'); return; }
