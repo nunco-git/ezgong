@@ -39,17 +39,17 @@
 
   /* 작업 화면 */
   #app { display: none; flex: 1; flex-direction: column; min-height: 0; }
-  .row1, #tools, #opts, #foot { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #fff; flex: 0 0 auto; }
-  .row1 { border-bottom: 1px solid #e2e8f0; }
-  .row1 .name { flex: 1; min-width: 0; font-size: .85rem; color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #tools { border-bottom: 1px solid #e2e8f0; overflow-x: auto; gap: 4px; }
-  #tools button { border: 1px solid transparent; background: transparent; border-radius: 10px; padding: 4px 10px; min-width: 62px; color: #334155; font-size: .78rem; font-weight: 600;
+  .row1, #tools, #opts, #foot, .acts { display: flex; align-items: center; gap: 6px; background: #fff; flex: 0 0 auto; }
+  .row1 { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+  #foot { padding: 6px 8px; }
+  #tools { gap: 3px; } .acts { margin-left: auto; padding-left: 8px; position: sticky; right: 0; box-shadow: -8px 0 8px -4px rgba(255,255,255,.95); }
+  #tools button { border: 1px solid transparent; background: transparent; border-radius: 10px; padding: 3px 8px; min-width: 56px; color: #334155; font-size: .78rem; font-weight: 600;
     display: flex; flex-direction: column; align-items: center; gap: 1px; transition: transform .2s, box-shadow .2s, border-color .2s; }
   #tools button .i { font-size: 1.25rem; line-height: 1.3; }
   #tools button:hover { border-color: #94a3b8; transform: translateY(-1px); box-shadow: 0 4px 10px rgba(15,23,42,.1); }
   #tools button.on { background: #1971c2; border-color: #1864ab; color: #fff; }
-  #opts { border-bottom: 1px solid #e2e8f0; min-height: 44px; flex-wrap: wrap; font-size: .85rem; color: #475569; background: #f1f5f9; }
-  #opts .grp { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; }
+  #opts { flex-wrap: nowrap; font-size: .85rem; color: #475569; background: #f1f5f9; border-radius: 10px; padding: 4px 10px; min-height: 40px; margin-left: 4px; }
+  #opts .grp { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; white-space: nowrap; }
   .dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #94a3b8; padding: 0; transition: transform .15s; }
   .dot:hover { transform: scale(1.12); } .dot.on { box-shadow: 0 0 0 2px #1971c2; transform: scale(1.12); }
   select, input[type=number] { font: inherit; padding: 5px 6px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
@@ -116,24 +116,25 @@
 <section id="app">
   <div class="row1">
     <button class="btn" id="bOpen2">📂 열기</button>
-    <span class="name" id="fname"></span>
-    <button class="btn" id="bOrg" title="쪽 순서·회전·삭제·복제">🗂 쪽 정리</button>
-    <button class="btn" id="bUndo" title="뒤로 되돌리기 (Ctrl+Z)">↶</button>
-    <button class="btn" id="bRedo" title="앞으로 되돌리기 (Ctrl+Y)">↷</button>
-    <button class="btn primary" id="bSave" title="저장 (Ctrl+S)">💾 저장</button>
+    <nav id="tools">
+      <button data-m="view" class="on" title="보기·이동"><span class="i">👆</span>보기</button>
+      <button data-m="edit" title="글자수정"><span class="i">✎</span>글자수정</button>
+      <button data-m="mark" title="색칠"><span class="i">🖍</span>색칠</button>
+      <button data-m="hide" title="감추기"><span class="i">⬛</span>감추기</button>
+      <button data-m="shape" title="도형"><span class="i">◻</span>도형</button>
+      <button data-m="sig" title="서명"><span class="i">✍</span>서명</button>
+      <button data-m="memo" title="메모"><span class="i">📝</span>메모</button>
+      <button data-m="erase" title="지우기"><span class="i">🧽</span>지우기</button>
+      <button data-m="capture" title="캡쳐"><span class="i">📷</span>캡쳐</button>
+    </nav>
+    <div id="opts"></div>
+    <div class="acts">
+      <button class="btn" id="bOrg" title="쪽 순서·회전·삭제·복제">🗂 쪽 정리</button>
+      <button class="btn" id="bUndo" title="뒤로 되돌리기 (Ctrl+Z)">↶</button>
+      <button class="btn" id="bRedo" title="앞으로 되돌리기 (Ctrl+Y)">↷</button>
+      <button class="btn primary" id="bSave" title="저장 (Ctrl+S)">💾 저장</button>
+    </div>
   </div>
-  <nav id="tools">
-    <button data-m="view" class="on" title="보기·이동"><span class="i">👆</span>보기</button>
-    <button data-m="edit" title="글자수정"><span class="i">✎</span>글자수정</button>
-    <button data-m="mark" title="색칠"><span class="i">🖍</span>색칠</button>
-    <button data-m="hide" title="감추기"><span class="i">⬛</span>감추기</button>
-    <button data-m="shape" title="도형"><span class="i">◻</span>도형</button>
-    <button data-m="sig" title="서명"><span class="i">✍</span>서명</button>
-    <button data-m="memo" title="메모"><span class="i">📝</span>메모</button>
-    <button data-m="erase" title="지우기"><span class="i">🧽</span>지우기</button>
-    <button data-m="capture" title="캡쳐"><span class="i">📷</span>캡쳐</button>
-  </nav>
-  <div id="opts"></div>
   <main id="scroller"><div id="pages"></div></main>
   <div id="foot">
     <span id="status"></span>
@@ -152,6 +153,7 @@
   <div class="opts"><button class="btn" id="mtMic" style="padding:6px 10px">🎤 음성입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div class="opts" id="dtRow" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:6px 9px">📅 오늘날짜</button><select id="dtFmt" style="min-width:0;flex:1 1 auto;max-width:170px"><option value="kor">2026년 12월 15일</option><option value="dot">2026. 12. 15.</option><option value="dash">2026-12-15</option><option value="yr">2026 (연도)</option><option value="md">12월 15일</option></select><label class="btn" style="padding:6px 9px;position:relative;cursor:pointer">🗓 달력입력<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div>
   <textarea id="mtInput" rows="4" placeholder="내용" autocomplete="off"></textarea>
+  <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span><button class="btn" id="mtClr" style="padding:5px 9px;display:none" aria-pressed="false">☐ 내용삭제 후 입력</button></div>
   <div class="opts"><span>글자 크기</span><button class="btn" id="szM" style="padding:4px 10px">A−</button><b id="szV" style="min-width:34px;text-align:center"></b><button class="btn" id="szP" style="padding:4px 10px">A＋</button>
     <span style="margin-left:8px">색</span><span id="mtColors"></span></div>
   <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
@@ -165,6 +167,7 @@
     <button class="dot on" style="background:#111827" data-c="#111827"></button><button class="dot" style="background:#0b3d91" data-c="#0b3d91"></button><button class="dot" style="background:#c1121f" data-c="#c1121f"></button>
   </div>
   <div class="opts" id="savedWrap" style="display:none"><span>저장된 서명</span><div class="chips" id="chips" style="flex:1"></div></div>
+  <div class="opts"><button class="btn" id="sgQr" style="padding:6px 10px">📱 QR코드 촬영해서 휴대폰으로 서명</button></div>
   <div class="opts"><label><input type="checkbox" id="sigSave"> 이 서명을 이 브라우저에 저장해 두기</label></div>
   <div class="row"><button class="btn" id="sgUndo">↶ 한 획</button><button class="btn" id="sgClear">지우기</button><button class="btn" id="sgCancel">취소</button><button class="btn primary" id="sgOk">서명 넣기</button></div>
 </div></div>
@@ -173,6 +176,15 @@
   <header><span class="t">🗂 쪽 정리</span><button class="btn" id="oBlank">＋ 빈 쪽 끝에 추가</button><button class="btn" id="oUndo">↶ 되돌리기</button><button class="btn" id="oCancel">취소</button><button class="btn primary" id="oDone">완료</button></header>
   <div id="grid"></div>
 </section>
+
+<div class="modal" id="mQr" style="z-index:30"><div class="sheet" style="max-width:380px;text-align:center">
+  <h2>📱 휴대폰으로 서명하기</h2>
+  <p style="margin:0 0 6px;font-weight:700">휴대폰 카메라로 QR 코드를 찍으세요</p>
+  <canvas id="qrCv" style="border:1px solid #cbd5e1;border-radius:8px"></canvas>
+  <p id="qrSt" style="color:#1a5fb4;margin:8px 0 4px;min-height:1.4em"></p>
+  <p style="margin:0;color:#64748b;font-size:.8rem;line-height:1.5">휴대폰 화면에 서명 칸이 나옵니다. 손가락·펜으로 쓰고 [PC로 보내기]를 누르면 이 서명판으로 들어옵니다.<br>서명은 전송이 끝나면 서버에서 바로 지워지며, 이 QR은 이번 한 번만 씁니다.</p>
+  <div class="row" style="justify-content:center"><button class="btn" id="qrClose">닫기</button></div>
+</div></div>
 
 <div class="modal" id="mCap"><div class="sheet">
   <h2>📷 캡쳐</h2><img class="cap" id="capImg" alt="캡쳐 결과">
@@ -193,6 +205,7 @@
 <input type="file" id="file" accept="application/pdf,image/*" hidden>
 
 <script src="../pdf/lib/pdf-lib.min.js"></script>
+<script src="lib/qrcode.js"></script>
 <script type="module">
 import * as pdfjsLib from '../pdf/lib/pdf.min.mjs';
 pdfjsLib.GlobalWorkerOptions.workerSrc = '../pdf/lib/pdf.worker.min.mjs';
@@ -204,7 +217,7 @@ const MARK_A = .45;
 let bytes = null, pdf = null, baseName = '문서';
 let pages = [], items = [], undoS = [], redoS = [], nextId = 1;
 let mode = 'view', zoom = 1, drawing = null, tCur = null;
-const opt = { editColor: '#111827', editSize: 12, markColor: '#ffe600', hideFill: '#000000', shapeKind: 'rect', shapeColor: '#e53935', shapeW: 2, shapeFill: false, memoSize: 11 };
+const opt = { editColor: '#111827', editSize: 12, markColor: '#ffe600', hideFill: '#000000', shapeKind: 'rect', shapeColor: '#e53935', shapeW: 2, shapeFill: false, memoSize: 11, editScope: 'auto' };
 
 /* ───── 공통 ───── */
 function toast(m, ms = 2600) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms); }
@@ -255,7 +268,7 @@ async function loadPdf() {
     attach(p); host.appendChild(el); pages.push(p); io.observe(el); ioFar.observe(el);
   }
   $('#start').style.display = 'none'; $('#app').style.display = 'flex';
-  $('#fname').textContent = baseName + '.pdf';
+  document.title = baseName + '.pdf · 웹 PDF편집기'; $('#bOpen2').title = '열린 파일: ' + baseName + '.pdf (눌러서 다른 파일 열기)';
   zoom = 1; layout(); setMode('view'); updUndo(); updNav(0); $('#scroller').scrollTop = 0;
 }
 
@@ -357,18 +370,29 @@ function wrap(text, size, avail) {
   }
   return out;
 }
-function textBox(it) {                                               // 글자 상자 위치·크기·줄
-  const lh = it.size * 1.25;
-  if (it.type === 'memo') { const lines = wrap(it.text, it.size, it.w - 10); return { lines, lh, x: it.x, y: it.y, w: it.w, h: Math.max(26, lines.length * lh + 10), tx: it.x + 5, ty: it.y + 5 }; }
-  const lines = it.text.split('\n'), w = Math.max(...lines.map(l => measure(l, it.size)), 4), h = lines.length * lh;
-  if (it.type === 'edit') { const ty = it.cv.y + Math.max(0, (it.cv.h - h) / 2); return { lines, lh, x: it.cv.x, y: ty, w, h, tx: it.cv.x, ty }; }
-  return { lines, lh, x: it.x, y: it.y, w, h, tx: it.x, ty: it.y };
+function textBox(it) {                                               // 글자 상자 위치·크기·줄 (정렬·칸 안 줄바꿈 포함)
+  if (it.type === 'memo') { const lh = it.size * 1.25, lines = wrap(it.text, it.size, it.w - 10); return { lines, lh, size: it.size, x: it.x, y: it.y, w: it.w, h: Math.max(26, lines.length * lh + 10), tx: it.x + 5, ty: it.y + 5, offs: lines.map(() => 0) }; }
+  const lim = it.lim, al = it.align || 'left';
+  let size = it.size, lines, lh, h;
+  for (;;) {                                                         // 칸 안에서는 넘치면 줄바꿈, 그래도 높이가 넘치면 조금씩 줄임
+    lh = size * 1.25; lines = lim ? wrap(it.text, size, Math.max(10, lim.w - 6)) : it.text.split('\n'); h = lines.length * lh;
+    if (!lim || h <= lim.h - 2 || size <= 6) break; size -= .5;
+  }
+  const ws = lines.map(l => measure(l, size)), w = Math.max(...ws, 4);
+  const box = lim ? { x: lim.x + 3, w: lim.w - 6 } : it.type === 'edit' ? { x: it.cv.x, w: Math.max(it.cv.w, w) } : null;
+  const x0 = box ? box.x : it.x, offs = ws.map(lw => !box || al === 'left' ? 0 : al === 'center' ? (box.w - lw) / 2 : box.w - lw);
+  let ty;
+  if (lim) ty = it.type === 'edit' ? clamp(it.cv.y + it.cv.h / 2 - h / 2, lim.y + 1, Math.max(lim.y + 1, lim.y + lim.h - h - 1)) : lim.y + Math.max(1, (lim.h - h) / 2);
+  else if (it.type === 'edit') ty = it.cv.y + Math.max(0, (it.cv.h - h) / 2); else ty = it.y;
+  const mn = Math.min(...offs), mx = Math.max(...offs.map((o, i) => o + ws[i]));
+  return { lines, lh, size, x: x0 + mn, y: ty, w: mx - mn, h, tx: x0, ty, offs };
 }
 function sigRect(it) { const k = Math.min(it.w / it.iw, it.h / it.ih), w = it.iw * k, h = it.ih * k; return { x: it.x + (it.w - w) / 2, y: it.y + (it.h - h) / 2, w, h }; }
 const imgCache = {};
 function loadImg(url) { return imgCache[url] || (imgCache[url] = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = url; })); }
 function boundsOf(it) {
   if (it.type === 'sig') return sigRect(it);
+  if (it.lim) return it.lim;
   if (it.type === 'mark' || it.type === 'hide') return { x: it.x, y: it.y, w: it.w, h: it.h };
   if (it.type === 'shape') return { x: Math.min(it.x1, it.x2), y: Math.min(it.y1, it.y2), w: Math.abs(it.x2 - it.x1), h: Math.abs(it.y2 - it.y1) };
   const b = textBox(it);
@@ -376,8 +400,8 @@ function boundsOf(it) {
   return { x: b.x, y: b.y, w: b.w, h: b.h };
 }
 function drawText(g, it) {
-  const b = textBox(it); g.save(); g.font = it.size + 'px ' + FONT; g.textBaseline = 'top'; g.fillStyle = it.color || '#111827';
-  b.lines.forEach((l, i) => g.fillText(l, b.tx, b.ty + i * b.lh + (b.lh - it.size) / 2 - it.size * .04)); g.restore();
+  const b = textBox(it), sz = b.size || it.size; g.save(); g.font = sz + 'px ' + FONT; g.textBaseline = 'top'; g.fillStyle = it.color || '#111827';
+  b.lines.forEach((l, i) => g.fillText(l, b.tx + b.offs[i], b.ty + i * b.lh + (b.lh - sz) / 2 - sz * .04)); g.restore();
 }
 function arrowHead(it) {
   const a = Math.atan2(it.y2 - it.y1, it.x2 - it.x1), L = Math.max(8, it.w * 4.5), sp = .45;
@@ -430,7 +454,7 @@ function addItem(it) { push(); it.id = nextId++; items = [...items, it]; paintAl
 /* ───── 도구 ───── */
 const HINTS = {
   view: '보기: 마우스 휠·끌기로 이동, Ctrl+휠 확대. 도구를 누르면 편집을 시작합니다.',
-  edit: '글자수정: 글자를 클릭=그 글자 고치기 · 끌기=여러 줄 고치기 · 빈 곳 클릭=새 글자 · 고친 글자 클릭=다시 고치기',
+  edit: '글자수정: 표 칸·줄을 클릭=그 칸·줄 전체 고치기 · 끌기=여러 줄 · 빈 칸 클릭=그 칸에 입력 · 고친 글자 클릭=다시 고치기 (범위 선택으로 글자 조각 단위도 가능)',
   mark: '색칠: 글자를 클릭하면 그 글자에, 끌면 그 영역에 칠합니다.',
   hide: '감추기: 글자를 클릭하거나 끌어서 덮습니다. 저장하면 그 쪽은 그림이 되어 아래 내용이 실제로 지워집니다.',
   shape: '도형: 끌어서 그립니다. (Shift: 정사각형·정원·45° 선)',
@@ -442,7 +466,7 @@ const HINTS = {
 function dots(list, cur, on) { return list.map(c => `<button class="dot${c === cur ? ' on' : ''}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join(''); }
 function buildOpts() {
   const o = $('#opts'); let h = '';
-  if (mode === 'edit') h = `<span class="grp">새 글자 색 ${dots(['#111827', '#0b3d91', '#c1121f'], opt.editColor)}</span><span class="grp">크기 <input type="number" id="oSz" min="6" max="60" value="${opt.editSize}" style="width:60px"></span>`;
+  if (mode === 'edit') h = `<span class="grp">범위 <select id="oScope"><option value="auto"${opt.editScope === 'auto' ? ' selected' : ''}>칸·줄 자동</option><option value="run"${opt.editScope === 'run' ? ' selected' : ''}>글자 조각</option></select></span><span class="grp">새 글자 색 ${dots(['#111827', '#0b3d91', '#c1121f'], opt.editColor)}</span><span class="grp">크기 <input type="number" id="oSz" min="6" max="60" value="${opt.editSize}" style="width:60px"></span>`;
   else if (mode === 'mark') h = `<span class="grp">색 ${dots(['#ffe600', '#7cf27c', '#7fd3ff', '#ff9ecb'], opt.markColor)}</span>`;
   else if (mode === 'hide') h = `<span class="grp">덮는 색 ${dots(['#000000', '#ffffff', '#9ca3af'], opt.hideFill)}</span>`;
   else if (mode === 'shape') h = `<span class="grp"><select id="oKind">${[['rect', '사각형'], ['ellipse', '원'], ['line', '직선'], ['arrow', '화살표']].map(([v, t]) => `<option value="${v}"${v === opt.shapeKind ? ' selected' : ''}>${t}</option>`).join('')}</select></span><span class="grp">색 ${dots(['#e53935', '#1e88e5', '#000000'], opt.shapeColor)}</span><span class="grp">두께 <input type="number" id="oW" min=".5" max="20" step=".5" value="${opt.shapeW}" style="width:62px"></span><label class="grp"><input type="checkbox" id="oFill"${opt.shapeFill ? ' checked' : ''}> 채우기</label>`;
@@ -451,7 +475,7 @@ function buildOpts() {
   o.innerHTML = h || '<span>' + (HINTS[mode].split(':')[0]) + ' 모드</span>';
   o.querySelectorAll('.dot').forEach(b => b.onclick = () => { const k = { edit: 'editColor', mark: 'markColor', hide: 'hideFill', shape: 'shapeColor' }[mode]; opt[k] = b.dataset.c; buildOpts(); });
   const bind = (id, fn) => { const e = o.querySelector(id); if (e) e.onchange = e.oninput = () => fn(e); };
-  bind('#oSz', e => opt.editSize = clamp(+e.value || 12, 6, 60)); bind('#oKind', e => opt.shapeKind = e.value); bind('#oW', e => opt.shapeW = clamp(+e.value || 2, .5, 20));
+  bind('#oSz', e => opt.editSize = clamp(+e.value || 12, 6, 60)); bind('#oScope', e => opt.editScope = e.value); bind('#oKind', e => opt.shapeKind = e.value); bind('#oW', e => opt.shapeW = clamp(+e.value || 2, .5, 20));
   bind('#oFill', e => opt.shapeFill = e.checked); bind('#oMs', e => opt.memoSize = clamp(+e.value || 11, 6, 40));
 }
 function setMode(m) {
@@ -520,17 +544,116 @@ async function onAction(p, d, e, dragged) {
   }
   if (mode === 'edit') {
     const ex = topItemAt(p.idx, d.x, d.y, tol, ['text', 'edit']); if (ex && !dragged) return openText(ex, 'edit');
-    const runs = await getRuns(p); let sel;
-    if (dragged) { const R = rectOf({ x: d.x, y: d.y }, e); sel = runs.filter(q => inter(q, R) > q.w * q.h * .35); if (!sel.length) { if (R.w > 12 && R.h > 8) { return openText({ type: 'text', page: p.idx, x: R.x, y: R.y, text: '', size: opt.editSize, color: opt.editColor, isNew: true }, 'edit'); } return; } }
-    else { const run = runs.filter(q => inR(q, d.x, d.y)).sort((a, b) => a.w * a.h - b.w * b.h)[0]; sel = run ? [run] : []; }
-    if (sel.length) {
-      const gp = groupRuns(sel), bg = sampleBg(p, gp.rect);
-      const cv = { x: gp.rect.x - .5, y: gp.rect.y, w: gp.rect.w + 1, h: gp.rect.h };
-      return openText({ type: 'edit', page: p.idx, cv, bg, text: gp.text, orig: gp.text, size: gp.size, color: textColor(p, gp.rect), isNew: true }, 'edit');
+    const runs = await getRuns(p), mkEdit = (gp, extra) => ({ type: 'edit', page: p.idx, cv: { x: gp.rect.x - .5, y: gp.rect.y, w: gp.rect.w + 1, h: gp.rect.h }, bg: sampleBg(p, gp.rect), text: gp.text, orig: gp.text, size: gp.size, color: textColor(p, gp.rect), isNew: true, ...extra });
+    if (dragged) {
+      const R = rectOf({ x: d.x, y: d.y }, e), sel = runs.filter(q => inter(q, R) > q.w * q.h * .35);
+      if (sel.length) return openText(mkEdit(groupRuns(sel)), 'edit');
+      if (R.w > 12 && R.h > 8) return openText({ type: 'text', page: p.idx, x: R.x, y: R.y, text: '', size: opt.editSize, color: opt.editColor, isNew: true }, 'edit');
+      return;
     }
+    const clicked = runs.filter(q => inR(q, d.x, d.y)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    if (opt.editScope === 'auto') {
+      const cell = await findCell(p, d.x, d.y);
+      if (cell) {                                                     // 표의 칸: 칸 안 글자 전체 = 한 덩어리, 칸 안에서 줄바꿈·정렬
+        const inCell = runs.filter(q => { const cx = q.x + q.w / 2, cy = q.y + q.h / 2; return cx > cell.x && cx < cell.x + cell.w && cy > cell.y && cy < cell.y + cell.h; });
+        if (inCell.length) { const gp = groupRuns(inCell); return openText(mkEdit(gp, { lim: cell, align: guessAlign(gp.rect, cell) }), 'edit'); }
+        return openText({ type: 'text', page: p.idx, text: '', size: clamp(Math.round(cell.h * .6), 7, Math.max(7, opt.editSize)), color: opt.editColor, lim: cell, align: 'center', isNew: true, x: cell.x, y: cell.y }, 'edit');
+      }
+      if (clicked) {                                                  // 표가 아닌 곳: 같은 줄에서 이어진 글자 전체
+        const line = runs.filter(q => Math.abs((q.y + q.h / 2) - (clicked.y + clicked.h / 2)) < clicked.h * .5).sort((a, b) => a.x - b.x), gap = Math.max(clicked.size * 2.2, 8);
+        let i = line.indexOf(clicked), lo = i, hi = i;
+        while (lo > 0 && line[lo].x - (line[lo - 1].x + line[lo - 1].w) <= gap) lo--;
+        while (hi < line.length - 1 && line[hi + 1].x - (line[hi].x + line[hi].w) <= gap) hi++;
+        return openText(mkEdit(groupRuns(line.slice(lo, hi + 1))), 'edit');
+      }
+    } else if (clicked) return openText(mkEdit(groupRuns([clicked])), 'edit');
     return openText({ type: 'text', page: p.idx, x: d.x, y: Math.max(0, d.y - opt.editSize * .6), text: '', size: opt.editSize, color: opt.editColor, isNew: true }, 'edit');
   }
 }
+function guessAlign(r, cell) {                                      // 원래 글자가 칸 안에서 어느 쪽에 붙어 있었는지
+  const l = r.x - cell.x, rr = cell.x + cell.w - (r.x + r.w);
+  if (Math.abs(l - rr) <= Math.max(3, cell.w * .08)) return 'center';
+  return rr < l * .5 ? 'right' : 'left';
+}
+/* ───── 표 칸 찾기: PDF 에 그려진 선·사각형을 읽어(벡터) → 안 되면 옅은 선 그림에서 ───── */
+async function vecSegs(p) {
+  if (p.vsegs !== undefined) return p.vsegs;
+  p.vsegs = null;
+  try {
+    const O = pdfjsLib.OPS, ol = await p.page.getOperatorList(), vp = p.page.getViewport({ scale: 1 }), T = pdfjsLib.Util.transform;
+    const paint = new Set([O.stroke, O.closeStroke, O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]);
+    let m = [1, 0, 0, 1, 0, 0]; const stack = [], hs = [], vs = []; let ph = [], pv = [];
+    const H = (y, a, b) => ph.push([y, Math.min(a, b), Math.max(a, b)]), V = (x, a, b) => pv.push([x, Math.min(a, b), Math.max(a, b)]);
+    const P = (x, y) => { const c = T(vp.transform, m); return [c[0] * x + c[2] * y + c[4], c[1] * x + c[3] * y + c[5]]; };
+    for (let i = 0; i < ol.fnArray.length; i++) {
+      const f = ol.fnArray[i], a = ol.argsArray[i];
+      if (f === O.save) stack.push(m.slice()); else if (f === O.restore) { if (stack.length) m = stack.pop(); }
+      else if (f === O.transform) m = T(m, a);
+      else if (paint.has(f)) { hs.push(...ph); vs.push(...pv); ph = []; pv = []; }
+      else if (f === O.endPath) { ph = []; pv = []; }
+      else if (f === O.constructPath) {
+        const ops = a[0], co = a[1]; let k = 0, cur = null, start = null;
+        const seg = (p1, p2) => { if (Math.abs(p1[1] - p2[1]) <= 1.5) H((p1[1] + p2[1]) / 2, p1[0], p2[0]); else if (Math.abs(p1[0] - p2[0]) <= 1.5) V((p1[0] + p2[0]) / 2, p1[1], p2[1]); };
+        for (const op of ops) {
+          if (op === 13) { cur = P(co[k], co[k + 1]); start = cur; k += 2; }
+          else if (op === 14) { const q = P(co[k], co[k + 1]); if (cur) seg(cur, q); cur = q; k += 2; }
+          else if (op === 15) { cur = P(co[k + 4], co[k + 5]); k += 6; } else if (op === 16 || op === 17) { cur = P(co[k + 2], co[k + 3]); k += 4; }
+          else if (op === 18) { if (cur && start) seg(cur, start); cur = start; }
+          else if (op === 19) {
+            const x0 = co[k], y0 = co[k + 1], x1 = x0 + co[k + 2], y1 = y0 + co[k + 3]; k += 4;
+            const A = P(x0, y0), B = P(x1, y1), L = Math.min(A[0], B[0]), R = Math.max(A[0], B[0]), Tp = Math.min(A[1], B[1]), Bt = Math.max(A[1], B[1]);
+            if (Bt - Tp <= 2.5) H((Tp + Bt) / 2, L, R); else if (R - L <= 2.5) V((L + R) / 2, Tp, Bt);
+            else { H(Tp, L, R); H(Bt, L, R); V(L, Tp, Bt); V(R, Tp, Bt); }
+          }
+        }
+      }
+    }
+    p.vsegs = { hs, vs };
+  } catch (e) { p.vsegs = null; }
+  return p.vsegs;
+}
+async function vectorCell(p, x, y) {
+  const sg = await vecSegs(p); if (!sg || !(sg.hs.length && sg.vs.length)) return null;
+  const { hs, vs } = sg, tol = 2;
+  const ups = hs.filter(([yy, a, b]) => yy < y - .5 && a - tol <= x && x <= b + tol).map(s => s[0]), dns = hs.filter(([yy, a, b]) => yy > y + .5 && a - tol <= x && x <= b + tol).map(s => s[0]);
+  let lfs = vs.filter(([xx, a, b]) => xx < x - .5 && a - tol <= y && y <= b + tol).map(s => s[0]), rts = vs.filter(([xx, a, b]) => xx > x + .5 && a - tol <= y && y <= b + tol).map(s => s[0]);
+  if (ups.length && dns.length && !(lfs.length && rts.length)) {
+    const yu = Math.max(...ups), yd = Math.min(...dns), cov = hs.filter(([yy, a, b]) => (Math.abs(yy - yu) < .8 || Math.abs(yy - yd) < .8) && a - tol <= x && x <= b + tol);
+    if (cov.length) { if (!lfs.length) lfs = [Math.max(...cov.map(s => s[1]))]; if (!rts.length) rts = [Math.min(...cov.map(s => s[2]))]; }
+  }
+  if (!(ups.length && dns.length && lfs.length && rts.length)) return null;
+  const r = { x: Math.max(...lfs), y: Math.max(...ups), w: Math.min(...rts) - Math.max(...lfs), h: Math.min(...dns) - Math.max(...ups) };
+  if (r.w < 6 || r.h < 6 || r.w > p.pw * .98 || r.h > p.ph * .98) return null;
+  return r;
+}
+async function lightCell(p, x, y) {                                  // 옅은 선(연한 회색 등)으로 된 표 칸
+  const c = p.cv; if (!c || c.width < 60) return null;
+  let g; try { g = c.getContext('2d'); } catch (e) { return null; }
+  const k = c.width / p.pw, its = await getRuns(p); let hit = null, bd = 1e9;
+  for (const q of its) { const dx = x < q.x ? q.x - x : x > q.x + q.w ? x - q.x - q.w : 0, dy = y < q.y ? q.y - y : y > q.y + q.h ? y - q.y - q.h : 0, d = Math.hypot(dx, dy); if (d < bd) { bd = d; hit = q; } }
+  const top = hit && bd <= 3 ? hit.y : y - 6, bot = hit && bd <= 3 ? hit.y + hit.h : y + 6, W = c.width, sz = hit && bd <= 12 ? hit.size : 11;
+  const yc = (top + bot) / 2, sy = Math.max(0, Math.round((yc - 40) * k)), sh = Math.min(c.height, Math.round((yc + 40) * k)) - sy, rc = Math.round(yc * k) - sy; if (sh < 6 || rc < 0 || rc >= sh) return null;
+  try {
+    const d = g.getImageData(0, sy, W, sh).data, dk = (cx, r) => { const o = (r * W + cx) * 4; return d[o] * .3 + d[o + 1] * .59 + d[o + 2] * .11 < 238; };
+    const need = Math.max(12, sz * 1.3) * k;
+    const wallCol = cx => { if (!dk(cx, rc)) return false; let n = 1; for (let r = rc - 1; r >= 0 && dk(cx, r); r--) n++; for (let r = rc + 1; r < sh && dk(cx, r); r++) n++; return n >= need; };
+    const xp = Math.min(W - 1, Math.max(0, Math.round(x * k))); let l = -1, r = -1;
+    for (let cx = xp; cx >= 0; cx--) if (wallCol(cx)) { l = cx; break; }
+    for (let cx = xp; cx < W; cx++) if (wallCol(cx)) { r = cx; break; }
+    if (l < 0 || r < 0) return null;
+    const X0 = (l + 1) / k, X1 = r / k; if (X1 - X0 < 14 || X1 - X0 > p.pw * .95) return null;
+    const sy0 = Math.max(0, Math.round((top - 160) * k)), sy1 = Math.min(c.height, Math.round((bot + 160) * k)), SH = sy1 - sy0, xa = Math.round(X0 * k) + 2, xb = Math.round(X1 * k) - 2;
+    if (xb - xa < 6 || SH < 3) return null;
+    const e = g.getImageData(xa, sy0, xb - xa, SH).data, w2 = xb - xa;
+    const wallRow = ry => { let n = 0; for (let cx = 0; cx < w2; cx++) { const o = (ry * w2 + cx) * 4; if (e[o] * .3 + e[o + 1] * .59 + e[o + 2] * .11 < 238) n++; } return n >= w2 * .9; };
+    const tp = Math.round(top * k) - sy0, bp = Math.round(bot * k) - sy0; let T = -1, B = -1;
+    for (let ry = tp - Math.round(2 * k); ry >= 0; ry--) if (wallRow(ry)) { T = ry; break; }
+    for (let ry = bp + Math.round(2 * k); ry < SH; ry++) if (wallRow(ry)) { B = ry; break; }
+    if (T < 0 || B < 0) return null;
+    return { x: X0, y: (sy0 + T + 1) / k, w: X1 - X0, h: (sy0 + B) / k - (sy0 + T + 1) / k };
+  } catch (e) { return null; }
+}
+async function findCell(p, x, y) { return (await vectorCell(p, x, y)) || (await lightCell(p, x, y)); }
 function sampleBg(p, r) {                                           // 글자 둘레 바탕색(가장자리 바깥 점들의 중간값)
   try {
     const s = p.cv.width / p.pw, g = p.cv.getContext('2d'), v = [[], [], []], pts = [];
@@ -603,11 +726,18 @@ function openText(it, kind) {
   $('#mtTitle').textContent = isMemo ? '📝 메모' : (it.type === 'edit' ? '✎ 글자 고치기' : '✎ 새 글자');
   $('#mtInput').value = it.text; $('#mtInput').placeholder = isMemo ? '메모 내용' : '입력할 내용';
   $('#mtDel').style.display = it.isNew ? 'none' : ''; szUpd();
+  const al = !isMemo && (it.type === 'edit' || it.lim); $('#alRow').style.display = al || (!isMemo && (it.text || '').trim()) ? 'flex' : 'none'; $('#alSeg').style.display = al ? 'inline-flex' : 'none';
+  clrOrig = it.text || ''; setClr(false); $('#mtClr').style.display = !isMemo && (it.text || '').trim() ? '' : 'none'; alUpd(); tCur.a0 = it.align;
   $('#mtColors').innerHTML = isMemo ? ['#fff59d', '#ffd6e0', '#c8f7c5'].map(c => `<button class="dot${(it.bg || '#fff59d') === c ? ' on' : ''}" data-c="${c}" data-k="bg" style="background:${c}"></button>`).join('')
     : ['#111827', '#0b3d91', '#c1121f', '#0d7a3e'].map(c => `<button class="dot${(it.color || '#111827') === c ? ' on' : ''}" data-c="${c}" data-k="color" style="background:${c}"></button>`).join('');
   $('#mtColors').querySelectorAll('.dot').forEach(b => b.onclick = () => { tCur.it = { ...tCur.it, [b.dataset.k]: b.dataset.c }; $('#mtColors').querySelectorAll('.dot').forEach(x => x.classList.toggle('on', x === b)); });
   openM('#mText'); setTimeout(() => { $('#mtInput').focus(); $('#mtInput').select(); }, 60);
 }
+let clrOrig = '';
+const setClr = on => { const b = $('#mtClr'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on); b.textContent = (on ? '☑' : '☐') + ' 내용삭제 후 입력'; };
+$('#mtClr').onclick = () => { const ta = $('#mtInput'); stopMic(); const on = $('#mtClr').getAttribute('aria-pressed') !== 'true'; setClr(on); if (on) { clrOrig = ta.value; ta.value = ''; } else if (!ta.value.trim()) ta.value = clrOrig; ta.focus(); };
+function alUpd() { document.querySelectorAll('#alSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === (tCur.it.align || 'left'))); }
+document.querySelectorAll('#alSeg button').forEach(b => b.onclick = () => { tCur.it = { ...tCur.it, align: b.dataset.a }; alUpd(); });
 function szUpd() { $('#szV').textContent = tCur.it.size; }
 $('#szM').onclick = () => { tCur.it = { ...tCur.it, size: Math.max(5, tCur.it.size - 1) }; szUpd(); };
 $('#szP').onclick = () => { tCur.it = { ...tCur.it, size: Math.min(80, tCur.it.size + 1) }; szUpd(); };
@@ -617,7 +747,7 @@ $('#mtOk').onclick = () => {
   const n = { ...tCur.it, text: $('#mtInput').value }; delete n.isNew; closeM('#mText');
   const exists = items.some(q => q.id === n.id);
   if (!exists && !n.text.trim() && n.type !== 'edit') return;                       // 빈 새 글자는 만들지 않음
-  if (!exists && n.type === 'edit' && n.text === n.orig && n.color === (tCur.it.color)) { status('내용이 그대로입니다.'); return; }
+  if (!exists && n.type === 'edit' && n.text === n.orig && n.align === tCur.a0) { status('내용이 그대로입니다.'); return; }
   push();
   if (exists) items = items.map(q => q.id === n.id ? n : q); else { n.id = nextId++; items = [...items, n]; }
   paintAll();
@@ -657,6 +787,39 @@ pad.addEventListener('pointerup', endStroke); pad.addEventListener('pointercance
 $('#sgUndo').onclick = () => { strokes.pop(); redrawPad(); }; $('#sgClear').onclick = () => { strokes = []; redrawPad(); }; $('#sgCancel').onclick = () => closeM('#mSig');
 document.querySelectorAll('#penW button').forEach(b => b.onclick = () => { penW = +b.dataset.w; document.querySelectorAll('#penW button').forEach(x => x.classList.toggle('on', x === b)); });
 document.querySelectorAll('#mSig .dot').forEach(b => b.onclick = () => { penC = b.dataset.c; document.querySelectorAll('#mSig .dot').forEach(x => x.classList.toggle('on', x === b)); });
+/* 휴대폰 서명: PC 프로그램·스마트폰 서명 쪽(smartgong.kr/sign)과 같은 중계 방식 */
+const SIGN_DB = 'https://smartexplorer-d569e-default-rtdb.asia-southeast1.firebasedatabase.app', SIGN_PAGE = 'https://smartgong.kr/sign/';
+let qrRun = null;
+function stopQr() { if (qrRun) { qrRun.stop = true; fetch(qrRun.base, { method: 'DELETE' }).catch(() => {}); qrRun = null; } closeM('#mQr'); }
+$('#qrClose').onclick = stopQr;
+$('#sgQr').onclick = async () => {
+  if (typeof qrcode !== 'function') return toast('QR 코드 기능을 불러오지 못했습니다.');
+  const sid = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''), aspect = clamp(padW / padH, .5, 12);
+  const url = `${SIGN_PAGE}#${sid}~${aspect.toFixed(3)}`, q = qrcode(0, 'M'); q.addData(url); q.make();
+  const n = q.getModuleCount(), px = 6, m = 4, side = (n + 2 * m) * px, cv = $('#qrCv'); cv.width = cv.height = side; cv.style.width = cv.style.height = Math.min(side, 300) + 'px';
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, side, side); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect((c + m) * px, (r + m) * px, px, px);
+  $('#qrSt').textContent = '서버에 연결하는 중…'; openM('#mQr');
+  const base = `${SIGN_DB}/sign/${sid}.json`, run = qrRun = { stop: false, base };
+  try { const r = await fetch(base, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ a: aspect, t: { '.sv': 'timestamp' } }) }); if (!r.ok) throw new Error(r.status); }
+  catch (e) { $('#qrSt').textContent = (String(e.message) === '401' || String(e.message) === '403') ? '서버에 서명 중계 규칙이 없습니다. (관리자가 Firebase 규칙을 추가해야 합니다)' : '서버에 연결하지 못했습니다. 인터넷·방화벽을 확인하세요.'; return; }
+  $('#qrSt').textContent = '휴대폰에서 QR을 찍고 서명을 기다리는 중…';
+  const t0 = Date.now();
+  while (!run.stop && Date.now() - t0 < 600000) {
+    await new Promise(r => setTimeout(r, 1500)); if (run.stop) return;
+    let d; try { d = await (await fetch(base)).json(); } catch (e) { continue; }
+    if (d === null) { $('#qrSt').textContent = '연결이 끊어졌습니다. 닫고 다시 시도해 주세요.'; return; }
+    if (d && typeof d.s === 'string' && d.s) {
+      let list = []; try { list = JSON.parse(d.s).filter(s => s && s.length); } catch (e) {}
+      stopQr();
+      if (!list.length) return toast('받은 서명이 비어 있습니다.');
+      strokes = list.map(s => ({ c: penC, w: penW / padW, pts: s.map(([x, y, tm]) => ({ x: clamp(x / 1000, 0, 1), y: clamp(y / 1000, 0, 1), t: +tm, p: 0, pen: false })) }));
+      cur = null; redrawPad(); toast('휴대폰 서명을 받았습니다. 확인 후 [서명 넣기]를 누르세요.'); return;
+    }
+    if (d && d.o) $('#qrSt').textContent = '휴대폰이 연결되었습니다. 서명을 기다리는 중…';
+  }
+  if (!run.stop) { $('#qrSt').textContent = '시간이 지나 끝났습니다. 다시 시도해 주세요.'; fetch(base, { method: 'DELETE' }).catch(() => {}); }
+};
 function exportSig() {                                              // 글씨가 있는 부분만 잘라 투명 PNG
   if (!strokes.length) return null;
   const EW = 1600, EH = Math.round(EW * padH / padW), c = document.createElement('canvas'); c.width = EW; c.height = EH; const g = c.getContext('2d'); drawStrokes(g, EW, EH, strokes);
