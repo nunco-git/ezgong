@@ -75,6 +75,21 @@
   .sheet .opts { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; font-size: .88rem; color: #475569; }
   .sheet .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
   .sheet img.cap { max-width: 100%; max-height: 52vh; display: block; margin: 0 auto; border: 1px solid #cbd5e1; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0/16px 16px; }
+  body[data-mode=sig] .ov { touch-action: none; cursor: crosshair; }
+  #org { position: fixed; inset: 0; z-index: 25; background: #f8fafc; display: none; flex-direction: column; }
+  #org header { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #fff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+  #org header .t { flex: 1; font-weight: 700; min-width: 120px; }
+  #grid { flex: 1; overflow: auto; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
+  .tile { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px; text-align: center; transition: transform .2s, box-shadow .2s, border-color .2s; }
+  .tile:hover { border-color: #94a3b8; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,.1); }
+  .tile .th { height: 170px; display: flex; align-items: center; justify-content: center; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
+  .tile .th canvas { max-width: 100%; max-height: 100%; box-shadow: 0 1px 4px rgba(15,23,42,.3); } .tile .n { font-size: .8rem; color: #475569; margin: 5px 0; }
+  .tile .ops { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; } .tile .ops button { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 4px 7px; transition: transform .15s, border-color .15s; } .tile .ops button:hover { border-color: #64748b; transform: translateY(-1px); }
+  #padwrap { display: flex; justify-content: center; background: #f1f5f9; border: 2px solid #cbd5e1; border-radius: 12px; padding: 6px; }
+  #pad { background: #fff; border-radius: 8px; touch-action: none; cursor: crosshair; background-image: linear-gradient(transparent calc(100% - 28px), #e2e8f0 calc(100% - 28px), #e2e8f0 calc(100% - 27px), transparent calc(100% - 27px)); }
+  .seg { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; } .seg button { border: 0; background: #fff; padding: 5px 9px; font-size: .82rem; } .seg button.on { background: #1971c2; color: #fff; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; } .chip { position: relative; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; padding: 3px; cursor: pointer; transition: transform .15s, border-color .15s; } .chip:hover { border-color: #1971c2; transform: translateY(-1px); }
+  .chip img { height: 34px; display: block; } .chip .x { position: absolute; right: -6px; top: -6px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: #64748b; color: #fff; font-size: .65rem; padding: 0; line-height: 18px; }
   #toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 9px 16px; border-radius: 20px; font-size: .88rem; display: none; z-index: 40; max-width: 90vw; }
   #busy { position: fixed; inset: 0; background: rgba(255,255,255,.6); display: none; align-items: center; justify-content: center; z-index: 50; font-weight: 700; color: #1971c2; }
   @media (max-width: 640px) { #nav .hide-m { display: none; } #status { display: none; } }
@@ -90,9 +105,11 @@
     <div class="card"><b>✎ 글자수정</b><span>글자를 누르면 그 글자를, 끌면 여러 줄을 고칩니다. 빈 곳을 누르면 새 글자를 넣습니다.</span></div>
     <div class="card"><b>🖍 색칠 · ⬛ 감추기</b><span>글자를 누르거나 끌어서 칠합니다. 감추기는 저장할 때 그 쪽을 그림으로 바꿔 아래 내용까지 실제로 지웁니다.</span></div>
     <div class="card"><b>◻ 도형 · 📝 메모</b><span>사각형·원·직선·화살표, 노란 메모지를 붙입니다.</span></div>
+    <div class="card"><b>✍ 서명 · 🗂 쪽 정리</b><span>손글씨 서명을 칸에 맞춰 넣고, 쪽을 회전·삭제·복제·순서 바꾸기·빈 쪽 추가합니다.</span></div>
+    <div class="card"><b>🎤 음성 · 📅 날짜 입력</b><span>글자·메모 입력창에서 말로 입력하고, 오늘 날짜·달력으로 날짜를 넣습니다.</span></div>
     <div class="card"><b>🧽 지우기 · 📷 캡쳐</b><span>붙인 것을 눌러 지우고, 끌어서 정한 영역을 그림으로 복사·저장합니다.</span></div>
   </div>
-  <p class="note">🔒 파일은 서버로 올라가지 않고 <b>이 브라우저 안에서만</b> 처리됩니다. 저장하면 <b>○○_편집.pdf</b> 로 내려받습니다.<br>원본 PC 프로그램(스마트PDF Editor)과 같은 도구 구성이며, 폰에서는 스마트폰용 PDF편집기를 함께 쓰세요.</p>
+  <p class="note">🔒 파일은 서버로 올라가지 않고 <b>이 브라우저 안에서만</b> 처리됩니다. 저장하면 <b>○○_편집.pdf</b> 로 내려받습니다.<br>PC 프로그램(스마트PDF Editor)과 같은 도구 구성입니다.</p>
   <p class="note"><a href="https://smartgong.kr" style="color:#0d9488;font-weight:700;text-decoration:none">스마트공 홈으로 →</a></p>
 </section>
 
@@ -100,6 +117,7 @@
   <div class="row1">
     <button class="btn" id="bOpen2">📂 열기</button>
     <span class="name" id="fname"></span>
+    <button class="btn" id="bOrg" title="쪽 순서·회전·삭제·복제">🗂 쪽 정리</button>
     <button class="btn" id="bUndo" title="뒤로 되돌리기 (Ctrl+Z)">↶</button>
     <button class="btn" id="bRedo" title="앞으로 되돌리기 (Ctrl+Y)">↷</button>
     <button class="btn primary" id="bSave" title="저장 (Ctrl+S)">💾 저장</button>
@@ -110,6 +128,7 @@
     <button data-m="mark" title="색칠"><span class="i">🖍</span>색칠</button>
     <button data-m="hide" title="감추기"><span class="i">⬛</span>감추기</button>
     <button data-m="shape" title="도형"><span class="i">◻</span>도형</button>
+    <button data-m="sig" title="서명"><span class="i">✍</span>서명</button>
     <button data-m="memo" title="메모"><span class="i">📝</span>메모</button>
     <button data-m="erase" title="지우기"><span class="i">🧽</span>지우기</button>
     <button data-m="capture" title="캡쳐"><span class="i">📷</span>캡쳐</button>
@@ -130,11 +149,30 @@
 
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">글자 입력</h2>
+  <div class="opts"><button class="btn" id="mtMic" style="padding:6px 10px">🎤 음성입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
+  <div class="opts" id="dtRow" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:6px 9px">📅 오늘날짜</button><select id="dtFmt" style="min-width:0;flex:1 1 auto;max-width:170px"><option value="kor">2026년 12월 15일</option><option value="dot">2026. 12. 15.</option><option value="dash">2026-12-15</option><option value="yr">2026 (연도)</option><option value="md">12월 15일</option></select><label class="btn" style="padding:6px 9px;position:relative;cursor:pointer">🗓 달력입력<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div>
   <textarea id="mtInput" rows="4" placeholder="내용" autocomplete="off"></textarea>
   <div class="opts"><span>글자 크기</span><button class="btn" id="szM" style="padding:4px 10px">A−</button><b id="szV" style="min-width:34px;text-align:center"></b><button class="btn" id="szP" style="padding:4px 10px">A＋</button>
     <span style="margin-left:8px">색</span><span id="mtColors"></span></div>
   <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
 </div></div>
+
+<div class="modal" id="mSig"><div class="sheet" style="max-width:600px">
+  <h2>✍ 서명해 주세요</h2>
+  <div id="padwrap"><canvas id="pad"></canvas></div>
+  <div class="opts">
+    <span class="seg" id="penW"><button data-w="2">가늘게</button><button data-w="3.4" class="on">보통</button><button data-w="5.5">굵게</button></span>
+    <button class="dot on" style="background:#111827" data-c="#111827"></button><button class="dot" style="background:#0b3d91" data-c="#0b3d91"></button><button class="dot" style="background:#c1121f" data-c="#c1121f"></button>
+  </div>
+  <div class="opts" id="savedWrap" style="display:none"><span>저장된 서명</span><div class="chips" id="chips" style="flex:1"></div></div>
+  <div class="opts"><label><input type="checkbox" id="sigSave"> 이 서명을 이 브라우저에 저장해 두기</label></div>
+  <div class="row"><button class="btn" id="sgUndo">↶ 한 획</button><button class="btn" id="sgClear">지우기</button><button class="btn" id="sgCancel">취소</button><button class="btn primary" id="sgOk">서명 넣기</button></div>
+</div></div>
+
+<section id="org">
+  <header><span class="t">🗂 쪽 정리</span><button class="btn" id="oBlank">＋ 빈 쪽 끝에 추가</button><button class="btn" id="oUndo">↶ 되돌리기</button><button class="btn" id="oCancel">취소</button><button class="btn primary" id="oDone">완료</button></header>
+  <div id="grid"></div>
+</section>
 
 <div class="modal" id="mCap"><div class="sheet">
   <h2>📷 캡쳐</h2><img class="cap" id="capImg" alt="캡쳐 결과">
@@ -172,7 +210,7 @@ const opt = { editColor: '#111827', editSize: 12, markColor: '#ffe600', hideFill
 function toast(m, ms = 2600) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms); }
 function status(m) { $('#status').textContent = m; }
 async function busy(fn) { $('#busy').style.display = 'flex'; await new Promise(r => setTimeout(r, 30)); try { return await fn(); } finally { $('#busy').style.display = 'none'; } }
-const openM = id => $(id).style.display = 'flex', closeM = id => $(id).style.display = 'none';
+const openM = id => $(id).style.display = 'flex', closeM = id => { if (id === '#mText') stopMic(); $(id).style.display = 'none'; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
@@ -326,7 +364,11 @@ function textBox(it) {                                               // 글자 �
   if (it.type === 'edit') { const ty = it.cv.y + Math.max(0, (it.cv.h - h) / 2); return { lines, lh, x: it.cv.x, y: ty, w, h, tx: it.cv.x, ty }; }
   return { lines, lh, x: it.x, y: it.y, w, h, tx: it.x, ty: it.y };
 }
+function sigRect(it) { const k = Math.min(it.w / it.iw, it.h / it.ih), w = it.iw * k, h = it.ih * k; return { x: it.x + (it.w - w) / 2, y: it.y + (it.h - h) / 2, w, h }; }
+const imgCache = {};
+function loadImg(url) { return imgCache[url] || (imgCache[url] = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = url; })); }
 function boundsOf(it) {
+  if (it.type === 'sig') return sigRect(it);
   if (it.type === 'mark' || it.type === 'hide') return { x: it.x, y: it.y, w: it.w, h: it.h };
   if (it.type === 'shape') return { x: Math.min(it.x1, it.x2), y: Math.min(it.y1, it.y2), w: Math.abs(it.x2 - it.x1), h: Math.abs(it.y2 - it.y1) };
   const b = textBox(it);
@@ -359,6 +401,7 @@ function paintItem(g, it, textOnly, real) {                          // real: �
     if (!textOnly) { g.fillStyle = `rgb(${it.bg.join(',')})`; g.fillRect(it.cv.x - .6, it.cv.y - .6, it.cv.w + 1.2, it.cv.h + 1.2); }
     if (it.text.trim()) drawText(g, it);
   } else if (it.type === 'text') drawText(g, it);
+  else if (it.type === 'sig') { const im = imgCache[it.url + '#i']; if (im) { const r = sigRect(it); g.drawImage(im, r.x, r.y, r.w, r.h); } }
   g.restore();
 }
 function paintItems(g, pi, s, ox, oy, withPreview, real) {
@@ -369,7 +412,7 @@ function paintItems(g, pi, s, ox, oy, withPreview, real) {
     if (d.kind === 'mark') paintItem(g, { type: 'mark', x, y, w, h, color: opt.markColor });
     else if (d.kind === 'hide') { g.save(); g.globalAlpha = .85; paintItem(g, { type: 'hide', x, y, w, h, color: opt.hideFill }); g.restore(); }
     else if (d.kind === 'shape') paintItem(g, { type: 'shape', kind: opt.shapeKind, color: opt.shapeColor, w: opt.shapeW, fill: opt.shapeFill, x1: d.x1, y1: d.y1, x2: d.x2, y2: d.y2 });
-    else { g.setLineDash([5 / s * 1.6, 3 / s * 1.6]); g.lineWidth = 1.5 / s * 1.6; g.strokeStyle = d.kind === 'capture' ? '#0d9488' : '#1971c2'; g.fillStyle = d.kind === 'capture' ? 'rgba(13,148,136,.12)' : 'rgba(25,113,194,.12)'; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); }
+    else { g.setLineDash([5 / s * 1.6, 3 / s * 1.6]); g.lineWidth = 1.5 / s * 1.6; g.strokeStyle = d.kind === 'capture' ? '#0d9488' : d.kind === 'sig' ? '#7c3aed' : '#1971c2'; g.fillStyle = d.kind === 'capture' ? 'rgba(13,148,136,.12)' : d.kind === 'sig' ? 'rgba(124,58,237,.12)' : 'rgba(25,113,194,.12)'; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); }
   }
   g.restore();
 }
@@ -381,6 +424,7 @@ function updUndo() { $('#bUndo').disabled = !undoS.length; $('#bRedo').disabled 
 function doUndo() { if (!undoS.length) return; redoS.push(items); items = undoS.pop(); paintAll(); updUndo(); status(`뒤로 되돌렸습니다 — 전체 ${undoS.length + redoS.length}단계 중 ${undoS.length}단계 상태`); }
 function doRedo() { if (!redoS.length) return; undoS.push(items); items = redoS.pop(); paintAll(); updUndo(); status(`앞으로 되돌렸습니다 — 전체 ${undoS.length + redoS.length}단계 중 ${undoS.length}단계 상태`); }
 $('#bUndo').onclick = doUndo; $('#bRedo').onclick = doRedo;
+async function addSig(it) { const im = await loadImg(it.url); imgCache[it.url + '#i'] = im; addItem(it); }
 function addItem(it) { push(); it.id = nextId++; items = [...items, it]; paintAll(); }
 
 /* ───── 도구 ───── */
@@ -390,6 +434,7 @@ const HINTS = {
   mark: '색칠: 글자를 클릭하면 그 글자에, 끌면 그 영역에 칠합니다.',
   hide: '감추기: 글자를 클릭하거나 끌어서 덮습니다. 저장하면 그 쪽은 그림이 되어 아래 내용이 실제로 지워집니다.',
   shape: '도형: 끌어서 그립니다. (Shift: 정사각형·정원·45° 선)',
+  sig: '서명: 서명할 곳을 클릭하거나, 끌어서 칸을 정하면 서명판이 열립니다. 칸은 가능한 한 크게 만드세요.',
   memo: '메모: 붙일 곳을 클릭하세요. 붙인 메모를 클릭하면 고치거나 삭제합니다.',
   erase: '지우기: 지울 색칠·도형·메모·글자·감추기를 클릭하세요.',
   capture: '캡쳐: 끌어서 영역을 정하세요. 클릭만 하면 그 쪽 전체를 캡쳐합니다.'
@@ -423,14 +468,14 @@ function attach(p) {
   p.ov.addEventListener('pointerdown', ev => {
     if (mode === 'view' || ev.button > 0) return;
     const [x, y] = pt(p, ev); down = { x, y, moved: false, id: ev.pointerId, touch: ev.pointerType === 'touch' };
-    if (mode === 'mark' || mode === 'hide' || mode === 'shape' || mode === 'capture' || (mode === 'edit' && ev.pointerType !== 'touch')) { try { p.ov.setPointerCapture(ev.pointerId); } catch (e) {} }
+    if (mode === 'mark' || mode === 'hide' || mode === 'shape' || mode === 'capture' || mode === 'sig' || (mode === 'edit' && ev.pointerType !== 'touch')) { try { p.ov.setPointerCapture(ev.pointerId); } catch (e) {} }
   });
   p.ov.addEventListener('pointermove', ev => {
     if (!down || ev.pointerId !== down.id) return;
     let [x, y] = pt(p, ev);
     if (!down.moved && Math.hypot(x - down.x, y - down.y) * (p.ov.getBoundingClientRect().width / p.pw) < 5) return;
     down.moved = true;
-    const dragTool = mode === 'mark' || mode === 'hide' || mode === 'shape' || mode === 'capture' || (mode === 'edit' && !down.touch);
+    const dragTool = mode === 'mark' || mode === 'hide' || mode === 'shape' || mode === 'capture' || mode === 'sig' || (mode === 'edit' && !down.touch);
     if (!dragTool) return;
     if (ev.shiftKey && mode === 'shape') { const dx = x - down.x, dy = y - down.y; if (opt.shapeKind === 'line' || opt.shapeKind === 'arrow') { const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, L = Math.hypot(dx, dy); x = down.x + L * Math.cos(a); y = down.y + L * Math.sin(a); } else { const m = Math.max(Math.abs(dx), Math.abs(dy)); x = down.x + Math.sign(dx || 1) * m; y = down.y + Math.sign(dy || 1) * m; } }
     drawing = { page: p.idx, kind: mode === 'edit' ? 'edit' : mode, x1: down.x, y1: down.y, x2: x, y2: y }; paintOv(p);
@@ -463,6 +508,11 @@ async function onAction(p, d, e, dragged) {
     if (dragged) { r = rectOf({ x: d.x, y: d.y }, e); if (r.w < 3 || r.h < 3) return; }
     else { const run = (await getRuns(p)).filter(q => inR(q, d.x, d.y)).sort((a, b) => a.w * a.h - b.w * b.h)[0]; if (!run) { status('글자가 없는 곳입니다. 끌어서 영역을 정하세요.'); return; } r = { x: run.x - 1, y: run.y, w: run.w + 2, h: run.h }; }
     addItem({ type: mode, page: p.idx, color: col, ...r }); return;
+  }
+  if (mode === 'sig') {
+    let r = dragged ? rectOf({ x: d.x, y: d.y }, e) : { x: d.x - 70, y: d.y - 28, w: 140, h: 56 };
+    if (r.w < 20 || r.h < 10) r = { x: d.x - 70, y: d.y - 28, w: 140, h: 56 };
+    r.x = clamp(r.x, 0, p.pw - r.w); r.y = clamp(r.y, 0, p.ph - r.h); return openPad({ page: p.idx, ...r });
   }
   if (mode === 'memo') {
     const ex = topItemAt(p.idx, d.x, d.y, tol, ['memo']); if (ex) return openText(ex, 'memo');
@@ -502,8 +552,54 @@ function textColor(p, r) {                                          // 원래 �
 }
 
 /* ───── 글자·메모 입력창 ───── */
+let rec = null;
+function stopMic() { if (rec) { try { rec.stop(); } catch (e) {} rec = null; } $('#mtMic').textContent = '🎤 음성입력'; $('#mtMicSt').textContent = ''; }
+const dateStr = (f, d = new Date()) => { const y = d.getFullYear(), m = d.getMonth() + 1, dd = d.getDate(), z = n => String(n).padStart(2, '0');
+  return f === 'dot' ? `${y}. ${m}. ${dd}.` : f === 'dash' ? `${y}-${z(m)}-${z(dd)}` : f === 'yr' ? String(y) : f === 'md' ? `${m}월 ${dd}일` : `${y}년 ${m}월 ${dd}일`; };
+function voiceDate(s) {                                              // 음성으로 '2026년 3월 5일'·'오늘' → 고른 날짜 형식으로
+  const f = $('#dtFmt').value, now = new Date(), mk = (y, m, d) => dateStr(f, new Date(y, m - 1, d)), ok = (m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31;
+  let o = s.replace(/(\d{4})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})\s*일?/g, (a, y, m, d) => ok(+m, +d) ? mk(+y, +m, +d) : a);
+  o = o.replace(/(?<![\d.\-/])(\d{1,2})\s*월\s*(\d{1,2})\s*일/g, (a, m, d) => ok(+m, +d) ? mk(now.getFullYear(), +m, +d) : a);
+  o = o.replace(/오늘(\s*날짜)?/g, () => dateStr(f));
+  if (f === 'yr') o = o.replace(/(\d{4})\s*년(?!\s*\d)/g, '$1');
+  return o;
+}
+$('#mtMic').onclick = () => {
+  if (rec) return stopMic();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('이 브라우저는 음성 입력을 지원하지 않습니다. (크롬·엣지·사파리에서 사용하세요)', 3600);
+  const ta = $('#mtInput'), s0 = ta.selectionStart ?? ta.value.length, e0 = ta.selectionEnd ?? ta.value.length, pre = ta.value.slice(0, s0), post = ta.value.slice(e0);
+  const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true;
+  r.onresult = ev => {
+    const fins = []; let tmp = '';
+    for (let i = 0; i < ev.results.length; i++) {
+      const tr = ev.results[i][0].transcript;
+      if (!ev.results[i].isFinal) { tmp += tr; continue; }
+      const t = tr.trim(), last = fins.length ? fins[fins.length - 1].trim() : '';
+      if (last && t.length > 1 && t === last) continue;
+      if (last && last.length > 1 && t.startsWith(last)) fins[fins.length - 1] = tr;
+      else if (last && t.length > 1 && last.startsWith(t)) continue;
+      else fins.push(tr);
+    }
+    const fin = fins.join(''), ft = fin.trim(), tt = tmp.trim();
+    if (tt && ft && (tt === ft || ft.endsWith(tt))) tmp = '';
+    const sp = pre && !/\s$/.test(pre) ? ' ' : ''; ta.value = pre + sp + voiceDate(fin + tmp) + post;
+  };
+  r.onerror = ev => { toast(ev.error === 'not-allowed' ? '마이크 사용이 허용되지 않았습니다. 주소창 옆 설정에서 마이크를 허용해 주세요.' : '음성 인식이 중단되었습니다. (' + ev.error + ')', 3600); stopMic(); };
+  r.onend = () => { if (rec === r) stopMic(); };
+  try { r.start(); rec = r; $('#mtMic').textContent = '⏹ 중지'; $('#mtMicSt').textContent = '● 듣는중'; } catch (e) { toast('음성 입력을 시작할 수 없습니다.'); }
+};
+function insertDate(s) {
+  const ta = $('#mtInput'), a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? ta.value.length;
+  const blank = /(\d{0,4})\s*년\s*(\d{0,2})\s*월\s*(\d{0,2})\s*일\s*$/;
+  if (ta.value.trim() && blank.test(ta.value) && !/\d{4}.*\d+월.*\d+일/.test(ta.value) && a === b) ta.value = ta.value.replace(blank, s);     // '   년  월  일' 빈 날짜는 통째로 바꿈
+  else { ta.value = ta.value.slice(0, a) + s + ta.value.slice(b); const c = a + s.length; try { ta.setSelectionRange(c, c); } catch (e) {} }
+  ta.focus();
+}
+$('#dtBtn').onclick = () => insertDate(dateStr($('#dtFmt').value));
+$('#dtPick').onchange = e => { const v = e.target.value; if (!v) return; const [y, m, d] = v.split('-').map(Number); insertDate(dateStr($('#dtFmt').value, new Date(y, m - 1, d))); e.target.value = ''; };
 function openText(it, kind) {
-  tCur = { it, kind }; const isMemo = kind === 'memo';
+  stopMic(); tCur = { it, kind }; const isMemo = kind === 'memo';
   $('#mtTitle').textContent = isMemo ? '📝 메모' : (it.type === 'edit' ? '✎ 글자 고치기' : '✎ 새 글자');
   $('#mtInput').value = it.text; $('#mtInput').placeholder = isMemo ? '메모 내용' : '입력할 내용';
   $('#mtDel').style.display = it.isNew ? 'none' : ''; szUpd();
@@ -527,6 +623,115 @@ $('#mtOk').onclick = () => {
   paintAll();
 };
 $('#mtInput').addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('#mtOk').click(); if (e.key === 'Escape') $('#mtCancel').click(); });
+
+/* ───── 서명판 ───── */
+const pad = $('#pad'), pg = pad.getContext('2d');
+let strokes = [], cur = null, penW = 3.4, penC = '#111827', padW = 340, padH = 170, sigTarget = null;
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+function openPad(region) {
+  sigTarget = region; strokes = []; cur = null; $('#sigSave').checked = false; openM('#mSig');
+  const sheet = $('#mSig .sheet'), aw = Math.min(sheet.clientWidth, 600) - 48, ah = window.innerHeight * .45, asp = Math.min(3, Math.max(1.5, region.w / region.h));
+  padW = Math.min(aw, ah * asp); padH = padW / asp; const dpr = window.devicePixelRatio || 1;
+  pad.style.width = padW + 'px'; pad.style.height = padH + 'px'; pad.width = Math.round(padW * dpr); pad.height = Math.round(padH * dpr);
+  redrawPad(); drawSaved();
+}
+function segWidth(a, b, base) { const dt = Math.max(1, b.t - a.t), v = Math.hypot(b.x - a.x, b.y - a.y) / dt * 1000; const f = b.p > 0 && b.pen ? .6 + b.p : Math.min(1.25, Math.max(.6, 1.35 - v * .55)); return base * f; }
+function drawStrokes(g, W, H, list) {
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const s of list) {
+    const pts = s.pts; if (!pts.length) continue; g.strokeStyle = s.c; g.fillStyle = s.c;
+    if (pts.length === 1) { g.beginPath(); g.arc(pts[0].x * W, pts[0].y * H, s.w * W * .5, 0, 7); g.fill(); continue; }
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], c = pts[i + 1] || b, mx0 = (a.x + b.x) / 2, my0 = (a.y + b.y) / 2, mx1 = (b.x + c.x) / 2, my1 = (b.y + c.y) / 2;
+      g.lineWidth = Math.max(.8, segWidth(a, b, s.w) * W); g.beginPath(); g.moveTo(i === 1 ? a.x * W : mx0 * W, i === 1 ? a.y * H : my0 * H); g.quadraticCurveTo(b.x * W, b.y * H, mx1 * W, my1 * H); g.stroke();
+    }
+  }
+}
+function redrawPad() { pg.clearRect(0, 0, pad.width, pad.height); drawStrokes(pg, pad.width, pad.height, cur ? [...strokes, cur] : strokes); }
+function pp(e) { const r = pad.getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1), t: performance.now(), p: e.pressure || 0, pen: e.pointerType === 'pen' }; }
+pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); cur = { c: penC, w: penW / padW, pts: [pp(e)] }; redrawPad(); });
+pad.addEventListener('pointermove', e => { if (!cur) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const q of (evs.length ? evs : [e])) cur.pts.push(pp(q)); redrawPad(); });
+const endStroke = () => { if (cur) { strokes.push(cur); cur = null; redrawPad(); } };
+pad.addEventListener('pointerup', endStroke); pad.addEventListener('pointercancel', endStroke);
+$('#sgUndo').onclick = () => { strokes.pop(); redrawPad(); }; $('#sgClear').onclick = () => { strokes = []; redrawPad(); }; $('#sgCancel').onclick = () => closeM('#mSig');
+document.querySelectorAll('#penW button').forEach(b => b.onclick = () => { penW = +b.dataset.w; document.querySelectorAll('#penW button').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('#mSig .dot').forEach(b => b.onclick = () => { penC = b.dataset.c; document.querySelectorAll('#mSig .dot').forEach(x => x.classList.toggle('on', x === b)); });
+function exportSig() {                                              // 글씨가 있는 부분만 잘라 투명 PNG
+  if (!strokes.length) return null;
+  const EW = 1600, EH = Math.round(EW * padH / padW), c = document.createElement('canvas'); c.width = EW; c.height = EH; const g = c.getContext('2d'); drawStrokes(g, EW, EH, strokes);
+  const d = g.getImageData(0, 0, EW, EH).data; let x0 = EW, y0 = EH, x1 = 0, y1 = 0;
+  for (let y = 0; y < EH; y++) for (let x = 0; x < EW; x++) if (d[(y * EW + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0 && y1 <= y0) return null;
+  const m = 6; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(EW - 1, x1 + m); y1 = Math.min(EH - 1, y1 + m);
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return { url: o.toDataURL('image/png'), iw: o.width, ih: o.height };
+}
+function insertSig(url, iw, ih) { const t = sigTarget; closeM('#mSig'); addSig({ type: 'sig', page: t.page, x: t.x, y: t.y, w: t.w, h: t.h, url, iw, ih }); toast('서명을 넣었습니다. (지우기 도구로 지울 수 있어요)'); }
+$('#sgOk').onclick = () => {
+  const s = exportSig(); if (!s) return toast('서명을 먼저 써 주세요.');
+  if ($('#sigSave').checked) { const l = lsGet('sgpe_sigs', []); l.unshift({ url: s.url, iw: s.iw, ih: s.ih }); lsSet('sgpe_sigs', l.slice(0, 12)); }
+  insertSig(s.url, s.iw, s.ih);
+};
+function drawSaved() {
+  const l = lsGet('sgpe_sigs', []), box = $('#chips'); box.innerHTML = ''; $('#savedWrap').style.display = l.length ? 'flex' : 'none';
+  l.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'chip'; d.innerHTML = `<img src="${s.url}"><button class="x">✕</button>`;
+    d.querySelector('img').onclick = () => insertSig(s.url, s.iw, s.ih);
+    d.querySelector('.x').onclick = ev => { ev.stopPropagation(); const a = lsGet('sgpe_sigs', []); a.splice(i, 1); lsSet('sgpe_sigs', a); drawSaved(); };
+    box.appendChild(d);
+  });
+}
+
+/* ───── 쪽 정리 ───── */
+let plist = [], plUndo = [];
+$('#bOrg').onclick = async () => {
+  await busy(async () => {
+    if (items.length) { bytes = await bake(false); items = []; undoS = []; redoS = []; await loadPdf(); toast('고친 내용을 먼저 PDF에 반영했습니다. (이후 되돌릴 수 없음)'); }
+    plist = pages.map((p, i) => ({ i, rot: 0 })); plUndo = [];
+  });
+  $('#org').style.display = 'flex'; drawGrid();
+};
+function drawGrid() {
+  const g = $('#grid'); g.innerHTML = '';
+  plist.forEach((e, k) => {
+    const t = document.createElement('div'); t.className = 'tile';
+    t.innerHTML = `<div class="th"></div><div class="n">${k + 1}쪽${e.blank ? ' (빈 쪽)' : ''}</div><div class="ops"><button data-o="l" title="왼쪽 회전">⟲</button><button data-o="r" title="오른쪽 회전">⟳</button><button data-o="b" title="앞으로">◀</button><button data-o="f" title="뒤로">▶</button><button data-o="c" title="복제">⧉</button><button data-o="d" title="삭제">🗑</button></div>`;
+    g.appendChild(t); const th = t.querySelector('.th');
+    const ref = e.blank ? pdf.getPage(1) : pdf.getPage(e.i + 1);
+    ref.then(async px => {
+      const rot = e.blank ? e.rot : (px.rotate + e.rot) % 360, vp0 = px.getViewport({ scale: 1, rotation: rot }), s = 300 / Math.max(vp0.width, vp0.height), vp = px.getViewport({ scale: s, rotation: rot });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; const cg = c.getContext('2d'); cg.fillStyle = '#fff'; cg.fillRect(0, 0, c.width, c.height);
+      if (!e.blank) await px.render({ canvasContext: cg, viewport: vp }).promise; th.appendChild(c);
+    });
+    t.querySelectorAll('button').forEach(b => b.onclick = () => plOp(b.dataset.o, k));
+  });
+}
+function plOp(o, k) {
+  const snap = plist.map(x => ({ ...x }));
+  if (o === 'l' || o === 'r') plist[k].rot = (plist[k].rot + (o === 'r' ? 90 : 270)) % 360;
+  else if (o === 'b' && k > 0) [plist[k - 1], plist[k]] = [plist[k], plist[k - 1]];
+  else if (o === 'f' && k < plist.length - 1) [plist[k + 1], plist[k]] = [plist[k], plist[k + 1]];
+  else if (o === 'c') plist.splice(k + 1, 0, { ...plist[k] });
+  else if (o === 'd') { if (plist.length <= 1) return toast('마지막 한 쪽은 지울 수 없습니다.'); plist.splice(k, 1); }
+  else return;
+  plUndo.push(snap); drawGrid();
+}
+$('#oBlank').onclick = () => { plUndo.push(plist.map(x => ({ ...x }))); plist.push({ i: 0, rot: 0, blank: true }); drawGrid(); $('#grid').scrollTop = 1e9; };
+$('#oUndo').onclick = () => { if (!plUndo.length) return; plist = plUndo.pop(); drawGrid(); };
+$('#oCancel').onclick = () => { $('#org').style.display = 'none'; };
+$('#oDone').onclick = async () => {
+  const same = plist.length === pages.length && plist.every((e, k) => e.i === k && !e.rot && !e.blank);
+  if (!same) await busy(async () => {
+    const src = await PDFDocument.load(bytes, { ignoreEncryption: true }), out = await PDFDocument.create(), first = src.getPage(0).getSize();
+    for (const e of plist) {
+      if (e.blank) { const pgx = out.addPage([first.width, first.height]); if (e.rot) pgx.setRotation(PDFLib.degrees(e.rot)); continue; }
+      const [cp] = await out.copyPages(src, [e.i]); if (e.rot) cp.setRotation(PDFLib.degrees((cp.getRotation().angle + e.rot) % 360)); out.addPage(cp);
+    }
+    bytes = new Uint8Array(await out.save()); items = []; undoS = []; redoS = []; await loadPdf();
+  });
+  $('#org').style.display = 'none';
+};
 
 /* ───── 캡쳐 ───── */
 let capBlob = null;
@@ -580,6 +785,8 @@ async function bake(flatEdits) {
         const seg = (a, c2) => { const s = P(a[0], a[1]), e = P(c2[0], c2[1]); pg.drawLine({ start: { x: s[0], y: s[1] }, end: { x: e[0], y: e[1] }, thickness: it.w, color: col(it.color), lineCap: PDFLib.LineCapStyle.Round }); };
         seg([it.x1, it.y1], [it.x2, it.y2]); if (it.kind === 'arrow') { const [a, c2] = arrowHead(it); seg(a, [it.x2, it.y2]); seg(c2, [it.x2, it.y2]); }
       }
+    } else if (it.type === 'sig') {
+      const r = sigRect(it), img = await doc.embedPng(await (await fetch(it.url)).arrayBuffer()); pg.drawImage(img, rectOpt(r));
     } else if (it.type === 'memo' || it.type === 'edit' || it.type === 'text') {
       if (it.type === 'edit') pg.drawRectangle({ ...rectOpt({ x: it.cv.x - .6, y: it.cv.y - .6, w: it.cv.w + 1.2, h: it.cv.h + 1.2 }), color: rgb(it.bg[0] / 255, it.bg[1] / 255, it.bg[2] / 255), borderWidth: 0 });
       if (it.type === 'edit' && !it.text.trim()) continue;
