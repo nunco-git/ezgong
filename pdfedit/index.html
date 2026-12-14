@@ -750,7 +750,7 @@ function openText(it, kind) {
   $('#mtColors').innerHTML = isMemo ? ['#fff59d', '#ffd6e0', '#c8f7c5'].map(c => `<button class="dot${(it.bg || '#fff59d') === c ? ' on' : ''}" data-c="${c}" data-k="bg" style="background:${c}"></button>`).join('')
     : ['#111827', '#0b3d91', '#c1121f', '#0d7a3e'].map(c => `<button class="dot${(it.color || '#111827') === c ? ' on' : ''}" data-c="${c}" data-k="color" style="background:${c}"></button>`).join('');
   $('#mtColors').querySelectorAll('.dot').forEach(b => b.onclick = () => { tCur.it = { ...tCur.it, [b.dataset.k]: b.dataset.c }; $('#mtColors').querySelectorAll('.dot').forEach(x => x.classList.toggle('on', x === b)); });
-  openM('#mText'); setTimeout(() => { $('#mtInput').focus(); $('#mtInput').select(); }, 60);
+  openM('#mText'); setTimeout(() => { const q = $('#mtInput'); q.focus(); const n = q.value.length; q.setSelectionRange(n, n); }, 60);      // 기존 글자는 그대로 두고 커서는 맨 뒤
 }
 let clrOrig = '';
 const setClr = on => { const b = $('#mtClr'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on); b.textContent = (on ? '☑' : '☐') + ' 내용삭제 후 입력'; };
