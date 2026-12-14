@@ -53,6 +53,9 @@
   .page canvas { display: block; width: 100%; height: 100%; }
   .page .num { position: absolute; right: 6px; top: 4px; font-size: .7rem; color: #64748b; background: rgba(255,255,255,.8); border-radius: 6px; padding: 1px 6px; pointer-events: none; }
   .layer { position: absolute; inset: 0; }
+  body.nm .page { overflow: hidden; } .page .pin { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #zoom .btn.tg { font-size: .68rem; font-weight: 700; line-height: 1.15; border-radius: 14px; height: 44px; }
+  #zoom .btn.tg.on { background: #1971c2; border-color: #1864ab; color: #fff; }
   .ov { position: absolute; touch-action: none; }
   body[data-mode=sig] .ov.text, body[data-mode=sig] .ov.edit, body[data-mode=sig] .ov.check, body[data-mode=hand] .ov.text, body[data-mode=hand] .ov.edit, body[data-mode=hand] .ov.check { pointer-events: none; }   /* 서명·필기 중에는 입력해 둔 글자 상자가 눌림을 가로채지 않게 */
   .ov img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
@@ -78,13 +81,14 @@
   #zoom.min .btn:not(#zHide) { display: none; }
   #zoom.min #zHide { width: 22px; height: 46px; border-radius: 12px 0 0 12px; opacity: .65; font-size: 1rem; }
   #zoom #zHide { width: 44px; height: 28px; font-size: .95rem; }
+  @media (max-height: 560px) { #zoom .btn, #zoom .btn.tg { width: 38px; height: 32px; font-size: 1rem; } #zoom .btn.tg { font-size: .6rem; } #zoom #zHide { height: 22px; } }
   #zoom .btn { width: 44px; height: 44px; padding: 0; font-size: 1.25rem; border-radius: 22px; box-shadow: 0 2px 8px rgba(15,23,42,.25); }
   #hint { display: none; flex: 0 0 auto; padding: 6px 10px; background: #fffbe6; border-top: 1px solid #f1d98a; color: #7a5200; font-size: .85rem; text-align: center; line-height: 1.4; }
   #actbar { display: none; flex: 0 0 auto; gap: 8px; padding: 8px; background: #fff; border-top: 1px solid #e2e8f0; justify-content: center; flex-wrap: wrap; }
-  #tools { display: none; flex: 0 0 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
-  #tools button { flex: 1; min-width: 0; border: 0; background: none; padding: 6px 2px; border-radius: 10px; color: #475569; font-size: .72rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  #tools { display: none; flex: 0 0 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 2px 4px calc(2px + env(safe-area-inset-bottom)); }
+  #tools button { flex: 1; min-width: 0; border: 0; background: none; padding: 2px 2px; border-radius: 9px; color: #475569; font-size: .66rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 0;
     transition: background .2s, transform .2s; }
-  #tools button .i { font-size: 1.35rem; line-height: 1.2; }
+  #tools button .i { font-size: 1.02rem; line-height: 1.2; }
   #tools button.on { background: #dbeafe; color: #1864ab; }
   #tools button:active { transform: translateY(-1px); }
 
@@ -156,7 +160,7 @@
 </section>
 
 <main id="scroller"><div id="pages"></div></main>
-<div id="zoom"><button class="btn" id="zHide" title="메뉴 숨기기">▸</button><button class="btn" id="zGo" style="font-size:.85rem;font-weight:700">쪽↗</button><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button></div>
+<div id="zoom"><button class="btn" id="zHide" title="메뉴 숨기기">▸</button><button class="btn" id="zGo" style="font-size:.85rem;font-weight:700">쪽↗</button><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button><button class="btn tg" id="zMar" title="여백 빼고 보기">여백<br>제외</button><button class="btn tg" id="zFull" title="전체 화면(주소창 숨김)">⛶<br>전체</button></div>
 <div id="hint"></div>
 <div id="actbar"></div>
 <nav id="tools">
@@ -341,15 +345,16 @@ async function loadPdf() {
     const canvas = document.createElement('canvas');
     const layer = document.createElement('div'); layer.className = 'layer';
     const num = document.createElement('div'); num.className = 'num'; num.textContent = (i + 1) + ' / ' + pdf.numPages;
-    el.append(canvas, layer, num);
-    const p = { page, pw: vp.width, ph: vp.height, el, layer, canvas, cssW: 0, rendered: false, task: null, ana: null, idx: i };
+    const pin = document.createElement('div'); pin.className = 'pin'; pin.append(canvas, layer); el.append(pin, num);
+    const p = { page, pw: vp.width, ph: vp.height, el, pin, layer, canvas, cssW: 0, rendered: false, task: null, ana: null, idx: i };
     el.onclick = ev => onPageTap(p, ev);
     host.appendChild(el); pages.push(p);
     io.observe(el); ioFar.observe(el);
   }
   show('#start', false); show('#bar', true); show('#scroller', true, 'block'); show('#tools', true); show('#zoom', true);
   $('#fname').textContent = baseName + '.pdf';
-  zoom = 1; layout(); renderAllLayers(); setMode('view');
+  cropF = null; zoom = 1; layout(); renderAllLayers(); setMode('view');
+  if (lsGet('sgpdf_nomargin', false)) setNoMargin(true, true); else { noMargin = false; $('#zMar').classList.remove('on'); }
   $('#scroller').scrollTop = 0;
 }
 
@@ -361,9 +366,52 @@ function baseWidth() { return Math.max(200, $('#scroller').clientWidth - 16); }
 function layout() {
   const w = baseWidth() * zoom;
   for (const p of pages) {
-    p.cssW = w; p.el.style.width = w + 'px'; p.el.style.height = (w * p.ph / p.pw) + 'px';
+    const f = (noMargin && cropF) ? cropF : null; document.body.classList.toggle('nm', !!f);
+    if (f) {                                                  // 여백 제외: 쪽 그림은 그대로 두고 보이는 창만 글자 있는 부분으로 좁힘
+      const cw = p.pw * (1 - f.l - f.r), ch = p.ph * (1 - f.t - f.b), u = w / cw;
+      p.cssW = u * p.pw; p.el.style.width = w + 'px'; p.el.style.height = (ch * u) + 'px';
+      Object.assign(p.pin.style, { width: p.cssW + 'px', height: (p.ph * u) + 'px', left: (-f.l * p.pw * u) + 'px', top: (-f.t * p.ph * u) + 'px' });
+    } else {
+      p.cssW = w; p.el.style.width = w + 'px'; p.el.style.height = (w * p.ph / p.pw) + 'px';
+      Object.assign(p.pin.style, { width: '100%', height: '100%', left: '0', top: '0' });
+    }
   }
 }
+/* ───────── 여백 제외 보기 / 전체 화면 ───────── */
+let noMargin = false, cropF = null;
+async function calcCrop() {                                    // 모든 쪽의 글자·그림 둘레 빈 여백(비율) 중 가장 작은 값을 공통 여백으로 삼음
+  let l = 1, t = 1, r = 1, b = 1, any = false;
+  for (const p of pages) {
+    const sc = 360 / Math.max(p.pw, p.ph), vp = p.page.getViewport({ scale: sc }), c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    try { await p.page.render({ canvasContext: g, viewport: vp }).promise; } catch (e) { continue; }
+    const W = c.width, H = c.height, d = g.getImageData(0, 0, W, H).data, rows = new Uint16Array(H), cols = new Uint16Array(W);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i] < 225 || d[i + 1] < 225 || d[i + 2] < 225) { rows[y]++; cols[x]++; } }
+    let y0 = 0, y1 = H - 1, x0 = 0, x1 = W - 1;
+    while (y0 < H && rows[y0] < 2) y0++; while (y1 > y0 && rows[y1] < 2) y1--; while (x0 < W && cols[x0] < 2) x0++; while (x1 > x0 && cols[x1] < 2) x1--;
+    if (y0 >= y1 || x0 >= x1) continue;                          // 빈 쪽은 계산에서 뺌
+    any = true; const pad = 5;
+    l = Math.min(l, Math.max(0, x0 - pad) / W); r = Math.min(r, Math.max(0, W - 1 - x1 - pad) / W); t = Math.min(t, Math.max(0, y0 - pad) / H); b = Math.min(b, Math.max(0, H - 1 - y1 - pad) / H);
+  }
+  for (const it of items) { const p = pages[it.page]; if (!p || it.x == null || it.w == null) continue; l = Math.min(l, Math.max(0, it.x) / p.pw); t = Math.min(t, Math.max(0, it.y) / p.ph); r = Math.min(r, Math.max(0, p.pw - it.x - it.w) / p.pw); b = Math.min(b, Math.max(0, p.ph - it.y - it.h) / p.ph); }
+  if (!any || 1 - l - r < .08 || 1 - t - b < .08 || (l + r + t + b) < .02) return null;
+  return { l, t, r, b };
+}
+async function setNoMargin(on, quiet) {
+  const sc = $('#scroller'), ratio = sc.scrollHeight ? sc.scrollTop / sc.scrollHeight : 0;
+  if (on && !cropF) { cropF = await busy(() => calcCrop()); if (!cropF) { if (!quiet) toast('빼낼 여백이 없습니다.'); on = false; } }
+  noMargin = on; lsSet('sgpdf_nomargin', on); $('#zMar').classList.toggle('on', on);
+  layout(); scheduleRerender(); sc.scrollLeft = 0; sc.scrollTop = ratio * sc.scrollHeight;
+  if (!quiet) toast(on ? '여백을 뺀 화면입니다. (저장되는 PDF는 그대로)' : '여백을 포함해 봅니다.', 2200);
+}
+$('#zMar').onclick = () => { if (pages.length) setNoMargin(!noMargin); };
+const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+if (!fsOk) $('#zFull').style.display = 'none';
+$('#zFull').onclick = async () => {
+  try { if (document.fullscreenElement) await document.exitFullscreen(); else await (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement); }
+  catch (e) { toast('이 화면에서는 전체 화면으로 바꿀 수 없습니다.'); }
+};
+document.addEventListener('fullscreenchange', () => $('#zFull').classList.toggle('on', !!document.fullscreenElement));
 async function renderPage(p) {
   const want = Math.round(p.cssW);
   if (p.rendered === want || p.busy === want) return;
@@ -685,7 +733,7 @@ function flash(p, r) {
 /* ───────── 쪽 누르기 ───────── */
 async function onPageTap(p, ev) {
   if (ev.target.closest('.ov, .region') || performance.now() - lastOvTap < 450) return;
-  const r = p.el.getBoundingClientRect();
+  const r = p.pin.getBoundingClientRect();
   const x = (ev.clientX - r.left) / r.width * p.pw, y = (ev.clientY - r.top) / r.height * p.ph;
   if (mode === 'view') { select(null); return; }
   if ((mode === 'sig' || mode === 'edit' || mode === 'hand' || mode === 'text') && region) return;
