@@ -124,6 +124,7 @@
   .opts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: .85rem; color: #475569; }
   .seg button { border: 1px solid #cbd5e1; background: #fff; padding: 6px 10px; font-size: .85rem; }
   .seg button:first-child { border-radius: 8px 0 0 8px; } .seg button:last-child { border-radius: 0 8px 8px 0; }
+  #szalRow .seg button { padding: 6px 5px; font-size: .8rem; }
   .seg button.on { background: #1971c2; color: #fff; border-color: #1864ab; }
   .dot { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #94a3b8; padding: 0; }
   .dot.on { box-shadow: 0 0 0 3px #1971c2; }
@@ -176,10 +177,9 @@
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">이 칸에 입력</h2>
   <div class="opts"><button class="btn" id="mtMic" style="padding:8px 12px">🎤 음성으로 입력</button><button class="btn" id="mtClr" style="padding:8px 12px;display:none" aria-pressed="false">☐ 기존 내용 삭제하고 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
-  <div class="opts" id="dtRow" style="display:none"><button class="btn" id="dtBtn" style="padding:8px 12px">📅 오늘 날짜 넣기</button><select id="dtFmt" style="padding:8px;border-radius:8px;border:1px solid #cbd5e1"><option value="kor">2026년 12월 13일</option><option value="dot">2026. 12. 13.</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select><label class="btn" style="padding:8px 12px;position:relative;cursor:pointer">🗓 달력에서 선택<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div>
+  <div id="dtRow" style="display:none"><div class="opts"><button class="btn" id="dtBtn" style="padding:8px 12px">📅 오늘 날짜 넣기</button><select id="dtFmt" style="padding:8px;border-radius:8px;border:1px solid #cbd5e1"><option value="kor">2026년 12월 13일</option><option value="dot">2026. 12. 13.</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select></div><div class="opts"><label class="btn" style="padding:8px 12px;position:relative;cursor:pointer">🗓 달력에서 선택<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div></div>
   <textarea id="mtInput" rows="3" placeholder="입력할 내용" autocomplete="off"></textarea>
-  <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span></div>
-  <div class="opts"><span>글자 크기</span><span class="seg"><button id="szM">A−</button><button id="szA" class="on">자동</button><button id="szP">A＋</button></span><span id="szV"></span></div>
+  <div class="opts" id="szalRow" style="gap:4px 8px"><span id="alRow" style="display:inline-flex;align-items:center;gap:4px"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span></span><span style="display:inline-flex;align-items:center;gap:4px"><span>글자 크기</span><span class="seg"><button id="szM">A−</button><button id="szA" class="on">자동</button><button id="szP">A＋</button></span><span id="szV"></span></span></div>
   <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
 </div></div>
 
@@ -762,7 +762,7 @@ $('#mtClr').onclick = () => {            // 체크하면 칸 안의 기존 내�
   if (on) { clrOrig = ta.value; ta.value = ''; } else if (!ta.value.trim()) ta.value = clrOrig;
   ta.focus();
 };
-function alUpd() { const e = tCur.type === 'edit'; $('#alRow').style.display = e ? '' : 'none'; document.querySelectorAll('#alSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === (tCur.align || 'left'))); }
+function alUpd() { const e = tCur.type === 'edit'; $('#alRow').style.display = e ? 'inline-flex' : 'none'; document.querySelectorAll('#alSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === (tCur.align || 'left'))); }
 document.querySelectorAll('#alSeg button').forEach(b => b.onclick = () => { tCur.align = b.dataset.a; alUpd(); });
 /* 날짜 칸: 둘레 글자(칸 안 글자·왼쪽 이름표·위쪽 머리글)에 년·월·일·날짜 따위가 있으면 [오늘 날짜] 버튼을 보여줌 */
 const DATE_RE = /년|월\s*일|일자|날짜|일시|연도|작성일|신청일|접수일|생년월일|발급일|기준일|기간|\b(19|20)\d{2}\b/;
