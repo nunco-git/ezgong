@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.009"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.010"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -7633,6 +7633,29 @@ INSTANCE_PORT = 48631                       # 프로그램이 이미 켜져 있�
 INSTANCE_REPLY = b"SMARTEXPLORER-OK"           # 진짜 스마트탐색기인지 확인하는 대답
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "SmartExplorer"
+ALARM_LOG = os.path.join(APP_DIR, "alarm.log")
+
+
+def alarm_log(msg):
+    """알람이 왜 안 울렸는지 나중에 찾을 수 있게 alarm.log 에 남김 (켤 때·울릴 때·오류, 200KB 넘으면 새로 시작)"""
+    try:
+        os.makedirs(APP_DIR, exist_ok=True)
+        if os.path.exists(ALARM_LOG) and os.path.getsize(ALARM_LOG) > 200_000:
+            os.replace(ALARM_LOG, ALARM_LOG + ".old")
+        with open(ALARM_LOG, "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] v{APP_VERSION} {msg}\n")
+    except Exception:
+        pass
+
+
+def alarm_log_exc(where):
+    try:
+        import traceback
+        alarm_log(f"오류({where}): " + traceback.format_exc().strip().replace("\n", " | "))
+    except Exception:
+        pass
+
+
 DEFAULT_ALARM = {
     "enabled": True,
     "mode": "schedule",          # schedule = 평일/휴일 일정, interval = 단순 반복
@@ -11387,8 +11410,14 @@ class App:
         """알람 설정이 바뀌면 다음 알람 시각을 다시 계산"""
         if self.alarm.get("mode") == "interval":
             self.alarm_anchor = time.time()
-        self.alarm_next = (next_alarm_time(self.alarm, time.time(), self._anchor())
-                           if self.alarm.get("enabled") else None)
+        try:
+            self.alarm_next = (next_alarm_time(self.alarm, time.time(), self._anchor())
+                               if self.alarm.get("enabled") else None)
+        except Exception:
+            alarm_log_exc("다음 알람 계산")
+            self.alarm_next = None
+        alarm_log("알람 " + ("켜짐" if self.alarm.get("enabled") else "꺼짐(설정에서 꺼져 있음)") + f", 방식={self.alarm.get('mode')}, 다음 알람="
+                  + (f"{datetime.fromtimestamp(self.alarm_next):%Y-%m-%d %H:%M}" if self.alarm_next else "없음"))
         self._tray_title()
 
     def _holiday_loop(self):
@@ -11438,10 +11467,20 @@ class App:
         self.schedule_save()
 
     def fire_alarm(self):
-        if self.alarm.get("sound", True):
-            play_alarm_sound()
-        AlarmPopup(self, self.alarm.get("message", ""))
-        alarm_extras(self, self.alarm)
+        alarm_log("알람 울림")
+        try:                                              # 팝업이 가장 중요: 소리·음성·인사랑이 잘못돼도 팝업은 먼저 띄움
+            AlarmPopup(self, self.alarm.get("message", ""))
+        except Exception:
+            alarm_log_exc("알람 팝업")
+        try:
+            if self.alarm.get("sound", True):
+                play_alarm_sound()
+        except Exception:
+            alarm_log_exc("알람 소리")
+        try:
+            alarm_extras(self, self.alarm)
+        except Exception:
+            alarm_log_exc("음성·인사랑")
 
     def fire_simple(self, a):
         if self.alarm.get("sound", True):
@@ -11570,6 +11609,19 @@ class App:
         return False
 
     def _bg_poll(self):
+        """1초마다 도는 확인 루프. 한 번 오류가 나도 멈추지 않고 다음 1초에 계속 돌게 함
+        (예전에는 중간에 오류가 나면 루프가 영영 멈춰 알람이 전부 안 울릴 수 있었음)"""
+        try:
+            if self._bg_poll_body():
+                return
+        except Exception:
+            alarm_log_exc("확인 루프")
+        try:
+            self.root.after(1000, self._bg_poll)
+        except tk.TclError:
+            pass
+
+    def _bg_poll_body(self):
         try:
             while True:
                 kind, data = self.bgq.get_nowait()
@@ -11583,7 +11635,7 @@ class App:
                     AlarmDialog(self)
                 elif kind == "quit":
                     self.quit_app()
-                    return
+                    return True
                 elif kind == "update":
                     self.on_update(*data)
                 elif kind == "ocr_missing":
@@ -11628,10 +11680,14 @@ class App:
             pass
         if self.alarm_next and time.time() >= self.alarm_next:
             # 절전 등으로 여러 번 놓쳤어도 한 번만 울리고 다음 시각부터 이어감
-            self.alarm_next = next_alarm_time(self.alarm, time.time(), self._anchor())
-            self._tray_title()
+            try:
+                self.alarm_next = next_alarm_time(self.alarm, time.time(), self._anchor())
+                self._tray_title()
+            except Exception:
+                alarm_log_exc("다음 알람 계산")
+                self.alarm_next = None
             self.fire_alarm()
-        self.root.after(1000, self._bg_poll)
+        return False
 
     # ───────── 설치 수 집계 (무작위 번호만 보냄) ─────────
     # ───────── 새 버전 알림 (깃허브 릴리스) ─────────
