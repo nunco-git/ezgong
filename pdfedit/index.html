@@ -58,7 +58,7 @@
   .page { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(15,23,42,.3); flex: 0 0 auto; }
   .page canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
   .page canvas.ov { z-index: 2; }
-  body[data-mode=edit] .ov, body[data-mode=memo] .ov, body[data-mode=erase] .ov { touch-action: pan-x pan-y; cursor: text; }
+  body[data-mode=edit] .ov, body[data-mode=memo] .ov, body[data-mode=erase] .ov, body[data-mode=check] .ov { touch-action: pan-x pan-y; cursor: text; }
   body[data-mode=mark] .ov, body[data-mode=hide] .ov, body[data-mode=shape] .ov, body[data-mode=capture] .ov { touch-action: none; cursor: crosshair; }
   body[data-mode=erase] .ov { cursor: pointer; } body[data-mode=memo] .ov { cursor: copy; } body[data-mode=view] .ov { cursor: grab; }
   #foot { border-top: 1px solid #e2e8f0; justify-content: space-between; gap: 10px; }
@@ -119,6 +119,7 @@
     <nav id="tools">
       <button data-m="view" class="on" title="보기·이동"><span class="i">👆</span>보기</button>
       <button data-m="edit" title="글자수정"><span class="i">✎</span>글자수정</button>
+      <button data-m="check" title="체크 ✔"><span class="i">✔</span>체크</button>
       <button data-m="mark" title="색칠"><span class="i">🖍</span>색칠</button>
       <button data-m="hide" title="감추기"><span class="i">⬛</span>감추기</button>
       <button data-m="shape" title="도형"><span class="i">◻</span>도형</button>
@@ -143,7 +144,7 @@
       <button class="btn" id="nPrev" title="이전 쪽">◀</button><input id="pgIn" type="text" inputmode="numeric" value="0 / 0" title="쪽 번호를 넣고 Enter"><button class="btn" id="nNext" title="다음 쪽">▶</button>
       <button class="btn hide-m" id="nP10" title="10쪽 뒤로">»</button><button class="btn hide-m" id="nLast" title="마지막 쪽">⏭</button>
       <span class="sep"></span>
-      <button class="btn" id="zOut" title="축소">－</button><span id="zLbl" style="min-width:44px;text-align:center;font-size:.85rem">100%</span><button class="btn" id="zIn" title="확대">＋</button><button class="btn" id="zFit" title="폭에 맞춤">맞춤</button>
+      <button class="btn" id="zOut" title="축소">－</button><span id="zLbl" style="min-width:44px;text-align:center;font-size:.85rem">100%</span><button class="btn" id="zIn" title="확대">＋</button><button class="btn" id="zFitW" title="가로맞춤: 쪽 폭을 화면 폭에 맞춤">가로맞춤</button><button class="btn" id="zFitH" title="세로맞춤: 쪽 한 장 전체가 한 화면에 보이게">세로맞춤</button>
     </div>
   </div>
 </section>
@@ -151,7 +152,7 @@
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">글자 입력</h2>
   <div class="opts"><button class="btn" id="mtMic" style="padding:6px 10px">🎤 음성입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
-  <div class="opts" id="dtRow" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:6px 9px">📅 오늘날짜</button><select id="dtFmt" style="min-width:0;flex:1 1 auto;max-width:170px"><option value="kor">2026년 12월 15일</option><option value="dot">2026. 12. 15.</option><option value="dash">2026-12-15</option><option value="yr">2026 (연도)</option><option value="md">12월 15일</option></select><label class="btn" style="padding:6px 9px;position:relative;cursor:pointer">🗓 달력입력<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div>
+  <div class="opts" id="dtRow" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:6px 9px">📅 오늘날짜</button><select id="dtFmt" style="min-width:0;flex:1 1 auto;max-width:170px"><option value="kor">2026년 12월 15일</option><option value="dot">2026. 12. 15.</option><option value="dash">2026-12-15</option><option value="yr">2026 (연도)</option><option value="md">12월 15일</option></select><button class="btn" id="dtCal" style="padding:6px 9px;position:relative">🗓 달력입력<input type="date" id="dtPick" tabindex="-1" style="position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none"></button></div>
   <textarea id="mtInput" rows="4" placeholder="내용" autocomplete="off"></textarea>
   <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span><button class="btn" id="mtClr" style="padding:5px 9px;display:none" aria-pressed="false">☐ 내용삭제 후 입력</button></div>
   <div class="opts"><span>글자 크기</span><button class="btn" id="szM" style="padding:4px 10px">A−</button><b id="szV" style="min-width:34px;text-align:center"></b><button class="btn" id="szP" style="padding:4px 10px">A＋</button>
@@ -310,7 +311,8 @@ function setZoom(z) {
   zoom = clamp(z, .4, 4); layout();
   sc.scrollTop = pages[pi].el.offsetTop + keep * pages[pi].el.offsetHeight;
 }
-$('#zIn').onclick = () => setZoom(zoom * 1.2); $('#zOut').onclick = () => setZoom(zoom / 1.2); $('#zFit').onclick = () => setZoom(1);
+$('#zIn').onclick = () => setZoom(zoom * 1.2); $('#zOut').onclick = () => setZoom(zoom / 1.2); $('#zFitW').onclick = () => setZoom(1);
+$('#zFitH').onclick = () => { const p = pages[curPage()]; if (!p) return; setZoom(($('#scroller').clientHeight - 28) / (baseW() * p.ph / p.pw)); $('#scroller').scrollTop = p.el.offsetTop - 10; };
 $('#scroller').addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
 window.addEventListener('resize', () => { if (pages.length) layout(); });
 
@@ -375,7 +377,9 @@ function textBox(it) {                                               // 글자 �
   const lim = it.lim, al = it.align || 'left';
   let size = it.size, lines, lh, h;
   for (;;) {                                                         // 칸 안에서는 넘치면 줄바꿈, 그래도 높이가 넘치면 조금씩 줄임
-    lh = size * 1.25; lines = lim ? wrap(it.text, size, Math.max(10, lim.w - 6)) : it.text.split('\n'); h = lines.length * lh;
+    lh = size * 1.25;
+    const pw = pages[it.page] ? pages[it.page].pw : 600, sx = it.type === 'edit' ? it.cv.x : it.x;
+    lines = wrap(it.text, size, lim ? Math.max(10, lim.w - 6) : Math.max(40, pw - sx - 12)); h = lines.length * lh;    // 칸·쪽 오른쪽 끝을 넘으면 자동 줄바꿈
     if (!lim || h <= lim.h - 2 || size <= 6) break; size -= .5;
   }
   const ws = lines.map(l => measure(l, size)), w = Math.max(...ws, 4);
@@ -393,6 +397,7 @@ function loadImg(url) { return imgCache[url] || (imgCache[url] = new Promise(res
 function boundsOf(it) {
   if (it.type === 'sig') return sigRect(it);
   if (it.lim) return it.lim;
+  if (it.type === 'check') return { x: it.x, y: it.y, w: it.w, h: it.h };
   if (it.type === 'mark' || it.type === 'hide') return { x: it.x, y: it.y, w: it.w, h: it.h };
   if (it.type === 'shape') return { x: Math.min(it.x1, it.x2), y: Math.min(it.y1, it.y2), w: Math.abs(it.x2 - it.x1), h: Math.abs(it.y2 - it.y1) };
   const b = textBox(it);
@@ -403,6 +408,8 @@ function drawText(g, it) {
   const b = textBox(it), sz = b.size || it.size; g.save(); g.font = sz + 'px ' + FONT; g.textBaseline = 'top'; g.fillStyle = it.color || '#111827';
   b.lines.forEach((l, i) => g.fillText(l, b.tx + b.offs[i], b.ty + i * b.lh + (b.lh - sz) / 2 - sz * .04)); g.restore();
 }
+const checkPts = r => [[r.x + r.w * .16, r.y + r.h * .55], [r.x + r.w * .40, r.y + r.h * .80], [r.x + r.w * .84, r.y + r.h * .22]];
+const checkW = r => Math.max(1.2, Math.min(r.w, r.h) * .1);
 function arrowHead(it) {
   const a = Math.atan2(it.y2 - it.y1, it.x2 - it.x1), L = Math.max(8, it.w * 4.5), sp = .45;
   return [[it.x2 - L * Math.cos(a - sp), it.y2 - L * Math.sin(a - sp)], [it.x2 - L * Math.cos(a + sp), it.y2 - L * Math.sin(a + sp)]];
@@ -425,6 +432,7 @@ function paintItem(g, it, textOnly, real) {                          // real: �
     if (!textOnly) { g.fillStyle = `rgb(${it.bg.join(',')})`; g.fillRect(it.cv.x - .6, it.cv.y - .6, it.cv.w + 1.2, it.cv.h + 1.2); }
     if (it.text.trim()) drawText(g, it);
   } else if (it.type === 'text') drawText(g, it);
+  else if (it.type === 'check') { const q = checkPts(it); g.strokeStyle = it.color || '#111827'; g.lineWidth = checkW(it); g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(q[0][0], q[0][1]); g.lineTo(q[1][0], q[1][1]); g.lineTo(q[2][0], q[2][1]); g.stroke(); }
   else if (it.type === 'sig') { const im = imgCache[it.url + '#i']; if (im) { const r = sigRect(it); g.drawImage(im, r.x, r.y, r.w, r.h); } }
   g.restore();
 }
@@ -459,8 +467,9 @@ const HINTS = {
   hide: '감추기: 글자를 클릭하거나 끌어서 덮습니다. 저장하면 그 쪽은 그림이 되어 아래 내용이 실제로 지워집니다.',
   shape: '도형: 끌어서 그립니다. (Shift: 정사각형·정원·45° 선)',
   sig: '서명: 서명할 곳을 클릭하거나, 끌어서 칸을 정하면 서명판이 열립니다. 칸은 가능한 한 크게 만드세요.',
+  check: '체크: 표의 칸을 클릭하면 ✔ 표시가 칸 가운데에 들어갑니다. 표가 아닌 곳은 누른 자리에 들어가고, 이미 있는 ✔를 다시 누르면 지워집니다.',
   memo: '메모: 붙일 곳을 클릭하세요. 붙인 메모를 클릭하면 고치거나 삭제합니다.',
-  erase: '지우기: 지울 색칠·도형·메모·글자·감추기를 클릭하세요.',
+  erase: '지우기: 지울 색칠·도형·메모·글자·감추기·체크를 클릭하세요.',
   capture: '캡쳐: 끌어서 영역을 정하세요. 클릭만 하면 그 쪽 전체를 캡쳐합니다.'
 };
 function dots(list, cur, on) { return list.map(c => `<button class="dot${c === cur ? ' on' : ''}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join(''); }
@@ -532,6 +541,15 @@ async function onAction(p, d, e, dragged) {
     if (dragged) { r = rectOf({ x: d.x, y: d.y }, e); if (r.w < 3 || r.h < 3) return; }
     else { const run = (await getRuns(p)).filter(q => inR(q, d.x, d.y)).sort((a, b) => a.w * a.h - b.w * b.h)[0]; if (!run) { status('글자가 없는 곳입니다. 끌어서 영역을 정하세요.'); return; } r = { x: run.x - 1, y: run.y, w: run.w + 2, h: run.h }; }
     addItem({ type: mode, page: p.idx, color: col, ...r }); return;
+  }
+  if (mode === 'check') {
+    const ex = topItemAt(p.idx, d.x, d.y, tol, ['check']); if (ex) { push(); items = items.filter(q => q !== ex); paintAll(); status('✔ 표시를 지웠습니다.'); return; }
+    const cell = await findCell(p, d.x, d.y);
+    const here = cell ? items.filter(q => q.type === 'check' && q.page === p.idx && q.x + q.w / 2 > cell.x && q.x + q.w / 2 < cell.x + cell.w && q.y + q.h / 2 > cell.y && q.y + q.h / 2 < cell.y + cell.h) : [];
+    if (here.length) { push(); items = items.filter(q => !here.includes(q)); paintAll(); status('✔ 표시를 지웠습니다.'); return; }       // 칸에 이미 ✔ 가 있으면 칸 어디를 눌러도 지움
+    const s = cell ? clamp(Math.min(cell.w, cell.h) * .72, 8, 26) : 14;
+    const cx = cell ? cell.x + cell.w / 2 : d.x, cy = cell ? cell.y + cell.h / 2 : d.y;
+    return addItem({ type: 'check', page: p.idx, x: cx - s / 2, y: cy - s / 2, w: s, h: s, color: '#111827' });
   }
   if (mode === 'sig') {
     let r = dragged ? rectOf({ x: d.x, y: d.y }, e) : { x: d.x - 70, y: d.y - 28, w: 140, h: 56 };
@@ -719,6 +737,7 @@ function insertDate(s) {
   else { ta.value = ta.value.slice(0, a) + s + ta.value.slice(b); const c = a + s.length; try { ta.setSelectionRange(c, c); } catch (e) {} }
   ta.focus();
 }
+$('#dtCal').onclick = () => { const e = $('#dtPick'); try { e.showPicker(); } catch (x) { try { e.focus(); e.click(); } catch (y) {} } };
 $('#dtBtn').onclick = () => insertDate(dateStr($('#dtFmt').value));
 $('#dtPick').onchange = e => { const v = e.target.value; if (!v) return; const [y, m, d] = v.split('-').map(Number); insertDate(dateStr($('#dtFmt').value, new Date(y, m - 1, d))); e.target.value = ''; };
 function openText(it, kind) {
@@ -948,6 +967,9 @@ async function bake(flatEdits) {
         const seg = (a, c2) => { const s = P(a[0], a[1]), e = P(c2[0], c2[1]); pg.drawLine({ start: { x: s[0], y: s[1] }, end: { x: e[0], y: e[1] }, thickness: it.w, color: col(it.color), lineCap: PDFLib.LineCapStyle.Round }); };
         seg([it.x1, it.y1], [it.x2, it.y2]); if (it.kind === 'arrow') { const [a, c2] = arrowHead(it); seg(a, [it.x2, it.y2]); seg(c2, [it.x2, it.y2]); }
       }
+    } else if (it.type === 'check') {
+      const q = checkPts(it).map(a => P(a[0], a[1])), th = checkW(it);
+      for (let i = 0; i < 2; i++) pg.drawLine({ start: { x: q[i][0], y: q[i][1] }, end: { x: q[i + 1][0], y: q[i + 1][1] }, thickness: th, color: rgb(.067, .094, .153), lineCap: PDFLib.LineCapStyle.Round });
     } else if (it.type === 'sig') {
       const r = sigRect(it), img = await doc.embedPng(await (await fetch(it.url)).arrayBuffer()); pg.drawImage(img, rectOpt(r));
     } else if (it.type === 'memo' || it.type === 'edit' || it.type === 'text') {
