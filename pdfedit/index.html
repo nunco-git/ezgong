@@ -133,6 +133,8 @@
       <button class="btn" id="bOrg" title="쪽 순서·회전·삭제·복제">🗂 쪽 정리</button>
       <button class="btn" id="bUndo" title="뒤로 되돌리기 (Ctrl+Z)">↶</button>
       <button class="btn" id="bRedo" title="앞으로 되돌리기 (Ctrl+Y)">↷</button>
+      <button class="btn" id="bReset" title="이 파일을 처음 열었을 때 상태로 되돌리기 (편집 내용 모두 취소)">🔄 초기화</button>
+      <a class="btn" id="bMerge" href="https://smartgong.kr/" target="_self" title="PDF·이미지 병합기로 가기" style="text-decoration:none;color:inherit">📎 PDF이미지 병합기</a>
       <button class="btn primary" id="bSave" title="저장 (Ctrl+S)">💾 저장</button>
     </div>
   </div>
@@ -229,12 +231,13 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
 /* ───── 파일 열기 ───── */
+let origBytes = null;
 async function openFile(f) {
   await busy(async () => {
     let data = new Uint8Array(await f.arrayBuffer());
     try {
       if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) data = await imageToPdf(data, f.type);
-      bytes = data; baseName = f.name.replace(/\.[^.]+$/, '') || '문서';
+      bytes = data; origBytes = data.slice(); baseName = f.name.replace(/\.[^.]+$/, '') || '문서';
       items = []; undoS = []; redoS = [];
       await loadPdf();
     } catch (e) {
@@ -1025,6 +1028,12 @@ document.addEventListener('keydown', e => {
   else if (!typing && e.key === 'PageDown') { /* 브라우저 기본 스크롤 */ }
 });
 window.__sg = { get items() { return items; }, get pages() { return pages; }, setMode, openFile, bake, getRuns };
+$('#bReset').onclick = async () => {
+  if (!origBytes) return;
+  if (!confirm('이 파일을 처음 열었을 때 상태로 되돌립니다.\n지금까지의 편집(쪽 정리 포함)이 모두 사라집니다. 계속할까요?')) return;
+  await busy(async () => { bytes = origBytes.slice(); items = []; undoS = []; redoS = []; await loadPdf(); status('처음 상태로 초기화했습니다.'); });
+};
+$('#bMerge').onclick = e => { if (items.length && !confirm('저장하지 않은 편집 내용은 사라집니다. 병합기로 이동할까요?')) e.preventDefault(); };
 </script>
 </body>
 </html>
