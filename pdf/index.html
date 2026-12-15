@@ -309,7 +309,7 @@ function voiceDate(s) {
   if ($('#dtRow').style.display === 'none') return s;
   const f = $('#dtFmt').value, now = new Date(), mk = (y, m, d) => dateStr(f, new Date(y, m - 1, d)), ok = (m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31;
   let o = s.replace(/(\d{4})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})\s*일?/g, (a, y, m, d) => ok(+m, +d) ? mk(+y, +m, +d) : a);
-  o = o.replace(/(?<![\d.\-/])(\d{1,2})\s*월\s*(\d{1,2})\s*일/g, (a, m, d) => ok(+m, +d) ? mk(now.getFullYear(), +m, +d) : a);
+  o = o.replace(/(?<![\d.\-/])(\d{1,2})\s*월\s*(\d{1,2})\s*일/g, (a, m, d) => !ok(+m, +d) || f === 'yr' ? a : f === 'dot' ? `${+m}. ${+d}.` : f === 'dash' ? `${String(+m).padStart(2, '0')}-${String(+d).padStart(2, '0')}` : `${+m}월 ${+d}일`);   // 연도를 말하지 않았으면 연도를 붙이지 않음
   o = o.replace(/오늘(\s*날짜)?/g, () => dateStr(f));
   if (f === 'yr') o = o.replace(/(\d{4})\s*년(?!\s*\d)/g, '$1');
   return o;
