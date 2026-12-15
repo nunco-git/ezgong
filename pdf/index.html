@@ -50,7 +50,7 @@
 
   /* 문서 보기 */
   html, body { overscroll-behavior: none; }
-  #scroller { overscroll-behavior: contain; flex: 1; overflow: auto; background: #cbd5e1; display: none; touch-action: pan-x pan-y; position: relative; -webkit-overflow-scrolling: touch; }
+  #scroller { overscroll-behavior: none; flex: 1; overflow: auto; background: #cbd5e1; display: none; touch-action: pan-x pan-y; position: relative; -webkit-overflow-scrolling: touch; }
   #pages { padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; min-width: 100%; }
   .page { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(15,23,42,.3); flex: 0 0 auto; }
   .page canvas { display: block; width: 100%; height: 100%; }
@@ -1453,6 +1453,12 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
     try { if (history.state && history.state.sgpdf) return; history.pushState({ sgpdf: 1 }, '', location.href); history.pushState({ sgpdf: 2 }, '', location.href); } catch (e) {}
   };
   ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, arm, { passive: true, capture: true }));
+  /* 화면 양쪽 가장자리에서 시작하는 쓸기(왼→오, 오→왼)는 브라우저의 뒤로·앞으로 제스처로 넘어가기 전에 막음 (버튼·입력칸 위는 제외) */
+  const EDGE = 16;
+  window.addEventListener('touchstart', e => {
+    const t = e.touches[0]; if (!t || e.touches.length > 1) return;
+    if ((t.clientX <= EDGE || t.clientX >= window.innerWidth - EDGE) && !(e.target.closest && e.target.closest('button, a, input, select, textarea, label, .modal'))) e.preventDefault();
+  }, { passive: false, capture: true });
   window.addEventListener('pageshow', () => setTimeout(arm, 0));                      // 다른 앱 갔다가 돌아왔을 때
   document.addEventListener('visibilitychange', () => { if (!document.hidden) arm(); });
   window.addEventListener('popstate', () => {                 // 가장자리 쓸기·뒤로가기 → 화면을 떠나지 않고 제자리
