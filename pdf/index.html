@@ -144,6 +144,14 @@
   #findbar input:focus { outline: none; border-color: #1971c2; }
   #findbar .btn { padding: 6px 9px; font-size: .85rem; }
   #fqCnt { font-size: .78rem; color: #475569; white-space: nowrap; min-width: 2.6em; text-align: center; }
+  #bmbar { display: none; flex: 0 0 auto; align-items: center; gap: 6px; padding: 5px 6px; background: #fff; border-top: 1px solid #e2e8f0; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+  #bmbar .bmc { flex: 0 0 auto; display: inline-flex; align-items: stretch; border: 1px solid #cbd5e1; border-radius: 16px; background: #f8fafc; overflow: hidden; }
+  #bmbar .bmc button { border: 0; background: none; padding: 6px 10px; font-size: .8rem; font-weight: 600; color: #1e293b; }
+  #bmbar .bmc .bmx { padding: 6px 9px 6px 2px; color: #94a3b8; }
+  #bmbar .bmc.on { border-color: #1971c2; background: #dbeafe; }
+  #bmbar .bmadd { flex: 0 0 auto; border: 1px solid #1864ab; background: #1971c2; color: #fff; border-radius: 16px; padding: 6px 12px; font-size: .8rem; font-weight: 700; }
+  #bmbar .bmnone { color: #64748b; font-size: .8rem; }
+  #bBm.on { background: #dbeafe; color: #1864ab; }
   .fhl { position: absolute; inset: 0; pointer-events: none; }
   .fhl i { position: absolute; background: rgba(255,213,0,.45); border-radius: 2px; }
   .fhl i.cur { background: rgba(255,120,0,.5); outline: 2px solid #e8590c; }
@@ -161,6 +169,7 @@
   <a class="btn" id="bHome" href="/" target="_top" title="스마트공 첫 화면"><span class="i">🏠</span>홈</a>
   <button class="btn" id="bOpen"><span class="i">📂</span>열기</button>
   <button class="btn" id="bFav"><span class="i">⭐</span>즐겨찾기</button>
+  <button class="btn" id="bBm"><span class="i">🔖</span>북마크</button>
   <button class="btn" id="bGo"><span class="i">🔢</span>쪽찾기</button>
   <button class="btn" id="bPages"><span class="i">🗂</span>쪽정리</button>
   <button class="btn red" id="bReset"><span class="i">↺</span>초기화</button>
@@ -183,6 +192,7 @@
 
 <main id="scroller"><div id="pages"></div></main>
 <div id="zoom"><button class="btn" id="zHide" title="메뉴 숨기기">▸</button><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button><button class="btn tg" id="zMar" title="여백 빼고 보기">여백<br>제외</button><button class="btn tg" id="zFull" title="전체 화면(주소창 숨김)">⛶<br>전체</button></div>
+<div id="bmbar"></div>
 <div id="findbar">
   <input id="fqIn" type="text" enterkeyhint="search" placeholder="문서에서 찾을 말" autocomplete="off">
   <button class="btn" id="fqGo">찾기</button><span id="fqCnt"></span>
@@ -372,7 +382,7 @@ async function imageToPdf(data, type) {
 async function loadPdf() {
   if (pdf) { try { pdf.destroy(); } catch (e) {} }
   pdf = await pdfjsLib.getDocument({ data: bytes.slice(), cMapUrl: './lib/cmaps/', cMapPacked: true }).promise;
-  pages = []; clearFind();
+  pages = []; clearFind(); setTimeout(renderBm, 0);
   const host = $('#pages'); host.innerHTML = '';
   for (let i = 0; i < pdf.numPages; i++) {
     const page = await pdf.getPage(i + 1);
@@ -1607,6 +1617,40 @@ $('#mfAdd').onclick = async () => {
 };
 const openFavDlg = async () => { await renderFav(); openModal('#mFav'); };
 $('#bFav').onclick = $('#bFav2').onclick = openFavDlg; $('#mfClose').onclick = () => closeModal('#mFav');
+
+/* ───────── 북마크 (문서별로 쪽을 표시해 두고 하단 한 줄 메뉴에서 바로 이동) ───────── */
+const bmKey = () => (baseName || '문서') + '|' + (origBytes ? origBytes.length : 0);
+const bmGet = () => (lsGet('sgpdf_bm', {})[bmKey()] || []);
+function bmSet(list) { try { const all = lsGet('sgpdf_bm', {}); if (list.length) all[bmKey()] = list; else delete all[bmKey()]; localStorage.setItem('sgpdf_bm', JSON.stringify(all)); } catch (e) { toast('북마크를 저장하지 못했습니다.'); } }
+function renderBm() {
+  const bar = $('#bmbar'), list = bmGet().sort((a, b) => a.p - b.p), cur = pages.length ? curPageNo() : 0;
+  bar.innerHTML = '';
+  const add = document.createElement('button'); add.className = 'bmadd'; add.textContent = '＋ 현재 쪽 북마크'; add.onclick = addBm; bar.appendChild(add);
+  if (!list.length) { const n = document.createElement('span'); n.className = 'bmnone'; n.textContent = '저장한 북마크가 없습니다.'; bar.appendChild(n); }
+  list.forEach(b => {
+    const c = document.createElement('span'); c.className = 'bmc' + (b.p === cur ? ' on' : '');
+    const g = document.createElement('button'); g.textContent = '🔖 ' + b.p + '쪽' + (b.n ? ' ' + b.n : ''); g.onclick = () => goPage(b.p);
+    const x = document.createElement('button'); x.className = 'bmx'; x.textContent = '✕'; x.title = '북마크 삭제';
+    x.onclick = () => { bmSet(bmGet().filter(q => q.p !== b.p)); renderBm(); toast('북마크를 지웠습니다.', 1200); };
+    c.append(g, x); bar.appendChild(c);
+  });
+}
+async function addBm() {
+  if (!pages.length) return;
+  const n = curPageNo(), list = bmGet();
+  if (list.some(b => b.p === n)) return toast(n + '쪽은 이미 북마크에 있습니다.', 1600);
+  let name = '';
+  try { const its = (await pageText(pages[n - 1])).slice().sort((a, b) => a.top - b.top || a.x - b.x); name = ((its[0] && its[0].str) || '').trim().replace(/\s+/g, ' ').slice(0, 8); } catch (e) {}
+  list.push({ p: n, n: name }); bmSet(list); renderBm();
+  toast('🔖 ' + n + '쪽을 북마크했습니다.', 1400);
+  setTimeout(() => { const el = $('#bmbar .bmc.on'); if (el) el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 50);
+}
+$('#bBm').onclick = () => {
+  if (!pages.length) return toast('먼저 파일을 열어 주세요.');
+  const on = $('#bmbar').style.display !== 'flex';
+  $('#bmbar').style.display = on ? 'flex' : 'none'; $('#bBm').classList.toggle('on', on); if (on) renderBm();
+};
+$('#scroller').addEventListener('scroll', () => { if ($('#bmbar').style.display === 'flex') { clearTimeout(renderBm.t); renderBm.t = setTimeout(renderBm, 250); } }, { passive: true });
 </script>
 </body>
 </html>
