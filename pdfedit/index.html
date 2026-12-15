@@ -103,7 +103,7 @@
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-15e</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-15f</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
   <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
@@ -486,7 +486,7 @@ function colorSel(list, cur) { return `<select class="csel" style="background:${
 function dots(list, cur, on) { return list.map(c => `<button class="dot${c === cur ? ' on' : ''}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join(''); }
 function buildOpts() {
   const o = $('#opts'); let h = '';
-  if (mode === 'edit') h = `<span class="grp"><select id="oScope" title="글자수정 범위: 칸·줄 자동 / 글자 조각"><option value="auto"${opt.editScope === 'auto' ? ' selected' : ''}>칸·줄</option><option value="run"${opt.editScope === 'run' ? ' selected' : ''}>조각</option></select></span><span class="grp">${colorSel(['#111827', '#0b3d91', '#c1121f'], opt.editColor)}</span><span class="grp">크기 <input type="number" id="oSz" min="6" max="60" value="${opt.editSize}" style="width:60px"></span><label class="grp" style="cursor:pointer" title="켜면 글자를 클릭하는 즉시 그 칸·줄의 기존 내용이 지워집니다"><input type="checkbox" id="oQuick"${opt.editQuick ? ' checked' : ''}> 바로 지우기</label>`;
+  if (mode === 'edit') h = `<span class="grp"><select id="oScope" title="글자수정 범위: 칸·줄 자동 / 글자 조각"><option value="auto"${opt.editScope === 'auto' ? ' selected' : ''}>칸·줄</option><option value="run"${opt.editScope === 'run' ? ' selected' : ''}>조각</option></select></span><span class="grp">${colorSel(['#111827', '#0b3d91', '#c1121f'], opt.editColor)}</span><span class="grp">크기 <input type="number" id="oSz" min="6" max="60" value="${opt.editSize}" style="width:60px"></span><label class="grp" style="cursor:pointer" title="켜면 글자를 클릭할 때마다 기존 내용을 지운 상태로 입력창이 열려 바로 새 내용을 입력합니다 (비워서 확인하면 지우기만)"><input type="checkbox" id="oQuick"${opt.editQuick ? ' checked' : ''}> 삭제 후 입력</label>`;
   else if (mode === 'mark') h = `<span class="grp">색 ${colorSel(['#ffe600', '#7cf27c', '#7fd3ff', '#ff9ecb'], opt.markColor)}</span>`;
   else if (mode === 'hide') h = `<span class="grp">덮는 색 ${colorSel(['#000000', '#ffffff', '#9ca3af'], opt.hideFill)}</span>`;
   else if (mode === 'shape') h = `<span class="grp"><select id="oKind">${[['rect', '사각형'], ['ellipse', '원'], ['line', '직선'], ['arrow', '화살표']].map(([v, t]) => `<option value="${v}"${v === opt.shapeKind ? ' selected' : ''}>${t}</option>`).join('')}</select></span><span class="grp">색 ${colorSel(['#e53935', '#1e88e5', '#000000'], opt.shapeColor)}</span><span class="grp">두께 <input type="number" id="oW" min=".5" max="20" step=".5" value="${opt.shapeW}" style="width:62px"></span><label class="grp"><input type="checkbox" id="oFill"${opt.shapeFill ? ' checked' : ''}> 채우기</label>`;
@@ -809,11 +809,6 @@ $('#dtCal').onclick = () => { const e = $('#dtPick'); try { e.showPicker(); } ca
 $('#dtBtn').onclick = () => insertDate(dateStr($('#dtFmt').value));
 $('#dtPick').onchange = e => { const v = e.target.value; if (!v) return; const [y, m, d] = v.split('-').map(Number); insertDate(dateStr($('#dtFmt').value, new Date(y, m - 1, d))); e.target.value = ''; };
 function openText(it, kind) {
-  if (kind === 'edit' && opt.editQuick && it.type === 'edit' && ((it.text || '').trim() || it.scan)) {       // '클릭하면 바로 지우기' 켜짐: 창 없이 기존 내용을 바로 지움
-    const n = { ...it, text: '' }; delete n.isNew; push();
-    if (items.some(q => q.id === n.id)) items = items.map(q => q.id === n.id ? n : q); else { n.id = nextId++; items = [...items, n]; }
-    paintAll(); status('기존 내용을 지웠습니다. (되돌리기 ↶ 가능)'); return;
-  }
   stopMic(); tCur = { it, kind }; const isMemo = kind === 'memo';
   $('#mtErase').style.display = !isMemo && it.type === 'edit' && (it.text || '').trim() ? '' : 'none';
   $('#mtDel').textContent = it.type === 'edit' ? '↩ 원래대로' : '삭제'; $('#mtDel').title = it.type === 'edit' ? '이 수정을 취소하고 PDF 원래 글자로 되돌립니다' : '';
@@ -821,7 +816,7 @@ function openText(it, kind) {
   $('#mtInput').value = it.text; $('#mtInput').placeholder = isMemo ? '메모 내용' : it.scan ? '새로 넣을 글 (비워 두면 지우기만 합니다)' : '입력할 내용';
   $('#mtDel').style.display = it.isNew ? 'none' : ''; szUpd();
   const al = !isMemo && (it.type === 'edit' || it.lim); $('#alRow').style.display = al || (!isMemo && (it.text || '').trim()) ? 'flex' : 'none'; $('#alSeg').style.display = al ? 'inline-flex' : 'none';
-  clrOrig = it.text || ''; setClr(false); $('#mtClr').style.display = !isMemo && (it.text || '').trim() ? '' : 'none'; alUpd(); tCur.a0 = it.align;
+  clrOrig = it.text || ''; setClr(false); if (kind === 'edit' && opt.editQuick && it.type === 'edit' && (it.text || '').trim()) { setClr(true); $('#mtInput').value = ''; }       // '삭제 후 입력' 켜짐: 기존 내용은 지우고 바로 새 내용 입력 $('#mtClr').style.display = !isMemo && (it.text || '').trim() ? '' : 'none'; alUpd(); tCur.a0 = it.align;
   $('#mtColors').innerHTML = isMemo ? ['#fff59d', '#ffd6e0', '#c8f7c5'].map(c => `<button class="dot${(it.bg || '#fff59d') === c ? ' on' : ''}" data-c="${c}" data-k="bg" style="background:${c}"></button>`).join('')
     : ['#111827', '#0b3d91', '#c1121f', '#0d7a3e'].map(c => `<button class="dot${(it.color || '#111827') === c ? ' on' : ''}" data-c="${c}" data-k="color" style="background:${c}"></button>`).join('');
   $('#mtColors').querySelectorAll('.dot').forEach(b => b.onclick = () => { tCur.it = { ...tCur.it, [b.dataset.k]: b.dataset.c }; $('#mtColors').querySelectorAll('.dot').forEach(x => x.classList.toggle('on', x === b)); });
