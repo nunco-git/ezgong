@@ -159,7 +159,7 @@
   <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span><button class="btn" id="mtClr" style="padding:5px 9px;display:none" aria-pressed="false">☐ 내용삭제 후 입력</button></div>
   <div class="opts"><span>글자 크기</span><button class="btn" id="szM" style="padding:4px 10px">A−</button><b id="szV" style="min-width:34px;text-align:center"></b><button class="btn" id="szP" style="padding:4px 10px">A＋</button>
     <span style="margin-left:8px">색</span><span id="mtColors"></span></div>
-  <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
+  <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn red" id="mtErase" title="기존 글자를 지우고 빈 칸으로 만듭니다 (바탕색으로 덮음)">🗑 기존 내용 지우기</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
 </div></div>
 
 <div class="modal" id="mSig"><div class="sheet" style="max-width:600px">
@@ -478,7 +478,7 @@ const HINTS = {
 function dots(list, cur, on) { return list.map(c => `<button class="dot${c === cur ? ' on' : ''}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join(''); }
 function buildOpts() {
   const o = $('#opts'); let h = '';
-  if (mode === 'edit') h = `<span class="grp">범위 <select id="oScope"><option value="auto"${opt.editScope === 'auto' ? ' selected' : ''}>칸·줄 자동</option><option value="run"${opt.editScope === 'run' ? ' selected' : ''}>글자 조각</option></select></span><span class="grp">새 글자 색 ${dots(['#111827', '#0b3d91', '#c1121f'], opt.editColor)}</span><span class="grp">크기 <input type="number" id="oSz" min="6" max="60" value="${opt.editSize}" style="width:60px"></span>`;
+  if (mode === 'edit') h = `<span class="grp">범위 <select id="oScope"><option value="auto"${opt.editScope === 'auto' ? ' selected' : ''}>칸·줄 자동</option><option value="run"${opt.editScope === 'run' ? ' selected' : ''}>글자 조각</option></select></span><span class="grp">새 글자 색 ${dots(['#111827', '#0b3d91', '#c1121f'], opt.editColor)}</span><span class="grp">크기 <input type="number" id="oSz" min="6" max="60" value="${opt.editSize}" style="width:60px"></span><label class="grp" style="cursor:pointer" title="켜면 글자를 클릭하는 즉시 그 칸·줄의 기존 내용이 지워집니다"><input type="checkbox" id="oQuick"${opt.editQuick ? ' checked' : ''}> 클릭하면 바로 지우기</label>`;
   else if (mode === 'mark') h = `<span class="grp">색 ${dots(['#ffe600', '#7cf27c', '#7fd3ff', '#ff9ecb'], opt.markColor)}</span>`;
   else if (mode === 'hide') h = `<span class="grp">덮는 색 ${dots(['#000000', '#ffffff', '#9ca3af'], opt.hideFill)}</span>`;
   else if (mode === 'shape') h = `<span class="grp"><select id="oKind">${[['rect', '사각형'], ['ellipse', '원'], ['line', '직선'], ['arrow', '화살표']].map(([v, t]) => `<option value="${v}"${v === opt.shapeKind ? ' selected' : ''}>${t}</option>`).join('')}</select></span><span class="grp">색 ${dots(['#e53935', '#1e88e5', '#000000'], opt.shapeColor)}</span><span class="grp">두께 <input type="number" id="oW" min=".5" max="20" step=".5" value="${opt.shapeW}" style="width:62px"></span><label class="grp"><input type="checkbox" id="oFill"${opt.shapeFill ? ' checked' : ''}> 채우기</label>`;
@@ -488,7 +488,7 @@ function buildOpts() {
   o.querySelectorAll('.dot').forEach(b => b.onclick = () => { const k = { edit: 'editColor', mark: 'markColor', hide: 'hideFill', shape: 'shapeColor' }[mode]; opt[k] = b.dataset.c; buildOpts(); });
   const bind = (id, fn) => { const e = o.querySelector(id); if (e) e.onchange = e.oninput = () => fn(e); };
   bind('#oSz', e => opt.editSize = clamp(+e.value || 12, 6, 60)); bind('#oScope', e => opt.editScope = e.value); bind('#oKind', e => opt.shapeKind = e.value); bind('#oW', e => opt.shapeW = clamp(+e.value || 2, .5, 20));
-  bind('#oFill', e => opt.shapeFill = e.checked); bind('#oMs', e => opt.memoSize = clamp(+e.value || 11, 6, 40));
+  bind('#oFill', e => opt.shapeFill = e.checked); bind('#oQuick', e => opt.editQuick = e.checked); bind('#oMs', e => opt.memoSize = clamp(+e.value || 11, 6, 40));
 }
 function setMode(m) {
   mode = m; document.body.dataset.mode = m;
@@ -767,7 +767,14 @@ $('#dtCal').onclick = () => { const e = $('#dtPick'); try { e.showPicker(); } ca
 $('#dtBtn').onclick = () => insertDate(dateStr($('#dtFmt').value));
 $('#dtPick').onchange = e => { const v = e.target.value; if (!v) return; const [y, m, d] = v.split('-').map(Number); insertDate(dateStr($('#dtFmt').value, new Date(y, m - 1, d))); e.target.value = ''; };
 function openText(it, kind) {
+  if (kind === 'edit' && opt.editQuick && it.type === 'edit' && (it.text || '').trim()) {       // '클릭하면 바로 지우기' 켜짐: 창 없이 기존 내용을 바로 지움
+    const n = { ...it, text: '' }; delete n.isNew; push();
+    if (items.some(q => q.id === n.id)) items = items.map(q => q.id === n.id ? n : q); else { n.id = nextId++; items = [...items, n]; }
+    paintAll(); status('기존 내용을 지웠습니다. (되돌리기 ↶ 가능)'); return;
+  }
   stopMic(); tCur = { it, kind }; const isMemo = kind === 'memo';
+  $('#mtErase').style.display = !isMemo && it.type === 'edit' && (it.text || '').trim() ? '' : 'none';
+  $('#mtDel').textContent = it.type === 'edit' ? '↩ 원래대로' : '삭제'; $('#mtDel').title = it.type === 'edit' ? '이 수정을 취소하고 PDF 원래 글자로 되돌립니다' : '';
   $('#mtTitle').textContent = isMemo ? '📝 메모' : (it.type === 'edit' ? '✎ 글자 고치기' : '✎ 새 글자');
   $('#mtInput').value = it.text; $('#mtInput').placeholder = isMemo ? '메모 내용' : '입력할 내용';
   $('#mtDel').style.display = it.isNew ? 'none' : ''; szUpd();
@@ -787,6 +794,7 @@ function szUpd() { $('#szV').textContent = tCur.it.size; }
 $('#szM').onclick = () => { tCur.it = { ...tCur.it, size: Math.max(5, tCur.it.size - 1) }; szUpd(); };
 $('#szP').onclick = () => { tCur.it = { ...tCur.it, size: Math.min(80, tCur.it.size + 1) }; szUpd(); };
 $('#mtCancel').onclick = () => closeM('#mText');
+$('#mtErase').onclick = () => { $('#mtInput').value = ''; stopMic(); $('#mtOk').click(); };
 $('#mtDel').onclick = () => { const o = tCur.it; push(); items = items.filter(q => q.id !== o.id); paintAll(); closeM('#mText'); };
 $('#mtOk').onclick = () => {
   const n = { ...tCur.it, text: $('#mtInput').value }; delete n.isNew; closeM('#mText');
