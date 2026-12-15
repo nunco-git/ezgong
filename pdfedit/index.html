@@ -470,7 +470,7 @@ const HINTS = {
   hide: '감추기: 글자를 클릭하거나 끌어서 덮습니다. 저장하면 그 쪽은 그림이 되어 아래 내용이 실제로 지워집니다.',
   shape: '도형: 끌어서 그립니다. (Shift: 정사각형·정원·45° 선)',
   sig: '서명: 서명할 곳을 클릭하거나, 끌어서 칸을 정하면 서명판이 열립니다. 칸은 가능한 한 크게 만드세요.',
-  check: '체크: 표의 칸을 클릭하면 ✔ 표시가 칸 가운데에 들어갑니다. 표가 아닌 곳은 누른 자리에 들어가고, 이미 있는 ✔를 다시 누르면 지워집니다.',
+  check: '체크: □·( )·표 칸을 누르면 ✔ / 한 번 더 누르면 지워짐',
   memo: '메모: 붙일 곳을 클릭하세요. 붙인 메모를 클릭하면 고치거나 삭제합니다.',
   erase: '지우기: 지울 색칠·도형·메모·글자·감추기·체크를 클릭하세요.',
   capture: '캡쳐: 끌어서 영역을 정하세요. 클릭만 하면 그 쪽 전체를 캡쳐합니다.'
@@ -547,11 +547,12 @@ async function onAction(p, d, e, dragged) {
   }
   if (mode === 'check') {
     const ex = topItemAt(p.idx, d.x, d.y, tol, ['check']); if (ex) { push(); items = items.filter(q => q !== ex); paintAll(); status('✔ 표시를 지웠습니다.'); return; }
-    const cell = await findCell(p, d.x, d.y);
-    const here = cell ? items.filter(q => q.type === 'check' && q.page === p.idx && q.x + q.w / 2 > cell.x && q.x + q.w / 2 < cell.x + cell.w && q.y + q.h / 2 > cell.y && q.y + q.h / 2 < cell.y + cell.h) : [];
-    if (here.length) { push(); items = items.filter(q => !here.includes(q)); paintAll(); status('✔ 표시를 지웠습니다.'); return; }       // 칸에 이미 ✔ 가 있으면 칸 어디를 눌러도 지움
-    const s = cell ? clamp(Math.min(cell.w, cell.h) * .72, 8, 26) : 14;
-    const cx = cell ? cell.x + cell.w / 2 : d.x, cy = cell ? cell.y + cell.h / 2 : d.y;
+    const bx = await findCheckBox(p, d.x, d.y);                       // ① □·( )·[ ] 같은 글자 칸 → ② 작은 네모 도형 → ③ 표 칸 가운데 → ④ 누른 자리
+    let cx = d.x, cy = d.y, s = 14, reg = null;
+    if (bx) { cx = bx.x + bx.w / 2; cy = bx.y + bx.h / 2; s = bx.s; reg = { x: bx.x - 3, y: bx.y - 3, w: bx.w + 6, h: bx.h + 6 }; }
+    else { const cell = await findCell(p, d.x, d.y); if (cell) { reg = cell; cx = cell.x + cell.w / 2; cy = cell.y + cell.h / 2; s = clamp(Math.min(cell.w, cell.h) * .72, 8, 26); } }
+    const here = reg ? items.filter(q => q.type === 'check' && q.page === p.idx && q.x + q.w / 2 > reg.x && q.x + q.w / 2 < reg.x + reg.w && q.y + q.h / 2 > reg.y && q.y + q.h / 2 < reg.y + reg.h) : [];
+    if (here.length) { push(); items = items.filter(q => !here.includes(q)); paintAll(); status('✔ 표시를 지웠습니다.'); return; }       // 이미 ✔ 가 있으면 다시 눌러 지움
     return addItem({ type: 'check', page: p.idx, x: cx - s / 2, y: cy - s / 2, w: s, h: s, color: '#111827' });
   }
   if (mode === 'sig') {
@@ -673,6 +674,28 @@ async function lightCell(p, x, y) {                                  // 옅은 �
     if (T < 0 || B < 0) return null;
     return { x: X0, y: (sy0 + T + 1) / k, w: X1 - X0, h: (sy0 + B) / k - (sy0 + T + 1) / k };
   } catch (e) { return null; }
+}
+/* 체크할 자리 찾기: □ ☐ ○ 같은 기호, ( ) [ ] 괄호 안, 작은 네모 도형 */
+let _mc = null;
+async function findCheckBox(p, x, y) {
+  const runs = await getRuns(p), g = (_mc = _mc || document.createElement('canvas')).getContext('2d'), RE = /[□☐▢◻◽⬜❏❐❑❒○◯〇]|[(（\[［【〔]\s*[)）\]］】〕]/g;
+  let best = null, bd = 1e9;
+  for (const r of runs) {
+    if (y < r.y - 8 || y > r.y + r.h + 8 || x < r.x - 8 || x > r.x + r.w + 8) continue;
+    RE.lastIndex = 0; let m; const sz = r.size || 10;
+    g.font = sz + 'px sans-serif'; const tot = g.measureText(r.str).width || 1, k = r.w / tot;
+    while ((m = RE.exec(r.str))) {
+      const a = r.x + g.measureText(r.str.slice(0, m.index)).width * k, w = g.measureText(m[0]).width * k, pair = m[0].length > 1;
+      const bw = pair ? Math.max(w, sz * .9) : Math.max(w, sz * .7), box = { x: a + (w - bw) / 2, y: r.y + r.h / 2 - sz * .55, w: bw, h: sz * 1.1 };
+      box.s = clamp(pair ? sz * 1.05 : Math.max(bw, sz * .8) * 1.05, 8, 26);
+      const dx = x < box.x ? box.x - x : x > box.x + box.w ? x - box.x - box.w : 0, dy = y < box.y ? box.y - y : y > box.y + box.h ? y - box.y - box.h : 0, dd = Math.hypot(dx, dy);
+      if (dd <= 6 && dd < bd) { bd = dd; best = box; }
+    }
+  }
+  if (best) return best;
+  const c = await vectorCell(p, x, y);                                // 작은 네모(체크박스 도형)
+  if (c && c.w >= 4 && c.h >= 4 && c.w <= 34 && c.h <= 34 && c.w / c.h < 2 && c.h / c.w < 2) return { x: c.x, y: c.y, w: c.w, h: c.h, s: clamp(Math.max(c.w, c.h) * 1.0, 8, 26) };
+  return null;
 }
 async function findCell(p, x, y) { return (await vectorCell(p, x, y)) || (await lightCell(p, x, y)); }
 function sampleBg(p, r) {                                           // 글자 둘레 바탕색(가장자리 바깥 점들의 중간값)
