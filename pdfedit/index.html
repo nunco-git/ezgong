@@ -103,7 +103,7 @@
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-15g</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-15h</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
   <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
@@ -171,8 +171,9 @@
   <h2>✍ 서명해 주세요</h2>
   <div id="padwrap"><canvas id="pad"></canvas></div>
   <div class="opts">
+    <span class="seg" id="penK" title="펜 종류"><button data-k="brush" class="on">🖌 붓펜</button><button data-k="ball">🖊 볼펜</button><button data-k="fountain">✒ 만년필</button><button data-k="marker">🖍 매직</button></span>
     <span class="seg" id="penW"><button data-w="2">가늘게</button><button data-w="3.4" class="on">보통</button><button data-w="5.5">굵게</button></span>
-    <button class="dot on" style="background:#111827" data-c="#111827"></button><button class="dot" style="background:#0b3d91" data-c="#0b3d91"></button><button class="dot" style="background:#c1121f" data-c="#c1121f"></button>
+    <button class="dot on" style="background:#000000" data-c="#000000"></button><button class="dot" style="background:#111827" data-c="#111827"></button><button class="dot" style="background:#0b3d91" data-c="#0b3d91"></button><button class="dot" style="background:#c1121f" data-c="#c1121f"></button>
   </div>
   <div class="opts" id="savedWrap" style="display:none"><span>저장된 서명</span><div class="chips" id="chips" style="flex:1"></div></div>
   <div class="opts"><button class="btn" id="sgQr" style="padding:6px 10px">📱 QR코드 촬영해서 휴대폰으로 서명</button></div>
@@ -846,7 +847,7 @@ $('#mtInput').addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) &&
 
 /* ───── 서명판 ───── */
 const pad = $('#pad'), pg = pad.getContext('2d');
-let strokes = [], cur = null, penW = 3.4, penC = '#111827', padW = 340, padH = 170, sigTarget = null;
+let strokes = [], cur = null, penW = 3.4, penC = '#000000', penK = 'brush', padW = 340, padH = 170, sigTarget = null;
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 function openPad(region) {
@@ -856,26 +857,56 @@ function openPad(region) {
   pad.style.width = padW + 'px'; pad.style.height = padH + 'px'; pad.width = Math.round(padW * dpr); pad.height = Math.round(padH * dpr);
   redrawPad(); drawSaved();
 }
-function segWidth(a, b, base) { const dt = Math.max(1, b.t - a.t), v = Math.hypot(b.x - a.x, b.y - a.y) / dt * 1000; const f = b.p > 0 && b.pen ? .6 + b.p : Math.min(1.25, Math.max(.6, 1.35 - v * .55)); return base * f; }
+/* 펜 그리기: 점을 부드러운 곡선으로 잇고 굵기를 따라 도장 찍듯 채워서 마우스로 써도 점·끊김이 없음 */
+const PEN_MUL = { brush: 2.1, ball: 1.1, fountain: 1.6, marker: 2.6 };
+function strokeSamples(s, W, H) {
+  const P = s.pts, k = s.k || 'brush', base = Math.max(.8, s.w * W) * (PEN_MUL[k] || 1), X = P.map(q => q.x * W), Y = P.map(q => q.y * H), w = [];
+  let ema = base;
+  for (let i = 0; i < P.length; i++) {
+    let f = 1;
+    if (k === 'brush' || k === 'fountain') {
+      if (i > 0) { const dt = Math.max(1, P[i].t - P[i - 1].t), v = Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]) / dt; f = P[i].pen && P[i].p > 0 ? .55 + P[i].p * .9 : Math.min(1.2, Math.max(.5, 1.3 - v * .35)); }
+      ema = ema + (base * f - ema) * .35;
+    } else ema = base;
+    w.push(ema);
+  }
+  const out = [];
+  const cr = (a, b, c, d, u) => .5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (-a + 3 * b - 3 * c + d) * u * u * u);
+  for (let i = 0; i < P.length - 1; i++) {
+    const i0 = Math.max(0, i - 1), i3 = Math.min(P.length - 1, i + 2), len = Math.hypot(X[i + 1] - X[i], Y[i + 1] - Y[i]), n = Math.max(1, Math.ceil(len / Math.max(.5, w[i] * .25)));
+    for (let q = 0; q < n; q++) { const u = q / n; out.push({ x: cr(X[i0], X[i], X[i + 1], X[i3], u), y: cr(Y[i0], Y[i], Y[i + 1], Y[i3], u), w: w[i] + (w[i + 1] - w[i]) * u }); }
+  }
+  out.push({ x: X[P.length - 1], y: Y[P.length - 1], w: w[P.length - 1] });
+  if (k === 'brush' || k === 'fountain') {                         // 붓처럼 시작·끝이 가늘어짐
+    let L = 0; const cum = [0]; for (let i = 1; i < out.length; i++) { L += Math.hypot(out[i].x - out[i - 1].x, out[i].y - out[i - 1].y); cum.push(L); }
+    const ramp = Math.min(L * .3, base * 4);
+    if (ramp > 1) for (let i = 0; i < out.length; i++) { const a = Math.min(1, cum[i] / ramp), b = Math.min(1, (L - cum[i]) / (ramp * 1.3)); out[i].w *= (.3 + .7 * a * a * (3 - 2 * a)) * (.2 + .8 * b * b * (3 - 2 * b)); }
+  }
+  return out;
+}
 function drawStrokes(g, W, H, list) {
-  g.lineCap = 'round'; g.lineJoin = 'round';
   for (const s of list) {
-    const pts = s.pts; if (!pts.length) continue; g.strokeStyle = s.c; g.fillStyle = s.c;
-    if (pts.length === 1) { g.beginPath(); g.arc(pts[0].x * W, pts[0].y * H, s.w * W * .5, 0, 7); g.fill(); continue; }
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i], c = pts[i + 1] || b, mx0 = (a.x + b.x) / 2, my0 = (a.y + b.y) / 2, mx1 = (b.x + c.x) / 2, my1 = (b.y + c.y) / 2;
-      g.lineWidth = Math.max(.8, segWidth(a, b, s.w) * W); g.beginPath(); g.moveTo(i === 1 ? a.x * W : mx0 * W, i === 1 ? a.y * H : my0 * H); g.quadraticCurveTo(b.x * W, b.y * H, mx1 * W, my1 * H); g.stroke();
+    const pts = s.pts; if (!pts.length) continue; g.fillStyle = s.c; g.beginPath();
+    const k = s.k || 'brush', base = Math.max(.8, s.w * W) * (PEN_MUL[k] || 1);
+    if (pts.length === 1) { g.arc(pts[0].x * W, pts[0].y * H, base * .55, 0, 7); g.fill(); continue; }
+    for (const q of strokeSamples(s, W, H)) {
+      const r = Math.max(.35, q.w / 2);
+      if (k === 'fountain') { const ang = -.65, rx = r * 1.15, ry = Math.max(.5, r * .3); g.moveTo(q.x + rx * Math.cos(ang), q.y + rx * Math.sin(ang)); g.ellipse(q.x, q.y, rx, ry, ang, 0, 6.2832); }
+      else { g.moveTo(q.x + r, q.y); g.arc(q.x, q.y, r, 0, 6.2832); }
     }
+    g.fill();
   }
 }
 function redrawPad() { pg.clearRect(0, 0, pad.width, pad.height); drawStrokes(pg, pad.width, pad.height, cur ? [...strokes, cur] : strokes); }
 function pp(e) { const r = pad.getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1), t: performance.now(), p: e.pressure || 0, pen: e.pointerType === 'pen' }; }
-pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); cur = { c: penC, w: penW / padW, pts: [pp(e)] }; redrawPad(); });
+pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); cur = { c: penC, w: penW / padW, k: penK, pts: [pp(e)] }; redrawPad(); });
 pad.addEventListener('pointermove', e => { if (!cur) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const q of (evs.length ? evs : [e])) cur.pts.push(pp(q)); redrawPad(); });
 const endStroke = () => { if (cur) { strokes.push(cur); cur = null; redrawPad(); } };
 pad.addEventListener('pointerup', endStroke); pad.addEventListener('pointercancel', endStroke);
 $('#sgUndo').onclick = () => { strokes.pop(); redrawPad(); }; $('#sgClear').onclick = () => { strokes = []; redrawPad(); }; $('#sgCancel').onclick = () => closeM('#mSig');
-document.querySelectorAll('#penW button').forEach(b => b.onclick = () => { penW = +b.dataset.w; document.querySelectorAll('#penW button').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('#penW button').forEach(b => b.onclick = () => { penW = +b.dataset.w; document.querySelectorAll('#penW button').forEach(x => x.classList.toggle('on', x === b)); strokes = strokes.map(s => ({ ...s, w: penW / padW })); redrawPad(); });
+document.querySelectorAll('#penK button').forEach(b => b.onclick = () => { penK = b.dataset.k; lsSet('sgpe_penk', penK); document.querySelectorAll('#penK button').forEach(x => x.classList.toggle('on', x === b)); redrawPad(); });
+{ const k0 = lsGet('sgpe_penk', 'brush'); if (PEN_MUL[k0]) { penK = k0; document.querySelectorAll('#penK button').forEach(x => x.classList.toggle('on', x.dataset.k === k0)); } }
 document.querySelectorAll('#mSig .dot').forEach(b => b.onclick = () => { penC = b.dataset.c; document.querySelectorAll('#mSig .dot').forEach(x => x.classList.toggle('on', x === b)); });
 /* 휴대폰 서명: PC 프로그램·스마트폰 서명 쪽(smartgong.kr/sign)과 같은 중계 방식 */
 const SIGN_DB = 'https://smartexplorer-d569e-default-rtdb.asia-southeast1.firebasedatabase.app', SIGN_PAGE = 'https://smartgong.kr/sign/';
@@ -903,7 +934,7 @@ $('#sgQr').onclick = async () => {
       let list = []; try { list = JSON.parse(d.s).filter(s => s && s.length); } catch (e) {}
       stopQr();
       if (!list.length) return toast('받은 서명이 비어 있습니다.');
-      strokes = list.map(s => ({ c: penC, w: penW / padW, pts: s.map(([x, y, tm]) => ({ x: clamp(x / 1000, 0, 1), y: clamp(y / 1000, 0, 1), t: +tm, p: 0, pen: false })) }));
+      strokes = list.map(s => ({ c: penC, w: penW / padW, k: penK, pts: s.map(([x, y, tm]) => ({ x: clamp(x / 1000, 0, 1), y: clamp(y / 1000, 0, 1), t: +tm, p: 0, pen: false })) }));
       cur = null; redrawPad(); toast('휴대폰 서명을 받았습니다. 확인 후 [서명 넣기]를 누르세요.'); return;
     }
     if (d && d.o) $('#qrSt').textContent = '휴대폰이 연결되었습니다. 서명을 기다리는 중…';

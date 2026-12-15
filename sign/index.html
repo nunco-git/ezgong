@@ -9,8 +9,10 @@
 <title>휴대폰으로 서명 · 스마트공</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; margin: 0; height: 100%; background: #f8fafc; color: #1e293b; font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
-  body { display: flex; flex-direction: column; align-items: center; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+  html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; margin: 0; height: 100%; background: #f8fafc; color: #1e293b; font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; touch-action: none; }          /* 서명 중 화면이 밀리거나 당겨 새로고침·뒤로 가지 않게 고정 */
+  button, a { touch-action: manipulation; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 6px 20px calc(6px + env(safe-area-inset-bottom)); }
   h1 { font-family: "Jua", "Pretendard Variable", sans-serif; font-size: 1.8rem; font-weight: 400; margin: 4px 0 2px; }
   body { animation: fadein .45s ease-out; } @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   p.sub { margin: 0 0 10px; font-size: .9rem; color: #475569; text-align: center; line-height: 1.5; }
@@ -56,7 +58,7 @@
   function fail(t) { say(t, 'err'); $('send').disabled = true; $('undo').disabled = true; $('clear').disabled = true; done = true; }
 
   function size() {
-    var aw = Math.min(window.innerWidth - 14, 900);
+    var aw = Math.min(window.innerWidth - 40, 900);                    // 화면 가장자리(뒤로가기 제스처 구역)를 비워 둠
     var ah = Math.max(120, window.innerHeight - 244);
     W = Math.max(160, Math.min(aw, ah * aspect));
     H = W / aspect;
@@ -66,6 +68,33 @@
     draw();
   }
   function px(p) { return [p[0] / 1000 * W * dpr, p[1] / 1000 * H * dpr]; }
+  function brush(s, base) {                                   // 붓펜: 점을 부드러운 곡선으로 잇고 굵기를 따라 채움 (점·끊김 없음)
+    if (!s.length) return;
+    var X = s.map(function (p) { return p[0] / 1000 * W * dpr; }), Y = s.map(function (p) { return p[1] / 1000 * H * dpr; }), w = [], ema = base, i;
+    if (s.length === 1) { ctx.beginPath(); ctx.arc(X[0], Y[0], base * .5, 0, 7); ctx.fill(); return; }
+    for (i = 0; i < s.length; i++) {
+      var f = 1;
+      if (i > 0) { var dt = Math.max(1, s[i][2] - s[i - 1][2]), v = Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]) / dt / dpr; f = Math.min(1.2, Math.max(.5, 1.3 - v * .35)); }
+      ema += (base * f - ema) * .35; w.push(ema);
+    }
+    var out = [], n = s.length;
+    function cr(a, b, c, d, u) { return .5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (-a + 3 * b - 3 * c + d) * u * u * u); }
+    for (i = 0; i < n - 1; i++) {
+      var i0 = Math.max(0, i - 1), i3 = Math.min(n - 1, i + 2), len = Math.hypot(X[i + 1] - X[i], Y[i + 1] - Y[i]), k = Math.max(1, Math.ceil(len / Math.max(.5, w[i] * .25)));
+      for (var q = 0; q < k; q++) { var u = q / k; out.push([cr(X[i0], X[i], X[i + 1], X[i3], u), cr(Y[i0], Y[i], Y[i + 1], Y[i3], u), w[i] + (w[i + 1] - w[i]) * u]); }
+    }
+    out.push([X[n - 1], Y[n - 1], w[n - 1]]);
+    var L = 0, cum = [0];
+    for (i = 1; i < out.length; i++) { L += Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]); cum.push(L); }
+    var ramp = Math.min(L * .3, base * 4);
+    ctx.beginPath();
+    for (i = 0; i < out.length; i++) {
+      var ww = out[i][2];
+      if (ramp > 1) { var a = Math.min(1, cum[i] / ramp), b = Math.min(1, (L - cum[i]) / (ramp * 1.3)); ww *= (.3 + .7 * a * a * (3 - 2 * a)) * (.2 + .8 * b * b * (3 - 2 * b)); }
+      var r = Math.max(.35 * dpr, ww / 2); ctx.moveTo(out[i][0] + r, out[i][1]); ctx.arc(out[i][0], out[i][1], r, 0, 6.2832);
+    }
+    ctx.fill();
+  }
   function draw() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -73,16 +102,9 @@
     ctx.strokeStyle = '#4c6ef5'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([8 * dpr, 6 * dpr]);
     ctx.strokeRect(1 * dpr, 1 * dpr, cv.width - 2 * dpr, cv.height - 2 * dpr); ctx.setLineDash([]);
     ctx.fillStyle = '#c3c9e6'; ctx.font = (12 * dpr) + 'px sans-serif'; ctx.fillText('이 칸 안에만 서명이 들어갑니다', 8 * dpr, 18 * dpr);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
-    var lw = Math.max(2, Math.min(5, H * 0.03)) * dpr;
-    strokes.forEach(function (s) {
-      if (!s.length) return;
-      ctx.lineWidth = lw; ctx.beginPath();
-      var a = px(s[0]); ctx.moveTo(a[0], a[1]);
-      if (s.length === 1) ctx.lineTo(a[0] + 0.1, a[1]);
-      for (var i = 1; i < s.length; i++) { var b = px(s[i]); ctx.lineTo(b[0], b[1]); }
-      ctx.stroke();
-    });
+    ctx.fillStyle = '#000';
+    var base = W * 0.021 * dpr;                 // 붓펜 기본 굵기 (PC 에서 받아 그려도 같은 굵기)
+    strokes.forEach(function (s) { brush(s, base); });
     var n = strokes.length;
     $('undo').disabled = !n || done; $('clear').disabled = !n || done; $('send').disabled = !n || done;
   }
@@ -116,6 +138,18 @@
   $('undo').onclick = function () { strokes.pop(); draw(); };
   $('clear').onclick = function () { strokes = []; draw(); };
   window.addEventListener('resize', size);
+  // 서명 화면 고정: 버튼 누르기 외에는 화면 전환(스크롤·당겨서 새로고침·확대·뒤로가기)이 되지 않게 막음
+  function lock(e) { var t = e.target; if (t && t.closest && t.closest('button, a')) return; if (e.cancelable) e.preventDefault(); }
+  document.addEventListener('touchmove', lock, { passive: false });
+  document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (g) { document.addEventListener(g, function (e) { e.preventDefault(); }); });
+  document.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+  try { history.pushState({ s: 1 }, '', location.href); history.pushState({ s: 2 }, '', location.href); } catch (x) {}
+  window.addEventListener('popstate', function () {                       // 뒤로가기(스와이프) → 이 화면에 그대로 머무름
+    try { history.pushState({ s: 3 }, '', location.href); } catch (x) {}
+    if (!done) say('서명 중에는 화면이 고정됩니다. 아래 버튼으로만 이동하세요.');
+  });
+  window.addEventListener('beforeunload', function (e) { if (strokes.length && !done) { e.preventDefault(); e.returnValue = ''; } });
 
   $('send').onclick = function () {
     if (done || !strokes.length) return;
