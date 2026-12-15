@@ -143,6 +143,8 @@
   #findbar input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 7px 9px; border: 2px solid #94a3b8; border-radius: 9px; -webkit-user-select: text; user-select: text; }
   #findbar input:focus { outline: none; border-color: #1971c2; }
   #findbar .btn { padding: 6px 9px; font-size: .85rem; }
+  #fqMic.on { background: #fee2e2; border-color: #f87171; }
+  #findbar .btn { flex: 0 0 auto; }
   #fqCnt { font-size: .78rem; color: #475569; white-space: nowrap; min-width: 2.6em; text-align: center; }
   #bmbar { display: none; flex: 0 0 auto; align-items: center; gap: 6px; padding: 5px 6px; background: #fff; border-top: 1px solid #e2e8f0; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
   #bmbar .bmc { flex: 0 0 auto; display: inline-flex; align-items: stretch; border: 1px solid #cbd5e1; border-radius: 16px; background: #f8fafc; overflow: hidden; }
@@ -195,7 +197,7 @@
 <div id="bmbar"></div>
 <div id="findbar">
   <input id="fqIn" type="text" enterkeyhint="search" placeholder="문서에서 찾을 말" autocomplete="off">
-  <button class="btn" id="fqGo">찾기</button><span id="fqCnt"></span>
+  <button class="btn" id="fqMic" title="음성으로 입력">🎤</button><button class="btn" id="fqGo">찾기</button><span id="fqCnt"></span>
   <button class="btn" id="fqPrev">▲</button><button class="btn" id="fqNext">▼</button><button class="btn" id="fqClose">✕</button>
 </div>
 <div id="hint"></div>
@@ -1569,7 +1571,7 @@ $('#bFind').onclick = () => {
 $('#fqGo').onclick = doFind; $('#fqIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); doFind(); } };
 $('#fqIn').oninput = () => { if (fnd.hits.length) { clearFind(true); } };
 $('#fqNext').onclick = () => gotoHit(fnd.cur + 1); $('#fqPrev').onclick = () => gotoHit(fnd.cur - 1);
-$('#fqClose').onclick = () => clearFind();
+$('#fqClose').onclick = () => { fqStop(); clearFind(); };
 
 /* ───────── 즐겨찾기 (폰 안 IndexedDB 에 파일째 보관) ───────── */
 const FAV_MAX = 30;
@@ -1651,6 +1653,21 @@ $('#bBm').onclick = () => {
   $('#bmbar').style.display = on ? 'flex' : 'none'; $('#bBm').classList.toggle('on', on); if (on) renderBm();
 };
 $('#scroller').addEventListener('scroll', () => { if ($('#bmbar').style.display === 'flex') { clearTimeout(renderBm.t); renderBm.t = setTimeout(renderBm, 250); } }, { passive: true });
+
+/* 찾기 칸 음성입력: 말이 끝나면 바로 찾음 */
+let fqRec = null;
+function fqStop() { if (fqRec) { try { fqRec.stop(); } catch (e) {} } }
+$('#fqMic').onclick = () => {
+  if (fqRec) return fqStop();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('이 브라우저는 음성 입력을 지원하지 않습니다. 키보드의 마이크(🎤) 버튼을 이용해 주세요.', 3600);
+  const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false;
+  let heard = '';
+  r.onresult = ev => { heard = ''; for (let i = 0; i < ev.results.length; i++) heard += ev.results[i][0].transcript; $('#fqIn').value = heard.trim(); };
+  r.onerror = ev => { toast(ev.error === 'not-allowed' ? '마이크 사용이 허용되지 않았습니다. 브라우저 설정에서 마이크를 허용해 주세요.' : '음성 인식이 중단되었습니다. (' + ev.error + ')', 3600); };
+  r.onend = () => { fqRec = null; $('#fqMic').classList.remove('on'); $('#fqMic').textContent = '🎤'; if (heard.trim()) { $('#fqIn').value = heard.trim(); clearFind(true); doFind(); } };
+  try { clearFind(true); $('#fqIn').value = ''; $('#fqIn').blur(); r.start(); fqRec = r; $('#fqMic').classList.add('on'); $('#fqMic').textContent = '⏹'; toast('말씀하세요…', 1500); } catch (e) { toast('음성 입력을 시작할 수 없습니다.'); }
+};
 </script>
 </body>
 </html>
