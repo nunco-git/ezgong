@@ -161,6 +161,7 @@
   <a class="btn" id="bHome" href="/" target="_top" title="스마트공 첫 화면"><span class="i">🏠</span>홈</a>
   <button class="btn" id="bOpen"><span class="i">📂</span>열기</button>
   <button class="btn" id="bFav"><span class="i">⭐</span>즐겨찾기</button>
+  <button class="btn" id="bGo"><span class="i">🔢</span>쪽찾기</button>
   <button class="btn" id="bPages"><span class="i">🗂</span>쪽정리</button>
   <button class="btn red" id="bReset"><span class="i">↺</span>초기화</button>
   <button class="btn primary" id="bSave"><span class="i">💾</span>저장</button>
@@ -181,7 +182,7 @@
 </section>
 
 <main id="scroller"><div id="pages"></div></main>
-<div id="zoom"><button class="btn" id="zHide" title="메뉴 숨기기">▸</button><button class="btn" id="zGo" style="font-size:.85rem;font-weight:700">쪽↗</button><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button><button class="btn tg" id="zMar" title="여백 빼고 보기">여백<br>제외</button><button class="btn tg" id="zFull" title="전체 화면(주소창 숨김)">⛶<br>전체</button></div>
+<div id="zoom"><button class="btn" id="zHide" title="메뉴 숨기기">▸</button><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button><button class="btn tg" id="zMar" title="여백 빼고 보기">여백<br>제외</button><button class="btn tg" id="zFull" title="전체 화면(주소창 숨김)">⛶<br>전체</button></div>
 <div id="findbar">
   <input id="fqIn" type="text" enterkeyhint="search" placeholder="문서에서 찾을 말" autocomplete="off">
   <button class="btn" id="fqGo">찾기</button><span id="fqCnt"></span>
@@ -512,7 +513,7 @@ function goPage(n) {
 }
 const zoomMin = v => { $('#zoom').classList.toggle('min', v); $('#zHide').textContent = v ? '◂' : '▸'; lsSet('sgpdf_zoom_min', v); };
 $('#zHide').onclick = () => zoomMin(!$('#zoom').classList.contains('min')); zoomMin(!!lsGet('sgpdf_zoom_min', false));
-$('#zGo').onclick = () => { $('#mgInfo').textContent = '전체 ' + pages.length + '쪽 · 지금 ' + curPageNo() + '쪽'; $('#mgNum').value = ''; $('#mgNum').max = pages.length; $('#mgNum').placeholder = '쪽 번호'; openModal('#mGo'); setTimeout(() => $('#mgNum').focus(), 60); };
+$('#bGo').onclick = () => { $('#mgInfo').textContent = '전체 ' + pages.length + '쪽 · 지금 ' + curPageNo() + '쪽'; $('#mgNum').value = ''; $('#mgNum').max = pages.length; $('#mgNum').placeholder = '쪽 번호'; openModal('#mGo'); setTimeout(() => $('#mgNum').focus(), 60); };
 const mgGo = () => { const v = $('#mgNum').value; if (!v) return toast('이동할 쪽 번호를 입력하세요.'); closeModal('#mGo'); goPage(v); };
 $('#mgOk').onclick = mgGo; $('#mgNum').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mgGo(); } });
 $('#mgCancel').onclick = () => closeModal('#mGo');
