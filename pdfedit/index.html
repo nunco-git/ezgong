@@ -121,12 +121,24 @@
   #toast { white-space: pre-line; position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 9px 16px; border-radius: 20px; font-size: .88rem; display: none; z-index: 40; max-width: 90vw; }
   #busy { position: fixed; inset: 0; background: rgba(255,255,255,.6); display: none; align-items: center; justify-content: center; z-index: 50; font-weight: 700; color: #1971c2; }
   @media (max-width: 640px) { #nav .hide-m { display: none; } #status { display: none; } }
+  /* 화면이 좁을 때: 찾기~캡쳐 도구를 한 버튼으로 접고, 누르면 세로 펼침메뉴 → 고른 도구만 옆에 보임 */
+  #toolsToggle { display: none; flex: 0 0 auto; align-items: center; gap: 5px; padding: 2px 9px !important; font-size: .78rem !important; }
+  #toolsToggle .i { font-size: 1rem; }
+  #toolsToggle.open { background: #dbeafe; border-color: #1971c2; }
+  @media (max-width: 1300px) {
+    #toolsToggle { display: inline-flex; }
+    #tools { display: none; }
+    #tools.open { display: flex; position: fixed; z-index: 25; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 10px 30px rgba(15,23,42,.28); max-height: calc(100vh - 70px); overflow-y: auto; animation: dd .15s ease-out; }
+    #tools.open button { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 8px 16px 8px 10px; font-size: .9rem; min-width: 150px; }
+    #tools.open button .i { font-size: 1.15rem; width: 1.5em; text-align: center; }
+  }
+  @keyframes dd { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16a</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16b</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
   <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button> <button class="btn" id="bFav0" style="font-size:1.1rem;padding:14px 20px">⭐ 즐겨찾기 파일</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
@@ -146,6 +158,7 @@
     <button class="btn" id="bOpen2">📂 열기</button>
     <button class="btn" id="bFav">⭐ 즐겨찾기</button>
     <button class="btn" id="bBm">🔖 북마크</button>
+    <button class="btn" id="toolsToggle" title="도구 메뉴 펼치기 (찾기·보기·글자수정·…·캡쳐)" aria-haspopup="true"></button>
     <nav id="tools">
       <button id="bFind" title="문서 내용 찾기 (Ctrl+F)"><span class="i">🔍</span>찾기</button>
       <button data-m="view" class="on" title="보기·이동"><span class="i">👆</span>보기</button>
@@ -542,7 +555,7 @@ function buildOpts() {
 function setMode(m) {
   mode = m; document.body.dataset.mode = m;
   document.querySelectorAll('#tools button[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  buildOpts(); status(HINTS[m]); drawing = null; paintAll();
+  buildOpts(); status(HINTS[m]); drawing = null; paintAll(); if (typeof updToolsLbl === 'function') updToolsLbl();
 }
 document.querySelectorAll('#tools button[data-m]').forEach(b => b.onclick = () => setMode(mode === b.dataset.m && b.dataset.m !== 'view' ? 'view' : b.dataset.m));   // 선택된 도구를 다시 누르면 해제
 
@@ -1357,6 +1370,24 @@ $('#mfAdd').onclick = async () => {
 };
 $('#bFav').onclick = $('#bFav0').onclick = async () => { await renderFav(); openM('#mFav'); };
 $('#mfClose').onclick = () => closeM('#mFav');
+
+/* ───────── 좁은 화면: 도구 펼침메뉴 ───────── */
+const TT = $('#toolsToggle'), TN = $('#tools');
+function updToolsLbl() {
+  const b = document.querySelector('#tools button[data-m="' + mode + '"]') || document.querySelector('#tools button[data-m="view"]');
+  TT.innerHTML = b.innerHTML + '<span style="font-size:.7rem;color:#64748b">▾</span>';
+}
+function closeTools() { TN.classList.remove('open'); TT.classList.remove('open'); }
+TT.onclick = e => {
+  e.stopPropagation();
+  if (TN.classList.contains('open')) return closeTools();
+  const r = TT.getBoundingClientRect(); TN.style.left = Math.max(4, Math.min(r.left, innerWidth - 190)) + 'px'; TN.style.top = (r.bottom + 4) + 'px';
+  TN.classList.add('open'); TT.classList.add('open');
+};
+TN.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(closeTools, 0); });
+document.addEventListener('click', e => { if (!e.target.closest('#tools') && !e.target.closest('#toolsToggle')) closeTools(); });
+{ let w0 = innerWidth; window.addEventListener('resize', () => { if (innerWidth !== w0) { w0 = innerWidth; closeTools(); } }); }
+updToolsLbl();
 </script>
 </body>
 </html>
