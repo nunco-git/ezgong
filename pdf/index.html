@@ -811,8 +811,15 @@ async function onPageTap(p, ev) {
     const h = await layoutHint(p, x, y, cell), reg = { x: h.tx, y: h.by - h.size, w: h.right - h.tx, h: h.size * 1.3 };
     openText({ id: 0, page: p.idx, type: 'edit', text: '', sz: null, isNew: true, cv: { x: h.tx, y: h.by - h.size, w: 0, h: 0 }, tx: h.tx, by: h.by, size: h.size, pitch: h.pitch, reg, bg: [255, 255, 255], lim: h.lim, align: h.align, valign: h.valign });
   } else if (mode === 'check') {
-    let rect;
-    if (cell && cell.w <= 44 && cell.h <= 44) rect = cell;
+    let rect, fs = 0;
+    try {                                                     // 그 칸(또는 누른 자리)에 있는 기존 글자 크기를 찾아 체크 크기로 사용
+      const its = (await pageText(p)).filter(t => cell ? (t.x + t.w / 2 >= cell.x && t.x + t.w / 2 <= cell.x + cell.w && (t.top + t.bottom) / 2 >= cell.y && (t.top + t.bottom) / 2 <= cell.y + cell.h) : (x >= t.x - 3 && x <= t.x + t.w + 3 && y >= t.top - 3 && y <= t.bottom + 3));
+      if (its.length) { const sz = its.map(t => t.size).sort((m, n) => m - n); fs = Math.min(36, Math.max(7, sz[sz.length >> 1])); }
+    } catch (e) {}
+    if (fs) {
+      const cx = cell && cell.w <= 44 && cell.h <= 44 ? cell.x + cell.w / 2 : x, cy = cell && cell.w <= 44 && cell.h <= 44 ? cell.y + cell.h / 2 : y;
+      rect = { x: Math.min(Math.max(0, cx - fs / 2), p.pw - fs), y: Math.min(Math.max(0, cy - fs / 2), p.ph - fs), w: fs, h: fs };
+    } else if (cell && cell.w <= 44 && cell.h <= 44) rect = cell;
     else { const s = 14; rect = { x: Math.min(Math.max(0, x - s / 2), p.pw - s), y: Math.min(Math.max(0, y - s / 2), p.ph - s), w: s, h: s }; }
     pushUndo(); items = [...items, { id: nextId++, page: p.idx, type: 'check', ...rect }]; renderLayer(p.idx);
   } else if (mode === 'hand') {
@@ -1448,21 +1455,22 @@ $('#bInstall').onclick = async () => {
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* ───────── 화면 쓸어서 뒤로가기·나가기 잠금 ───────── */
 (function backLock() {
-  let lastToast = -1e9;
-  const arm = () => {                                         // 브라우저는 '손으로 만진 뒤'에 쌓은 기록만 뒤로가기에 반영하므로 터치 때마다 잠금 상태를 확인(풀렸으면 다시 쌓음)
-    try { if (history.state && history.state.sgpdf) return; history.pushState({ sgpdf: 1 }, '', location.href); history.pushState({ sgpdf: 2 }, '', location.href); } catch (e) {}
-  };
-  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, arm, { passive: true, capture: true }));
+  /* 브라우저는 '손가락을 뗀 순간 등 사용자 조작' 때 쌓은 기록만 뒤로가기 한 칸으로 인정하고, 조작 없이 쌓은 기록은 건너뛰어 앱을 나가 버림.
+     그래서 ① 손가락을 뗄 때마다 여유 기록을 여러 칸 쌓아 두고 ② 뒤로 가도 남은 칸이 있으면 그대로 두며 ③ 바닥에 가까워지면 즉시 다시 쌓음 */
+  let lastToast = -1e9; const DEPTH = 6;
+  const depth = () => (history.state && history.state.sgpdf) || 0;
+  const fill = () => { try { for (let n = depth() + 1; n <= DEPTH; n++) history.pushState({ sgpdf: n }, '', location.href); } catch (e) {} };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, () => { if (depth() < DEPTH - 1) fill(); }, { passive: true, capture: true }));
+  window.addEventListener('pageshow', () => setTimeout(fill, 0));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) fill(); });
   /* 화면 양쪽 가장자리에서 시작하는 쓸기(왼→오, 오→왼)는 브라우저의 뒤로·앞으로 제스처로 넘어가기 전에 막음 (버튼·입력칸 위는 제외) */
   const EDGE = 16;
   window.addEventListener('touchstart', e => {
     const t = e.touches[0]; if (!t || e.touches.length > 1) return;
     if ((t.clientX <= EDGE || t.clientX >= window.innerWidth - EDGE) && !(e.target.closest && e.target.closest('button, a, input, select, textarea, label, .modal'))) e.preventDefault();
   }, { passive: false, capture: true });
-  window.addEventListener('pageshow', () => setTimeout(arm, 0));                      // 다른 앱 갔다가 돌아왔을 때
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) arm(); });
-  window.addEventListener('popstate', () => {                 // 가장자리 쓸기·뒤로가기 → 화면을 떠나지 않고 제자리
-    try { history.pushState({ sgpdf: 2 }, '', location.href); } catch (e) {}
+  window.addEventListener('popstate', () => {                 // 뒤로·앞으로 제스처 → 화면을 떠나지 않고 제자리
+    if (depth() < 2) fill();                                  // 바닥(마지막 두 칸)에 닿으면 즉시 다시 쌓음
     if (performance.now() - lastToast > 2500) { lastToast = performance.now(); toast('화면을 쓸어서 뒤로가거나 닫는 동작이 잠겨 있습니다.', 2000); }
   });
   window.addEventListener('beforeunload', e => { if (items.length) { e.preventDefault(); e.returnValue = ''; } });
