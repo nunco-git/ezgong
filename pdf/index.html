@@ -136,13 +136,30 @@
   .dot.on { box-shadow: 0 0 0 3px #1971c2; }
   #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(15,23,42,.9); color: #fff; padding: 10px 16px; border-radius: 22px; font-size: .88rem; z-index: 50; display: none; max-width: 90%; text-align: center; }
   #busy { position: fixed; inset: 0; z-index: 60; background: rgba(248,250,252,.75); display: none; align-items: center; justify-content: center; font-weight: 700; color: #1864ab; }
+
+  /* 찾기 줄 · 즐겨찾기 */
+  #findbar { display: none; flex: 0 0 auto; align-items: center; gap: 5px; padding: 5px 6px; background: #fff; border-top: 1px solid #e2e8f0; }
+  #findbar input { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 7px 9px; border: 2px solid #94a3b8; border-radius: 9px; -webkit-user-select: text; user-select: text; }
+  #findbar input:focus { outline: none; border-color: #1971c2; }
+  #findbar .btn { padding: 6px 9px; font-size: .85rem; }
+  #fqCnt { font-size: .78rem; color: #475569; white-space: nowrap; min-width: 2.6em; text-align: center; }
+  .fhl { position: absolute; inset: 0; pointer-events: none; }
+  .fhl i { position: absolute; background: rgba(255,213,0,.45); border-radius: 2px; }
+  .fhl i.cur { background: rgba(255,120,0,.5); outline: 2px solid #e8590c; }
+  .fav { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+  .fav .fo { flex: 1; min-width: 0; text-align: left; padding: 10px 11px; }
+  .fav .fo b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fav .fo small { color: #64748b; font-weight: 400; }
+  .fav .fd { padding: 10px 12px; color: #b42318; }
+  #bFind.on { background: #dbeafe; color: #1864ab; }
 </style>
 </head>
 <body>
 
 <header id="bar">
-  <a class="btn" id="bHome" href="/" target="_top" title="스마트공 첫 화면">🏠 홈</a>
+  <a class="btn" id="bHome" href="/" target="_top" title="스마트공 첫 화면">🏠</a>
   <button class="btn" id="bOpen">📂 열기</button>
+  <button class="btn" id="bFav">⭐ 즐겨찾기</button>
   <button class="btn" id="bPages">🗂 쪽 정리</button>
   <button class="btn red" id="bReset">↺ 초기화</button>
   <button class="btn primary" id="bSave">💾 저장</button>
@@ -152,6 +169,7 @@
   <h1>스마트폰용 PDF편집기</h1>
   <p class="sub">PDF 편집, 신청서 및 서명 입력<br>파일은 폰 안에서만 처리되고 서버로 보내지 않습니다.</p>
   <button class="btn primary big" id="bOpen2">📂 PDF · 사진 열기</button>
+  <button class="btn big" id="bFav2">⭐ 즐겨찾기 파일 열기</button>
   <button class="btn green big" id="bInstall">📲 홈 화면에 바로가기 추가</button>
   <div class="card"><b>🖊 필기</b><span>글자 대신 손글씨로 직접 쓰고 싶을 때, 칸을 정해 손가락이나 펜으로 씁니다. 쓴 크기 그대로 칸에 들어갑니다.</span></div>
   <div class="card"><b>✍ 서명 넣기</b><span>손가락이나 펜으로 서명하고 원하는 칸 크기에 맞춰 넣습니다. 자주 쓰는 서명은 저장해 둘 수 있습니다.</span></div>
@@ -163,9 +181,15 @@
 
 <main id="scroller"><div id="pages"></div></main>
 <div id="zoom"><button class="btn" id="zHide" title="메뉴 숨기기">▸</button><button class="btn" id="zGo" style="font-size:.85rem;font-weight:700">쪽↗</button><button class="btn" id="zIn">＋</button><button class="btn" id="zFit">⤢</button><button class="btn" id="zOut">－</button><button class="btn tg" id="zMar" title="여백 빼고 보기">여백<br>제외</button><button class="btn tg" id="zFull" title="전체 화면(주소창 숨김)">⛶<br>전체</button></div>
+<div id="findbar">
+  <input id="fqIn" type="text" enterkeyhint="search" placeholder="문서에서 찾을 말" autocomplete="off">
+  <button class="btn" id="fqGo">찾기</button><span id="fqCnt"></span>
+  <button class="btn" id="fqPrev">▲</button><button class="btn" id="fqNext">▼</button><button class="btn" id="fqClose">✕</button>
+</div>
 <div id="hint"></div>
 <div id="actbar"></div>
 <nav id="tools">
+  <button id="bFind"><span class="i">🔍</span>찾기</button>
   <button data-m="view" class="on"><span class="i">👆</span>보기</button>
   <button data-m="text"><span class="i">✏️</span>입력·수정</button>
   <button data-m="check"><span class="i">✔</span>체크</button>
@@ -241,6 +265,14 @@
   <p id="mgInfo" style="margin:4px 0 8px"></p>
   <input id="mgNum" type="number" inputmode="numeric" min="1" style="width:100%;font-size:1.3rem;padding:10px;border:2px solid #cbd5e1;border-radius:10px;text-align:center">
   <div class="row" style="margin-top:10px"><button class="btn" id="mgFirst">처음</button><button class="btn" id="mgLast">끝</button><button class="btn" id="mgCancel">취소</button><button class="btn primary" id="mgOk">이동</button></div>
+</div></div>
+
+<div class="modal" id="mFav"><div class="sheet">
+  <h2>⭐ 즐겨찾기</h2>
+  <p>자주 보는 파일을 <b>이 폰 안에</b> 저장해 두고 바로 엽니다. 서버로 보내지 않습니다. (최대 30개 · 편집 전 원본이 저장됩니다)</p>
+  <button class="btn primary" id="mfAdd" style="width:100%;margin:4px 0 8px">⭐ 지금 문서를 즐겨찾기에 추가</button>
+  <div id="mfList"></div>
+  <div class="row"><button class="btn" id="mfClose">닫기</button></div>
 </div></div>
 
 <div id="toast"></div>
@@ -338,7 +370,7 @@ async function imageToPdf(data, type) {
 async function loadPdf() {
   if (pdf) { try { pdf.destroy(); } catch (e) {} }
   pdf = await pdfjsLib.getDocument({ data: bytes.slice(), cMapUrl: './lib/cmaps/', cMapPacked: true }).promise;
-  pages = [];
+  pages = []; clearFind();
   const host = $('#pages'); host.innerHTML = '';
   for (let i = 0; i < pdf.numPages; i++) {
     const page = await pdf.getPage(i + 1);
@@ -1442,6 +1474,137 @@ if (new URLSearchParams(location.search).get('shared')) (async () => {
   } catch (e) { toast('공유받은 파일을 열지 못했습니다.'); }
 })();
 window.__app = { lightCell, detectCell, vecSegs, vectorCell, get items() { return items; }, get pages() { return pages; }, get mode() { return mode; } };   // 시험용
+
+/* ───────── 문서 내용 찾기 ───────── */
+let fnd = { q: '', hits: [], cur: -1 };
+function clearFind(keepBar) {
+  document.querySelectorAll('.fhl').forEach(e => e.remove());
+  fnd = { q: '', hits: [], cur: -1 }; $('#fqCnt').textContent = '';
+  if (!keepBar) { $('#findbar').style.display = 'none'; $('#bFind').classList.remove('on'); }
+}
+async function pageHits(p, q) {                                 // 한 쪽에서 q(공백 무시, 대소문자 무시)를 찾아 칠할 네모 목록으로
+  const its = await pageText(p), rows = [];
+  its.slice().sort((a, b) => a.top - b.top).forEach(t => {
+    const cy = (t.top + t.bottom) / 2, r = rows.find(r => Math.abs(r.cy - cy) < t.size * .5);
+    if (r) r.its.push(t); else rows.push({ cy, its: [t] });
+  });
+  const out = [];
+  for (const r of rows) {
+    r.its.sort((a, b) => a.x - b.x);
+    const chars = []; let str = '';
+    r.its.forEach(t => { for (let i = 0; i < t.str.length; i++) { const c = t.str[i]; if (/\s/.test(c)) continue; chars.push({ t, i }); str += c.toLowerCase(); } });
+    for (let at = str.indexOf(q); at >= 0; at = str.indexOf(q, at + q.length)) {
+      const rects = [], seg = chars.slice(at, at + q.length);
+      let k = 0;
+      while (k < seg.length) {
+        let e = k; while (e + 1 < seg.length && seg[e + 1].t === seg[k].t) e++;
+        const t = seg[k].t, len = t.str.length, tot = measureText(t.str, 10) || 1;
+        const f0 = len ? measureText(t.str.slice(0, seg[k].i), 10) / tot : 0, f1 = measureText(t.str.slice(0, seg[e].i + 1), 10) / tot;
+        rects.push({ x: t.x + t.w * f0, y: t.top, w: Math.max(2, t.w * (f1 - f0)), h: t.bottom - t.top });
+        k = e + 1;
+      }
+      out.push({ page: p.idx, rects });
+    }
+  }
+  return out;
+}
+function paintFind() {
+  document.querySelectorAll('.fhl').forEach(e => e.remove());
+  const byPage = {};
+  fnd.hits.forEach((h, n) => (byPage[h.page] = byPage[h.page] || []).push([h, n]));
+  for (const pi in byPage) {
+    const p = pages[pi]; if (!p) continue;
+    const box = document.createElement('div'); box.className = 'fhl';
+    byPage[pi].forEach(([h, n]) => h.rects.forEach(r => {
+      const i = document.createElement('i'); if (n === fnd.cur) i.className = 'cur';
+      i.style.cssText = 'left:' + (r.x / p.pw * 100) + '%;top:' + (r.y / p.ph * 100) + '%;width:' + (r.w / p.pw * 100) + '%;height:' + (r.h / p.ph * 100) + '%';
+      box.appendChild(i);
+    }));
+    p.pin.appendChild(box);
+  }
+}
+function gotoHit(n) {
+  if (!fnd.hits.length) return;
+  fnd.cur = (n + fnd.hits.length) % fnd.hits.length; paintFind();
+  $('#fqCnt').textContent = (fnd.cur + 1) + '/' + fnd.hits.length;
+  const el = document.querySelector('.fhl i.cur'); if (el) el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+}
+async function doFind() {
+  const raw = $('#fqIn').value, q = raw.replace(/\s+/g, '').toLowerCase();
+  if (!q) return toast('찾을 말을 입력하세요.');
+  if (!pages.length) return;
+  if (q === fnd.q && fnd.hits.length) return gotoHit(fnd.cur + 1);          // 같은 말을 또 누르면 다음 것으로
+  $('#fqIn').blur();
+  await busy(async () => {
+    fnd = { q, hits: [], cur: -1 }; let noText = 0;
+    for (const p of pages) {
+      let its = []; try { its = await pageText(p); } catch (e) {}
+      if (!its.length) noText++;
+      try { fnd.hits.push(...await pageHits(p, q)); } catch (e) {}
+    }
+    if (!fnd.hits.length) { paintFind(); $('#fqCnt').textContent = '0건'; toast('"' + raw.trim() + '" 을(를) 찾지 못했습니다.' + (noText ? ' (글자가 없는 스캔 쪽 ' + noText + '개는 검색되지 않습니다)' : ''), 3600); return; }
+    const top = curPageNo() - 1, i0 = fnd.hits.findIndex(h => h.page >= top);        // 지금 보는 쪽에서 가까운 것부터
+    gotoHit(i0 < 0 ? 0 : i0);
+    if (noText) toast('글자가 없는 스캔 쪽 ' + noText + '개는 검색되지 않습니다.', 3000);
+  });
+}
+$('#bFind').onclick = () => {
+  if (!pages.length) return toast('먼저 파일을 열어 주세요.');
+  const on = $('#findbar').style.display !== 'flex';
+  if (!on) return clearFind();
+  $('#findbar').style.display = 'flex'; $('#bFind').classList.add('on'); setTimeout(() => $('#fqIn').focus(), 60);
+};
+$('#fqGo').onclick = doFind; $('#fqIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); doFind(); } };
+$('#fqIn').oninput = () => { if (fnd.hits.length) { clearFind(true); } };
+$('#fqNext').onclick = () => gotoHit(fnd.cur + 1); $('#fqPrev').onclick = () => gotoHit(fnd.cur - 1);
+$('#fqClose').onclick = () => clearFind();
+
+/* ───────── 즐겨찾기 (폰 안 IndexedDB 에 파일째 보관) ───────── */
+const FAV_MAX = 30;
+const favList = async () => { try { return (await idb.get('favs')) || []; } catch (e) { return []; } };
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+async function renderFav() {
+  const list = await favList(), host = $('#mfList'); host.innerHTML = '';
+  $('#mfAdd').style.display = origBytes ? '' : 'none';
+  if (!list.length) { host.innerHTML = '<p style="color:#64748b;text-align:center;margin:14px 0">등록된 파일이 없습니다.</p>'; return; }
+  list.slice().sort((a, b) => b.t - a.t).forEach(f => {
+    const row = document.createElement('div'); row.className = 'fav';
+    const o = document.createElement('button'); o.className = 'btn fo';
+    const nm = document.createElement('b'); nm.textContent = '📄 ' + f.name;
+    const sm = document.createElement('small'); sm.textContent = fmtSize(f.size) + ' · ' + new Date(f.t).toLocaleDateString('ko-KR');
+    o.append(nm, sm); o.onclick = () => openFav(f.id);
+    const d = document.createElement('button'); d.className = 'btn fd'; d.textContent = '✕'; d.title = '목록에서 삭제';
+    d.onclick = async () => {
+      if (d.dataset.ask !== '1') { d.dataset.ask = '1'; d.textContent = '삭제?'; setTimeout(() => { d.dataset.ask = ''; d.textContent = '✕'; }, 2500); return; }
+      try { await idb.del('favf:' + f.id); await idb.put('favs', (await favList()).filter(x => x.id !== f.id)); } catch (e) {}
+      renderFav();
+    };
+    row.append(o, d); host.appendChild(row);
+  });
+}
+async function openFav(id) {
+  closeModal('#mFav');
+  await busy(async () => {
+    const f = (await favList()).find(x => x.id === id), b = await idb.get('favf:' + id);
+    if (!f || !b) return toast('즐겨찾기 파일을 찾을 수 없습니다.');
+    bytes = new Uint8Array(b); origBytes = bytes; baseName = f.name; items = []; undoStack = []; selId = null; region = null;
+    await loadPdf();
+  });
+}
+$('#mfAdd').onclick = async () => {
+  if (!origBytes) return;
+  const list = await favList(), ex = list.find(x => x.name === baseName);
+  if (!ex && list.length >= FAV_MAX) return toast('즐겨찾기는 ' + FAV_MAX + '개까지입니다. 안 쓰는 것을 지워 주세요.', 3200);
+  const id = ex ? ex.id : Date.now().toString(36);
+  try {
+    await idb.put('favf:' + id, origBytes);
+    await idb.put('favs', list.filter(x => x.id !== id).concat({ id, name: baseName, size: origBytes.length, t: Date.now() }));
+    toast(ex ? '같은 이름의 즐겨찾기를 새로 바꿨습니다.' : '⭐ 즐겨찾기에 추가했습니다.');
+  } catch (e) { toast('폰 저장 공간이 부족해 저장하지 못했습니다.', 3200); }
+  renderFav();
+};
+const openFavDlg = async () => { await renderFav(); openModal('#mFav'); };
+$('#bFav').onclick = $('#bFav2').onclick = openFavDlg; $('#mfClose').onclick = () => closeModal('#mFav');
 </script>
 </body>
 </html>
