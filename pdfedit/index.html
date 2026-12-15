@@ -136,13 +136,19 @@
   /* 펼침메뉴 묶음: 넓은 화면에서는 원래 자리에 그대로, 좁은 화면에서는 한 버튼으로 접힘 */
   .ddm { display: contents; }
   #fileToggle, #moreToggle { display: none; }
-  #bReset { order: 1; } #bSave { order: 2; } #bMerge { order: 3; }
+  #bOrg { order: 1; } #bUndo { order: 2; } #bRedo { order: 3; } #bReset { order: 4; } #bSave { order: 5; } #bMerge { order: 6; }
+  #bGoPage, #bMerge .nr, #bMerge .wd { display: none; } #bMerge .wd { display: inline; }
   #moreToggle { align-items: center; padding: 4px 8px !important; }
-  #fileToggle.open, #moreToggle.open { background: #dbeafe; border-color: #1971c2; }
+  #fileToggle.open { background: #dbeafe; border-color: #1971c2; }
+  #moreToggle.open { background: #1864ab; }
+  .acts { z-index: 30; }
   @media (max-width: 1300px) {
     #fileToggle, #moreToggle { display: inline-flex; align-items: center; gap: 5px; }
     #fileToggle { padding: 4px 9px !important; font-size: .8rem !important; }
-    #bSave { order: 0; } #bReset, #bMerge { order: 0; }
+    #bOrg, #bUndo, #bRedo, #bSave, #bReset, #bMerge { order: 0; }
+    #bUndo { order: 1; } #bRedo { order: 2; } #moreToggle { order: 3; }
+    #bGoPage { display: flex; } #bMerge .wd { display: none; } #bMerge .nr { display: inline; }
+    .ddm.open #bSave { background: #1971c2; color: #fff; } .ddm.open #bSave:hover { background: #1864ab; }
     .ddm { display: none; }
     .ddm.open { display: flex; position: fixed; z-index: 25; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 10px 30px rgba(15,23,42,.28); animation: dd .15s ease-out; }
     .ddm.open .btn { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-width: 170px; border-color: transparent !important; background: #fff; padding: 9px 16px !important; font-size: .92rem !important; text-align: left; }
@@ -153,7 +159,7 @@
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16c</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16d</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
   <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button> <button class="btn" id="bFav0" style="font-size:1.1rem;padding:14px 20px">⭐ 즐겨찾기 파일</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
@@ -192,14 +198,15 @@
     </nav>
     <div id="opts"></div>
     <div class="acts">
-      <button class="btn" id="bOrg" title="쪽 순서·회전·삭제·복제">🗂 쪽정리</button>
       <button class="btn" id="bUndo" title="뒤로 되돌리기 (Ctrl+Z)">↶</button>
       <button class="btn" id="bRedo" title="앞으로 되돌리기 (Ctrl+Y)">↷</button>
-      <button class="btn primary" id="bSave" title="저장 (Ctrl+S)">💾 저장</button>
-      <button class="btn" id="moreToggle" title="더보기 (초기화·PDF병합기)" aria-haspopup="true">▾</button>
+      <button class="btn primary" id="moreToggle" title="메뉴 (저장·초기화·쪽이동·쪽정리·홈)" aria-haspopup="true">💾 저장 <span style="font-size:.7rem">▾</span></button>
       <div id="moreGrp" class="ddm">
+        <button class="btn primary" id="bSave" title="저장 (Ctrl+S)">💾 저장</button>
+        <button class="btn" id="bGoPage" title="쪽 번호로 이동">🔢 쪽이동</button>
+        <button class="btn" id="bOrg" title="쪽 순서·회전·삭제·복제">🗂 쪽정리</button>
         <button class="btn" id="bReset" title="이 파일을 처음 열었을 때 상태로 되돌리기 (편집 내용 모두 취소)">🔄 초기화</button>
-        <a class="btn" id="bMerge" href="https://pdf-frontend-sigma-one.vercel.app/" target="_self" title="PDF·이미지 병합기로 가기" style="text-decoration:none;color:inherit">📎 PDF병합기</a>
+        <a class="btn" id="bMerge" href="https://pdf-frontend-sigma-one.vercel.app/" target="_self" title="PDF·이미지 병합기로 가기" style="text-decoration:none;color:inherit"><span class="wd">📎 PDF병합기</span><span class="nr">🏠 홈 (PDF병합기 첫 화면)</span></a>
       </div>
     </div>
   </div>
@@ -281,6 +288,13 @@
   <button class="btn primary" id="mfAdd" style="width:100%;margin:4px 0 8px">⭐ 지금 문서를 즐겨찾기에 추가</button>
   <div id="mfList"></div>
   <div class="row"><button class="btn" id="mfClose">닫기</button></div>
+</div></div>
+
+<div class="modal" id="mGo"><div class="sheet" style="max-width:340px">
+  <h2>🔢 쪽 이동</h2>
+  <p id="mgInfo" style="margin:4px 0 8px;color:#475569"></p>
+  <input id="mgNum" type="number" inputmode="numeric" min="1" placeholder="쪽 번호" style="width:100%;font-size:1.3rem;padding:10px;border:2px solid #cbd5e1;border-radius:10px;text-align:center">
+  <div class="row"><button class="btn" id="mgFirst">처음</button><button class="btn" id="mgLast">끝</button><button class="btn" id="mgCancel">취소</button><button class="btn primary" id="mgOk">이동</button></div>
 </div></div>
 
 <div id="toast"></div>
@@ -1426,6 +1440,13 @@ MT.onclick = e => { e.stopPropagation(); toggleDd(MT, MG, true); };
 [FG, MG].forEach(g => g.addEventListener('click', e => { if (e.target.closest('.btn')) setTimeout(closeDd, 0); }));
 document.addEventListener('click', e => { if (!e.target.closest('.ddm') && !e.target.closest('#fileToggle') && !e.target.closest('#moreToggle')) closeDd(); });
 { let w1 = innerWidth; window.addEventListener('resize', () => { if (innerWidth !== w1) { w1 = innerWidth; closeDd(); } }); }
+
+/* 쪽 이동 (좁은 화면 메뉴용) */
+$('#bGoPage').onclick = () => { if (!pages.length) return; $('#mgInfo').textContent = '전체 ' + pages.length + '쪽 · 지금 ' + (curPage() + 1) + '쪽'; $('#mgNum').value = ''; $('#mgNum').max = pages.length; openM('#mGo'); setTimeout(() => $('#mgNum').focus(), 60); };
+const mgGo = () => { const v = parseInt($('#mgNum').value, 10); if (!v) return toast('이동할 쪽 번호를 입력하세요.'); closeM('#mGo'); goPage(v - 1); };
+$('#mgOk').onclick = mgGo; $('#mgNum').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); mgGo(); } };
+$('#mgCancel').onclick = () => closeM('#mGo');
+$('#mgFirst').onclick = () => { closeM('#mGo'); goPage(0); }; $('#mgLast').onclick = () => { closeM('#mGo'); goPage(pages.length - 1); };
 </script>
 </body>
 </html>
