@@ -133,12 +133,27 @@
     #tools.open button .i { font-size: 1.15rem; width: 1.5em; text-align: center; }
   }
   @keyframes dd { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  /* 펼침메뉴 묶음: 넓은 화면에서는 원래 자리에 그대로, 좁은 화면에서는 한 버튼으로 접힘 */
+  .ddm { display: contents; }
+  #fileToggle, #moreToggle { display: none; }
+  #bReset { order: 1; } #bSave { order: 2; } #bMerge { order: 3; }
+  #moreToggle { align-items: center; padding: 4px 8px !important; }
+  #fileToggle.open, #moreToggle.open { background: #dbeafe; border-color: #1971c2; }
+  @media (max-width: 1300px) {
+    #fileToggle, #moreToggle { display: inline-flex; align-items: center; gap: 5px; }
+    #fileToggle { padding: 4px 9px !important; font-size: .8rem !important; }
+    #bSave { order: 0; } #bReset, #bMerge { order: 0; }
+    .ddm { display: none; }
+    .ddm.open { display: flex; position: fixed; z-index: 25; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 10px 30px rgba(15,23,42,.28); animation: dd .15s ease-out; }
+    .ddm.open .btn { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-width: 170px; border-color: transparent !important; background: #fff; padding: 9px 16px !important; font-size: .92rem !important; text-align: left; }
+    .ddm.open .btn:hover { background: #f1f5f9; }
+  }
 </style>
 </head>
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16b</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16c</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
   <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button> <button class="btn" id="bFav0" style="font-size:1.1rem;padding:14px 20px">⭐ 즐겨찾기 파일</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
@@ -155,9 +170,12 @@
 
 <section id="app">
   <div class="row1">
-    <button class="btn" id="bOpen2">📂 열기</button>
-    <button class="btn" id="bFav">⭐ 즐겨찾기</button>
-    <button class="btn" id="bBm">🔖 북마크</button>
+    <button class="btn" id="fileToggle" title="파일 메뉴 (열기·즐겨찾기·북마크)" aria-haspopup="true"></button>
+    <div id="fileGrp" class="ddm">
+      <button class="btn" id="bOpen2">📂 열기</button>
+      <button class="btn" id="bFav">⭐ 즐겨찾기</button>
+      <button class="btn" id="bBm">🔖 북마크</button>
+    </div>
     <button class="btn" id="toolsToggle" title="도구 메뉴 펼치기 (찾기·보기·글자수정·…·캡쳐)" aria-haspopup="true"></button>
     <nav id="tools">
       <button id="bFind" title="문서 내용 찾기 (Ctrl+F)"><span class="i">🔍</span>찾기</button>
@@ -177,9 +195,12 @@
       <button class="btn" id="bOrg" title="쪽 순서·회전·삭제·복제">🗂 쪽정리</button>
       <button class="btn" id="bUndo" title="뒤로 되돌리기 (Ctrl+Z)">↶</button>
       <button class="btn" id="bRedo" title="앞으로 되돌리기 (Ctrl+Y)">↷</button>
-      <button class="btn" id="bReset" title="이 파일을 처음 열었을 때 상태로 되돌리기 (편집 내용 모두 취소)">🔄 초기화</button>
       <button class="btn primary" id="bSave" title="저장 (Ctrl+S)">💾 저장</button>
-            <a class="btn" id="bMerge" href="https://pdf-frontend-sigma-one.vercel.app/" target="_self" title="PDF·이미지 병합기로 가기" style="text-decoration:none;color:inherit">📎 PDF병합기</a>
+      <button class="btn" id="moreToggle" title="더보기 (초기화·PDF병합기)" aria-haspopup="true">▾</button>
+      <div id="moreGrp" class="ddm">
+        <button class="btn" id="bReset" title="이 파일을 처음 열었을 때 상태로 되돌리기 (편집 내용 모두 취소)">🔄 초기화</button>
+        <a class="btn" id="bMerge" href="https://pdf-frontend-sigma-one.vercel.app/" target="_self" title="PDF·이미지 병합기로 가기" style="text-decoration:none;color:inherit">📎 PDF병합기</a>
+      </div>
     </div>
   </div>
   <div id="findbar">
@@ -1380,7 +1401,7 @@ function updToolsLbl() {
 function closeTools() { TN.classList.remove('open'); TT.classList.remove('open'); }
 TT.onclick = e => {
   e.stopPropagation();
-  if (TN.classList.contains('open')) return closeTools();
+  closeDd(); if (TN.classList.contains('open')) return closeTools();
   const r = TT.getBoundingClientRect(); TN.style.left = Math.max(4, Math.min(r.left, innerWidth - 190)) + 'px'; TN.style.top = (r.bottom + 4) + 'px';
   TN.classList.add('open'); TT.classList.add('open');
 };
@@ -1388,6 +1409,23 @@ TN.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(c
 document.addEventListener('click', e => { if (!e.target.closest('#tools') && !e.target.closest('#toolsToggle')) closeTools(); });
 { let w0 = innerWidth; window.addEventListener('resize', () => { if (innerWidth !== w0) { w0 = innerWidth; closeTools(); } }); }
 updToolsLbl();
+
+/* ───────── 좁은 화면: 파일 메뉴(열기·즐겨찾기·북마크) · 더보기 메뉴(초기화·PDF병합기) ───────── */
+const FT = $('#fileToggle'), FG = $('#fileGrp'), MT = $('#moreToggle'), MG = $('#moreGrp');
+FT.innerHTML = '📂 파일 <span style="font-size:.7rem;color:#64748b">▾</span>';
+function closeDd() { [[FT, FG], [MT, MG]].forEach(([t, g]) => { t.classList.remove('open'); g.classList.remove('open'); }); }
+function toggleDd(t, g, right) {
+  const was = g.classList.contains('open'); closeTools(); closeDd(); if (was) return;
+  g.classList.add('open'); t.classList.add('open');
+  const r = t.getBoundingClientRect(), w = g.offsetWidth;
+  g.style.top = (r.bottom + 4) + 'px';
+  g.style.left = right ? Math.max(4, Math.min(innerWidth - w - 4, r.right - w)) + 'px' : Math.max(4, Math.min(r.left, innerWidth - w - 4)) + 'px';
+}
+FT.onclick = e => { e.stopPropagation(); toggleDd(FT, FG, false); };
+MT.onclick = e => { e.stopPropagation(); toggleDd(MT, MG, true); };
+[FG, MG].forEach(g => g.addEventListener('click', e => { if (e.target.closest('.btn')) setTimeout(closeDd, 0); }));
+document.addEventListener('click', e => { if (!e.target.closest('.ddm') && !e.target.closest('#fileToggle') && !e.target.closest('#moreToggle')) closeDd(); });
+{ let w1 = innerWidth; window.addEventListener('resize', () => { if (innerWidth !== w1) { w1 = innerWidth; closeDd(); } }); }
 </script>
 </body>
 </html>
