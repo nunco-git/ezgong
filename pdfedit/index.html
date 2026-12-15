@@ -53,6 +53,29 @@
   #opts { flex-wrap: nowrap; font-size: .85rem; color: #475569; background: #f1f5f9; border-radius: 10px; padding: 2px 8px; min-height: 28px; margin-left: 4px; font-size: .8rem; }
   #opts select, #opts input[type=number] { padding: 2px 4px; font-size: .8rem; }
   #opts .grp { margin-right: 6px; gap: 3px; }
+  #findbar { display: none; align-items: center; gap: 5px; padding: 4px 8px; background: #fff; border-bottom: 1px solid #e2e8f0; flex: 0 0 auto; }
+  #findbar input { flex: 1; min-width: 0; max-width: 420px; font: inherit; padding: 5px 8px; border: 2px solid #94a3b8; border-radius: 8px; }
+  #findbar input:focus { outline: none; border-color: #1971c2; }
+  #findbar .btn { padding: 4px 9px; font-size: .82rem; flex: 0 0 auto; }
+  #fqMic.on { background: #fee2e2; border-color: #f87171; }
+  #fqCnt { font-size: .8rem; color: #475569; white-space: nowrap; min-width: 3em; text-align: center; }
+  .fhl { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  .fhl i { position: absolute; background: rgba(255,213,0,.45); border-radius: 2px; }
+  .fhl i.cur { background: rgba(255,120,0,.5); outline: 2px solid #e8590c; }
+  #bmbar { display: none; align-items: center; gap: 6px; padding: 4px 8px; background: #fff; border-bottom: 1px solid #e2e8f0; overflow-x: auto; white-space: nowrap; flex: 0 0 auto; }
+  #bmbar .bmc { flex: 0 0 auto; display: inline-flex; align-items: stretch; border: 1px solid #cbd5e1; border-radius: 16px; background: #f8fafc; overflow: hidden; transition: border-color .2s, transform .2s; }
+  #bmbar .bmc:hover { border-color: #64748b; transform: translateY(-1px); }
+  #bmbar .bmc button { border: 0; background: none; padding: 4px 10px; font-size: .8rem; font-weight: 600; color: #1e293b; cursor: pointer; }
+  #bmbar .bmc .bmx { padding: 4px 9px 4px 2px; color: #94a3b8; }
+  #bmbar .bmc.on { border-color: #1971c2; background: #dbeafe; }
+  #bmbar .bmadd { flex: 0 0 auto; border: 1px solid #1864ab; background: #1971c2; color: #fff; border-radius: 16px; padding: 4px 12px; font-size: .8rem; font-weight: 700; cursor: pointer; }
+  #bmbar .bmnone { color: #64748b; font-size: .8rem; }
+  #bBm.on, #bFind.on { background: #dbeafe; color: #1864ab; }
+  .fav { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+  .fav .fo { flex: 1; min-width: 0; text-align: left; padding: 9px 11px; }
+  .fav .fo b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fav .fo small { color: #64748b; font-weight: 400; }
+  .fav .fd { padding: 9px 12px; color: #b42318; }
   select.csel { font-weight: 700; min-width: 74px; }
   #opts .grp { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; white-space: nowrap; }
   .dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #94a3b8; padding: 0; transition: transform .15s; }
@@ -103,9 +126,9 @@
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-15h</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16a</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
-  <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
+  <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button> <button class="btn" id="bFav0" style="font-size:1.1rem;padding:14px 20px">⭐ 즐겨찾기 파일</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
     <div class="card"><b>✎ 글자수정</b><span>글자를 누르면 그 글자를, 끌면 여러 줄을 고칩니다. 빈 곳을 누르면 새 글자를 넣습니다.</span></div>
     <div class="card"><b>🖍 색칠 · ⬛ 감추기</b><span>글자를 누르거나 끌어서 칠합니다. 감추기는 저장할 때 그 쪽을 그림으로 바꿔 아래 내용까지 실제로 지웁니다.</span></div>
@@ -121,7 +144,10 @@
 <section id="app">
   <div class="row1">
     <button class="btn" id="bOpen2">📂 열기</button>
+    <button class="btn" id="bFav">⭐ 즐겨찾기</button>
+    <button class="btn" id="bBm">🔖 북마크</button>
     <nav id="tools">
+      <button id="bFind" title="문서 내용 찾기 (Ctrl+F)"><span class="i">🔍</span>찾기</button>
       <button data-m="view" class="on" title="보기·이동"><span class="i">👆</span>보기</button>
       <button data-m="edit" title="글자수정"><span class="i">✎</span>글자수정</button>
       <button data-m="check" title="체크 ✔"><span class="i">✔</span>체크</button>
@@ -143,6 +169,12 @@
             <a class="btn" id="bMerge" href="https://pdf-frontend-sigma-one.vercel.app/" target="_self" title="PDF·이미지 병합기로 가기" style="text-decoration:none;color:inherit">📎 PDF병합기</a>
     </div>
   </div>
+  <div id="findbar">
+    <input id="fqIn" type="text" enterkeyhint="search" placeholder="문서에서 찾을 말" autocomplete="off">
+    <button class="btn" id="fqMic" title="음성으로 입력">🎤</button><button class="btn" id="fqGo">찾기</button><span id="fqCnt"></span>
+    <button class="btn" id="fqPrev" title="이전">▲</button><button class="btn" id="fqNext" title="다음">▼</button><button class="btn" id="fqClose" title="닫기">✕</button>
+  </div>
+  <div id="bmbar"></div>
   <main id="scroller"><div id="pages"></div></main>
   <div id="foot">
     <span id="status"></span>
@@ -209,6 +241,14 @@
   <div class="row"><button class="btn" id="msClose">닫기</button><button class="btn" id="msShare" style="display:none">공유</button><button class="btn primary" id="msDown">⬇ 내려받기</button></div>
 </div></div>
 
+<div class="modal" id="mFav"><div class="sheet">
+  <h2>⭐ 즐겨찾기</h2>
+  <p style="margin:4px 0 8px;line-height:1.5;color:#475569;font-size:.9rem">자주 보는 파일을 <b>이 브라우저 안에</b> 저장해 두고 바로 엽니다. 서버로 보내지 않습니다. (최대 30개 · 편집 전 원본이 저장됩니다)</p>
+  <button class="btn primary" id="mfAdd" style="width:100%;margin:4px 0 8px">⭐ 지금 문서를 즐겨찾기에 추가</button>
+  <div id="mfList"></div>
+  <div class="row"><button class="btn" id="mfClose">닫기</button></div>
+</div></div>
+
 <div id="toast"></div>
 <div id="busy">처리 중…</div>
 <input type="file" id="file" accept="application/pdf,image/*" hidden>
@@ -268,7 +308,7 @@ document.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTrans
 async function loadPdf() {
   if (pdf) { try { pdf.destroy(); } catch (e) {} }
   pdf = await pdfjsLib.getDocument({ data: bytes.slice(), cMapUrl: '../pdf/lib/cmaps/', cMapPacked: true }).promise;
-  pages = []; const host = $('#pages'); host.innerHTML = '';
+  pages = []; clearFind(); setTimeout(renderBm, 0); const host = $('#pages'); host.innerHTML = '';
   for (let i = 0; i < pdf.numPages; i++) {
     const page = await pdf.getPage(i + 1), vp = page.getViewport({ scale: 1 });
     const el = document.createElement('div'); el.className = 'page';
@@ -501,10 +541,10 @@ function buildOpts() {
 }
 function setMode(m) {
   mode = m; document.body.dataset.mode = m;
-  document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  document.querySelectorAll('#tools button[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   buildOpts(); status(HINTS[m]); drawing = null; paintAll();
 }
-document.querySelectorAll('#tools button').forEach(b => b.onclick = () => setMode(mode === b.dataset.m && b.dataset.m !== 'view' ? 'view' : b.dataset.m));   // 선택된 도구를 다시 누르면 해제
+document.querySelectorAll('#tools button[data-m]').forEach(b => b.onclick = () => setMode(mode === b.dataset.m && b.dataset.m !== 'view' ? 'view' : b.dataset.m));   // 선택된 도구를 다시 누르면 해제
 
 /* ───── 쪽 위의 조작 ───── */
 function pt(p, ev) { const r = p.ov.getBoundingClientRect(); return [clamp((ev.clientX - r.left) / r.width * p.pw, 0, p.pw), clamp((ev.clientY - r.top) / r.height * p.ph, 0, p.ph)]; }
@@ -1138,6 +1178,185 @@ $('#bReset').onclick = async () => {
   await busy(async () => { bytes = origBytes.slice(); items = []; undoS = []; redoS = []; await loadPdf(); status('처음 상태로 초기화했습니다.'); });
 };
 $('#bMerge').onclick = e => { if (items.length && !confirm('저장하지 않은 편집 내용은 사라집니다. 병합기로 이동할까요?')) e.preventDefault(); };
+
+/* ───────── 문서 내용 찾기 (음성 입력 포함) ───────── */
+let fnd = { q: '', hits: [], cur: -1 };
+function clearFind(keepBar) {
+  document.querySelectorAll('.fhl').forEach(e => e.remove());
+  fnd = { q: '', hits: [], cur: -1 }; $('#fqCnt').textContent = '';
+  if (!keepBar) { $('#findbar').style.display = 'none'; $('#bFind').classList.remove('on'); }
+}
+async function pageHits(p, q) {
+  const its = (await getRuns(p)).filter(r => r.str), rows = [];
+  its.slice().sort((a, b) => a.y - b.y).forEach(t => {
+    const cy = t.y + t.h / 2, r = rows.find(r => Math.abs(r.cy - cy) < Math.max(3, t.h * .5));
+    if (r) r.its.push(t); else rows.push({ cy, its: [t] });
+  });
+  const out = [];
+  for (const r of rows) {
+    r.its.sort((a, b) => a.x - b.x);
+    const chars = []; let str = '';
+    r.its.forEach(t => { for (let i = 0; i < t.str.length; i++) { const c = t.str[i]; if (/\s/.test(c)) continue; chars.push({ t, i }); str += c.toLowerCase(); } });
+    for (let at = str.indexOf(q); at >= 0; at = str.indexOf(q, at + q.length)) {
+      const rects = [], seg = chars.slice(at, at + q.length); let k = 0;
+      while (k < seg.length) {
+        let e = k; while (e + 1 < seg.length && seg[e + 1].t === seg[k].t) e++;
+        const t = seg[k].t, len = t.str.length || 1;
+        rects.push({ x: t.x + t.w * seg[k].i / len, y: t.y, w: Math.max(2, t.w * (seg[e].i - seg[k].i + 1) / len), h: t.h });
+        k = e + 1;
+      }
+      out.push({ page: p.idx, rects });
+    }
+  }
+  return out;
+}
+function paintFind() {
+  document.querySelectorAll('.fhl').forEach(e => e.remove());
+  const byPage = {};
+  fnd.hits.forEach((h, n) => (byPage[h.page] = byPage[h.page] || []).push([h, n]));
+  for (const pi in byPage) {
+    const p = pages[pi]; if (!p) continue;
+    const box = document.createElement('div'); box.className = 'fhl';
+    byPage[pi].forEach(([h, n]) => h.rects.forEach(r => {
+      const i = document.createElement('i'); if (n === fnd.cur) i.className = 'cur';
+      i.style.cssText = 'left:' + (r.x / p.pw * 100) + '%;top:' + (r.y / p.ph * 100) + '%;width:' + (r.w / p.pw * 100) + '%;height:' + (r.h / p.ph * 100) + '%';
+      box.appendChild(i);
+    }));
+    p.el.appendChild(box);
+  }
+}
+function gotoHit(n) {
+  if (!fnd.hits.length) return;
+  fnd.cur = (n + fnd.hits.length) % fnd.hits.length; paintFind();
+  $('#fqCnt').textContent = (fnd.cur + 1) + '/' + fnd.hits.length;
+  const el = document.querySelector('.fhl i.cur'); if (el) el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+}
+async function doFind() {
+  const raw = $('#fqIn').value, q = raw.replace(/\s+/g, '').toLowerCase();
+  if (!q) return toast('찾을 말을 입력하세요.');
+  if (!pages.length) return;
+  if (q === fnd.q && fnd.hits.length) return gotoHit(fnd.cur + 1);
+  await busy(async () => {
+    fnd = { q, hits: [], cur: -1 }; let noText = 0;
+    for (const p of pages) {
+      let rs = []; try { rs = await getRuns(p); } catch (e) {}
+      if (!rs.length) noText++;
+      try { fnd.hits.push(...await pageHits(p, q)); } catch (e) {}
+    }
+    if (!fnd.hits.length) { paintFind(); $('#fqCnt').textContent = '0건'; toast('"' + raw.trim() + '" 을(를) 찾지 못했습니다.' + (noText ? ' (글자가 없는 스캔 쪽 ' + noText + '개는 검색되지 않습니다)' : ''), 3600); return; }
+    const top = curPage(), i0 = fnd.hits.findIndex(h => h.page >= top);
+    gotoHit(i0 < 0 ? 0 : i0);
+    if (noText) toast('글자가 없는 스캔 쪽 ' + noText + '개는 검색되지 않습니다.', 3000);
+  });
+}
+function toggleFind() {
+  if (!pages.length) return toast('먼저 파일을 열어 주세요.');
+  if ($('#findbar').style.display === 'flex') return clearFind();
+  $('#findbar').style.display = 'flex'; $('#bFind').classList.add('on'); setTimeout(() => { $('#fqIn').focus(); $('#fqIn').select(); }, 40);
+}
+$('#bFind').onclick = toggleFind;
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && pages.length && $('#app').style.display !== 'none') { e.preventDefault(); if ($('#findbar').style.display !== 'flex') toggleFind(); else { $('#fqIn').focus(); $('#fqIn').select(); } } });
+$('#fqGo').onclick = doFind; $('#fqIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); doFind(); } else if (e.key === 'Escape') clearFind(); };
+$('#fqIn').oninput = () => { if (fnd.hits.length) clearFind(true); };
+$('#fqNext').onclick = () => gotoHit(fnd.cur + 1); $('#fqPrev').onclick = () => gotoHit(fnd.cur - 1);
+let fqRec = null;
+const fqStop = () => { if (fqRec) { try { fqRec.stop(); } catch (e) {} } };
+$('#fqClose').onclick = () => { fqStop(); clearFind(); };
+$('#fqMic').onclick = () => {
+  if (fqRec) return fqStop();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('이 브라우저는 음성 입력을 지원하지 않습니다. (크롬·엣지·사파리에서 사용하세요)' + micDiag(), 6000);
+  const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false; let heard = '';
+  r.onresult = ev => { heard = ''; for (let i = 0; i < ev.results.length; i++) heard += ev.results[i][0].transcript; $('#fqIn').value = heard.trim(); };
+  r.onerror = ev => { toast((ev.error === 'not-allowed' ? '마이크 사용이 허용되지 않았습니다. 주소창 옆 설정에서 마이크를 허용해 주세요.' : '음성 인식이 중단되었습니다. (' + ev.error + ')') + micDiag(), 7000); };
+  r.onend = () => { fqRec = null; $('#fqMic').classList.remove('on'); $('#fqMic').textContent = '🎤'; if (heard.trim()) { $('#fqIn').value = heard.trim(); clearFind(true); doFind(); } };
+  try { clearFind(true); $('#fqIn').value = ''; r.start(); fqRec = r; $('#fqMic').classList.add('on'); $('#fqMic').textContent = '⏹'; toast('말씀하세요…', 1500); } catch (e) { toast('음성 입력을 시작할 수 없습니다.'); }
+};
+
+/* ───────── 북마크 (문서별 쪽 표시, 한 줄 펼침 메뉴) ───────── */
+const bmKey = () => (baseName || '문서') + '|' + (origBytes ? origBytes.length : 0);
+const bmGet = () => (lsGet('sgpe_bm', {})[bmKey()] || []);
+function bmSet(list) { try { const all = lsGet('sgpe_bm', {}); if (list.length) all[bmKey()] = list; else delete all[bmKey()]; localStorage.setItem('sgpe_bm', JSON.stringify(all)); } catch (e) { toast('북마크를 저장하지 못했습니다.'); } }
+function renderBm() {
+  const bar = $('#bmbar'), list = bmGet().sort((a, b) => a.p - b.p), cur = pages.length ? curPage() + 1 : 0;
+  bar.innerHTML = '';
+  const add = document.createElement('button'); add.className = 'bmadd'; add.textContent = '＋ 현재 쪽 북마크'; add.onclick = addBm; bar.appendChild(add);
+  if (!list.length) { const n = document.createElement('span'); n.className = 'bmnone'; n.textContent = '저장한 북마크가 없습니다.'; bar.appendChild(n); }
+  list.forEach(b => {
+    const c = document.createElement('span'); c.className = 'bmc' + (b.p === cur ? ' on' : '');
+    const g = document.createElement('button'); g.textContent = '🔖 ' + b.p + '쪽' + (b.n ? ' ' + b.n : ''); g.onclick = () => goPage(b.p - 1);
+    const x = document.createElement('button'); x.className = 'bmx'; x.textContent = '✕'; x.title = '북마크 삭제';
+    x.onclick = () => { bmSet(bmGet().filter(q => q.p !== b.p)); renderBm(); toast('북마크를 지웠습니다.', 1200); };
+    c.append(g, x); bar.appendChild(c);
+  });
+}
+async function addBm() {
+  if (!pages.length) return;
+  const n = curPage() + 1, list = bmGet();
+  if (list.some(b => b.p === n)) return toast(n + '쪽은 이미 북마크에 있습니다.', 1600);
+  let name = '';
+  try { const rs = (await getRuns(pages[n - 1])).slice().sort((a, b) => a.y - b.y || a.x - b.x); name = ((rs[0] && rs[0].str) || '').trim().replace(/\s+/g, ' ').slice(0, 8); } catch (e) {}
+  list.push({ p: n, n: name }); bmSet(list); renderBm(); toast('🔖 ' + n + '쪽을 북마크했습니다.', 1400);
+}
+$('#bBm').onclick = () => {
+  if (!pages.length) return toast('먼저 파일을 열어 주세요.');
+  const on = $('#bmbar').style.display !== 'flex';
+  $('#bmbar').style.display = on ? 'flex' : 'none'; $('#bBm').classList.toggle('on', on); if (on) renderBm();
+};
+$('#scroller').addEventListener('scroll', () => { if ($('#bmbar').style.display === 'flex') { clearTimeout(renderBm.t); renderBm.t = setTimeout(renderBm, 250); } }, { passive: true });
+
+/* ───────── 즐겨찾기 (브라우저 안 IndexedDB 에 파일째 보관) ───────── */
+const idb = (() => {
+  let db = null;
+  const open = () => db ? Promise.resolve(db) : new Promise((res, rej) => { const r = indexedDB.open('sgpe', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(db = r.result); r.onerror = () => rej(r.error); });
+  const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => res(r && r.result); t.onerror = t.onabort = () => rej(t.error); }); };
+  return { get: k => tx('readonly', s => s.get(k)), put: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
+})();
+const FAV_MAX = 30;
+const favList = async () => { try { return (await idb.get('favs')) || []; } catch (e) { return []; } };
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+async function renderFav() {
+  const list = await favList(), host = $('#mfList'); host.innerHTML = '';
+  $('#mfAdd').style.display = origBytes && pages.length ? '' : 'none';
+  if (!list.length) { host.innerHTML = '<p style="color:#64748b;text-align:center;margin:14px 0">등록된 파일이 없습니다.</p>'; return; }
+  list.slice().sort((a, b) => b.t - a.t).forEach(f => {
+    const row = document.createElement('div'); row.className = 'fav';
+    const o = document.createElement('button'); o.className = 'btn fo';
+    const nm = document.createElement('b'); nm.textContent = '📄 ' + f.name;
+    const sm = document.createElement('small'); sm.textContent = fmtSize(f.size) + ' · ' + new Date(f.t).toLocaleDateString('ko-KR');
+    o.append(nm, sm); o.onclick = () => openFav(f.id);
+    const d = document.createElement('button'); d.className = 'btn fd'; d.textContent = '✕'; d.title = '목록에서 삭제';
+    d.onclick = async () => {
+      if (d.dataset.ask !== '1') { d.dataset.ask = '1'; d.textContent = '삭제?'; setTimeout(() => { d.dataset.ask = ''; d.textContent = '✕'; }, 2500); return; }
+      try { await idb.del('favf:' + f.id); await idb.put('favs', (await favList()).filter(x => x.id !== f.id)); } catch (e) {}
+      renderFav();
+    };
+    row.append(o, d); host.appendChild(row);
+  });
+}
+async function openFav(id) {
+  closeM('#mFav');
+  await busy(async () => {
+    const f = (await favList()).find(x => x.id === id), b = await idb.get('favf:' + id);
+    if (!f || !b) return toast('즐겨찾기 파일을 찾을 수 없습니다.');
+    try { bytes = new Uint8Array(b); origBytes = bytes.slice(); baseName = f.name; items = []; undoS = []; redoS = []; await loadPdf(); }
+    catch (e) { toast('파일을 열 수 없습니다: ' + (e.message || e)); }
+  });
+}
+$('#mfAdd').onclick = async () => {
+  if (!origBytes) return;
+  const list = await favList(), ex = list.find(x => x.name === baseName);
+  if (!ex && list.length >= FAV_MAX) return toast('즐겨찾기는 ' + FAV_MAX + '개까지입니다. 안 쓰는 것을 지워 주세요.', 3200);
+  const id = ex ? ex.id : Date.now().toString(36);
+  try {
+    await idb.put('favf:' + id, origBytes);
+    await idb.put('favs', list.filter(x => x.id !== id).concat({ id, name: baseName, size: origBytes.length, t: Date.now() }));
+    toast(ex ? '같은 이름의 즐겨찾기를 새로 바꿨습니다.' : '⭐ 즐겨찾기에 추가했습니다.');
+  } catch (e) { toast('브라우저 저장 공간이 부족해 저장하지 못했습니다.', 3200); }
+  renderFav();
+};
+$('#bFav').onclick = $('#bFav0').onclick = async () => { await renderFav(); openM('#mFav'); };
+$('#mfClose').onclick = () => closeM('#mFav');
 </script>
 </body>
 </html>
