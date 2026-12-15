@@ -1391,6 +1391,9 @@
     // 사비 보물찾기(위치 게임)는 기타 앱 목록(/more/) 화면 안에서 열리므로, 기타 앱 화면과 사비 화면에만 GPS·화면 켜짐 유지 권한을 허용한다.
     // (권한은 이 화면의 출처에만 적용되어, 목록에서 다른 사이트로 이동한 앱에는 전달되지 않는다.)
     if (/\/(sabi|more)\//.test(url)) f.allow = 'geolocation; screen-wake-lock';
+    // 음성 입력(마이크): 스마트공 자체 앱(PDF 병합기·웹 PDF편집기 등)에만 허용. 허용 표시가 없으면 이 화면 안에서는 음성 인식이 막혀 '마이크 사용이 허용되지 않았습니다'가 뜸.
+    // (병합기 화면에서 웹 PDF편집기로 이동해도 유지되도록 '*' 사용. 처음 쓸 때 브라우저가 마이크 허용을 한 번 물음)
+    try { const o = new URL(url, location.href).origin; if (o === location.origin || o === 'https://pdf-frontend-sigma-one.vercel.app') f.allow = (f.allow ? f.allow + '; ' : '') + 'microphone *'; } catch (e) {}
     f.addEventListener('load', () => {
       loadedFrames.add(url);
       if (currentUrl === url) {
