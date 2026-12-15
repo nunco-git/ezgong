@@ -1448,12 +1448,13 @@ $('#bInstall').onclick = async () => {
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* ───────── 화면 쓸어서 뒤로가기·나가기 잠금 ───────── */
 (function backLock() {
-  let armed = false, lastToast = -1e9;
-  const arm = () => {                                         // 브라우저는 '손으로 만진 뒤'에 쌓은 기록만 뒤로가기에 반영하므로 첫 터치 때 준비
-    if (armed) return; armed = true;
-    try { history.pushState({ sgpdf: 1 }, '', location.href); history.pushState({ sgpdf: 2 }, '', location.href); } catch (e) {}
+  let lastToast = -1e9;
+  const arm = () => {                                         // 브라우저는 '손으로 만진 뒤'에 쌓은 기록만 뒤로가기에 반영하므로 터치 때마다 잠금 상태를 확인(풀렸으면 다시 쌓음)
+    try { if (history.state && history.state.sgpdf) return; history.pushState({ sgpdf: 1 }, '', location.href); history.pushState({ sgpdf: 2 }, '', location.href); } catch (e) {}
   };
-  ['pointerdown', 'touchstart', 'click'].forEach(ev => window.addEventListener(ev, arm, { once: false, passive: true, capture: true }));
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, arm, { passive: true, capture: true }));
+  window.addEventListener('pageshow', () => setTimeout(arm, 0));                      // 다른 앱 갔다가 돌아왔을 때
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) arm(); });
   window.addEventListener('popstate', () => {                 // 가장자리 쓸기·뒤로가기 → 화면을 떠나지 않고 제자리
     try { history.pushState({ sgpdf: 2 }, '', location.href); } catch (e) {}
     if (performance.now() - lastToast > 2500) { lastToast = performance.now(); toast('화면을 쓸어서 뒤로가거나 닫는 동작이 잠겨 있습니다.', 2000); }
