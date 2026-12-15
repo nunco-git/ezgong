@@ -103,7 +103,7 @@
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-15f</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-15g</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
   <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
@@ -161,7 +161,7 @@
   <div class="opts"><button class="btn" id="mtMic" style="padding:6px 10px">🎤 음성입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div class="opts" id="dtRow" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:6px 9px">📅 오늘날짜</button><select id="dtFmt" style="min-width:0;flex:1 1 auto;max-width:170px"><option value="kor">2026년 12월 15일</option><option value="dot">2026. 12. 15.</option><option value="dash">2026-12-15</option><option value="yr">2026 (연도)</option><option value="md">12월 15일</option></select><button class="btn" id="dtCal" style="padding:6px 9px;position:relative">🗓 달력입력<input type="date" id="dtPick" tabindex="-1" style="position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none"></button></div>
   <textarea id="mtInput" rows="4" placeholder="내용" autocomplete="off"></textarea>
-  <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span><button class="btn" id="mtClr" style="padding:5px 9px;display:none" aria-pressed="false">☐ 내용삭제 후 입력</button></div>
+  <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span><button class="btn" id="mtClr" style="padding:5px 9px;display:none" aria-pressed="false">☐ 기존 내용 삭제 후 입력</button></div>
   <div class="opts"><span>글자 크기</span><button class="btn" id="szM" style="padding:4px 10px">A−</button><b id="szV" style="min-width:34px;text-align:center"></b><button class="btn" id="szP" style="padding:4px 10px">A＋</button>
     <span style="margin-left:8px">색</span><span id="mtColors"></span></div>
   <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn red" id="mtErase" title="기존 글자를 지우고 빈 칸으로 만듭니다 (바탕색으로 덮음)">🗑 기존 내용 지우기</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
@@ -486,7 +486,7 @@ function colorSel(list, cur) { return `<select class="csel" style="background:${
 function dots(list, cur, on) { return list.map(c => `<button class="dot${c === cur ? ' on' : ''}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join(''); }
 function buildOpts() {
   const o = $('#opts'); let h = '';
-  if (mode === 'edit') h = `<span class="grp"><select id="oScope" title="글자수정 범위: 칸·줄 자동 / 글자 조각"><option value="auto"${opt.editScope === 'auto' ? ' selected' : ''}>칸·줄</option><option value="run"${opt.editScope === 'run' ? ' selected' : ''}>조각</option></select></span><span class="grp">${colorSel(['#111827', '#0b3d91', '#c1121f'], opt.editColor)}</span><span class="grp">크기 <input type="number" id="oSz" min="6" max="60" value="${opt.editSize}" style="width:60px"></span><label class="grp" style="cursor:pointer" title="켜면 글자를 클릭할 때마다 기존 내용을 지운 상태로 입력창이 열려 바로 새 내용을 입력합니다 (비워서 확인하면 지우기만)"><input type="checkbox" id="oQuick"${opt.editQuick ? ' checked' : ''}> 삭제 후 입력</label>`;
+  if (mode === 'edit') h = `<span class="grp"><select id="oScope" title="글자수정 범위: 칸·줄 자동 / 글자 조각"><option value="auto"${opt.editScope === 'auto' ? ' selected' : ''}>칸·줄</option><option value="run"${opt.editScope === 'run' ? ' selected' : ''}>조각</option></select></span><span class="grp">${colorSel(['#111827', '#0b3d91', '#c1121f'], opt.editColor)}</span><span class="grp">크기 <input type="number" id="oSz" min="6" max="60" value="${opt.editSize}" style="width:60px"></span><label class="grp" style="cursor:pointer" title="켜면 글자를 클릭할 때마다 기존 내용을 지운 상태로 입력창이 열려 바로 새 내용을 입력합니다 (비워서 확인하면 지우기만)"><input type="checkbox" id="oQuick"${opt.editQuick ? ' checked' : ''}> 기존 내용 삭제 후 입력</label>`;
   else if (mode === 'mark') h = `<span class="grp">색 ${colorSel(['#ffe600', '#7cf27c', '#7fd3ff', '#ff9ecb'], opt.markColor)}</span>`;
   else if (mode === 'hide') h = `<span class="grp">덮는 색 ${colorSel(['#000000', '#ffffff', '#9ca3af'], opt.hideFill)}</span>`;
   else if (mode === 'shape') h = `<span class="grp"><select id="oKind">${[['rect', '사각형'], ['ellipse', '원'], ['line', '직선'], ['arrow', '화살표']].map(([v, t]) => `<option value="${v}"${v === opt.shapeKind ? ' selected' : ''}>${t}</option>`).join('')}</select></span><span class="grp">색 ${colorSel(['#e53935', '#1e88e5', '#000000'], opt.shapeColor)}</span><span class="grp">두께 <input type="number" id="oW" min=".5" max="20" step=".5" value="${opt.shapeW}" style="width:62px"></span><label class="grp"><input type="checkbox" id="oFill"${opt.shapeFill ? ' checked' : ''}> 채우기</label>`;
@@ -823,7 +823,7 @@ function openText(it, kind) {
   openM('#mText'); setTimeout(() => { const q = $('#mtInput'); q.focus(); const n = q.value.length; q.setSelectionRange(n, n); }, 60);      // 기존 글자는 그대로 두고 커서는 맨 뒤
 }
 let clrOrig = '';
-const setClr = on => { const b = $('#mtClr'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on); b.textContent = (on ? '☑' : '☐') + ' 내용삭제 후 입력'; };
+const setClr = on => { const b = $('#mtClr'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on); b.textContent = (on ? '☑' : '☐') + ' 기존 내용 삭제 후 입력'; };
 $('#mtClr').onclick = () => { const ta = $('#mtInput'); stopMic(); const on = $('#mtClr').getAttribute('aria-pressed') !== 'true'; setClr(on); if (on) { clrOrig = ta.value; ta.value = ''; } else if (!ta.value.trim()) ta.value = clrOrig; ta.focus(); };
 function alUpd() { document.querySelectorAll('#alSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === (tCur.it.align || 'left'))); }
 document.querySelectorAll('#alSeg button').forEach(b => b.onclick = () => { tCur.it = { ...tCur.it, align: b.dataset.a }; alUpd(); });
