@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.010"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.011"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -7648,6 +7648,21 @@ def alarm_log(msg):
         pass
 
 
+UPDATE_LOG = os.path.join(APP_DIR, "update.log")
+
+
+def update_log(msg):
+    """새 버전 확인·자동 업데이트가 왜 안 됐는지 찾을 수 있게 update.log 에 남김"""
+    try:
+        os.makedirs(APP_DIR, exist_ok=True)
+        if os.path.exists(UPDATE_LOG) and os.path.getsize(UPDATE_LOG) > 200_000:
+            os.replace(UPDATE_LOG, UPDATE_LOG + ".old")
+        with open(UPDATE_LOG, "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] v{APP_VERSION} {msg}\n")
+    except Exception:
+        pass
+
+
 def alarm_log_exc(where):
     try:
         import traceback
@@ -11718,15 +11733,28 @@ class App:
         def work():
             msg = None
             try:
-                rels = json.loads(net_request(f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=100",
-                                              headers={"User-Agent": f"SmartExplorer/{APP_VERSION}",
-                                                       "Accept": "application/vnd.github+json"}).decode("utf-8"))
-                # 이 프로그램 태그(smartexplorer-v1.2.3)가 붙은 정식 릴리스 중 가장 높은 버전
-                mine = [x for x in rels if isinstance(x, dict) and not x.get("draft") and not x.get("prerelease")
-                        and str(x.get("tag_name", "")).startswith(RELEASE_TAG_PREFIX)]
-                if not mine:
-                    raise RuntimeError("아직 올라온 릴리스가 없음")
-                rel = max(mine, key=lambda x: self._ver_tuple(str(x["tag_name"])[len(RELEASE_TAG_PREFIX):]))
+                hd = {"User-Agent": f"SmartExplorer/{APP_VERSION}", "Accept": "application/vnd.github+json"}
+                rel = None
+                try:
+                    rels = json.loads(net_request(f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=100",
+                                                  headers=hd).decode("utf-8"))
+                    # 이 프로그램 태그(smartexplorer-v1.2.3)가 붙은 정식 릴리스 중 가장 높은 버전
+                    mine = [x for x in rels if isinstance(x, dict) and not x.get("draft") and not x.get("prerelease")
+                            and str(x.get("tag_name", "")).startswith(RELEASE_TAG_PREFIX)]
+                    if not mine:
+                        raise RuntimeError("아직 올라온 릴리스가 없음")
+                    rel = max(mine, key=lambda x: self._ver_tuple(str(x["tag_name"])[len(RELEASE_TAG_PREFIX):]))
+                except Exception as e1:
+                    # 깃허브 API 는 같은 인터넷 주소(공공기관 공용망 등)에서 1시간에 60번만 허용 → 막히면 횟수 제한 없는 릴리스 피드로 다시 확인
+                    update_log(f"릴리스 API 실패: {net_error_text(e1)}")
+                    feed = net_request(f"https://github.com/{GITHUB_REPO}/releases.atom", headers={"User-Agent": hd["User-Agent"]},
+                                       limit=4 * 1024 * 1024).decode("utf-8", "ignore")
+                    tags = re.findall(r"/releases/tag/(" + re.escape(RELEASE_TAG_PREFIX) + r"[0-9][0-9.]*)", feed)
+                    if not tags:
+                        raise e1
+                    top = max(tags, key=lambda s: self._ver_tuple(s[len(RELEASE_TAG_PREFIX):]))
+                    rel = {"tag_name": top, "html_url": f"https://github.com/{GITHUB_REPO}/releases/tag/{top}", "body": "", "published_at": ""}
+                    update_log(f"릴리스 피드로 확인함: {top}")
                 tag = str(rel["tag_name"])[len(RELEASE_TAG_PREFIX):]
                 url = str(rel.get("html_url", ""))
                 if not url.startswith(f"https://github.com/{GITHUB_REPO}/releases/"):   # 엉뚱한 주소로 보내지 않게
@@ -11738,6 +11766,7 @@ class App:
                 self.bgq.put(("update", (info if newer else None, manual)))
             except Exception as e:
                 msg = f"새 버전을 확인하지 못했습니다: {net_error_text(e)}"
+                update_log(msg)
             self._upd_running = False
             if done:
                 self.root.after(0, lambda: done(msg))
@@ -11880,13 +11909,15 @@ class App:
                     f.write(data)
             except Exception as e:
                 err = net_error_text(e) if isinstance(e, (NetHTTPError, OSError)) else str(e)
+                update_log(f"자동 업데이트 내려받기 실패({info.get('version')}): {err}")
             self.root.after(0, lambda: done(err))
 
         def watch():
             if fin[0]:
                 return
-            if time.time() - last[0] > 10:
-                self.update_fallback("10초 넘게 내려받기가 진행되지 않습니다. 인터넷 연결이나 보안 설정을 확인해 보세요.")
+            if time.time() - last[0] > 30:
+                update_log("내려받기 30초 넘게 진행 없음")
+                self.update_fallback("30초 넘게 내려받기가 진행되지 않습니다. 인터넷 연결이나 보안 설정을 확인해 보세요.")
                 last[0] = time.time() + 3600          # 창은 한 번만
             self.root.after(1000, watch)
 
@@ -11906,8 +11937,10 @@ class App:
             except Exception:
                 pass
             if _spawn_exe([new, "--apply-update", exe]):
+                update_log(f"업데이트 프로그램 실행: {new}")
                 self.quit_app()
             else:
+                update_log(f"업데이트 프로그램을 실행하지 못함: {new}")
                 btn.configure(state="normal")
                 status.set("")
                 self.update_fallback("업데이트 프로그램을 실행하지 못했습니다.")
