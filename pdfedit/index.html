@@ -159,7 +159,7 @@
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16f</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16g</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
   <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button> <button class="btn" id="bFav0" style="font-size:1.1rem;padding:14px 20px">⭐ 즐겨찾기 파일</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
@@ -231,7 +231,7 @@
 
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">글자 입력</h2>
-  <div class="opts"><button class="btn" id="mtMic" style="padding:6px 10px">🎤 음성입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
+  <div class="opts"><button class="btn" id="mtMic" style="padding:6px 10px">🎤 음성입력</button><select id="mtMode" title="말한 내용을 이 종류에 맞게 자동으로 고쳐 입력합니다" style="min-width:0;max-width:110px"><option value="sent">📝 문장</option><option value="num">🔢 숫자</option><option value="tel">📞 연락처</option></select><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div class="opts" id="dtRow" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:6px 9px">📅 오늘날짜</button><select id="dtFmt" style="min-width:0;flex:1 1 auto;max-width:170px"><option value="dot">2026. 12. 15.</option><option value="kor">2026년 12월 15일</option><option value="dash">2026-12-15</option><option value="yr">2026 (연도)</option><option value="md">12월 15일</option></select><button class="btn" id="dtCal" style="padding:6px 9px;position:relative">🗓 달력입력<input type="date" id="dtPick" tabindex="-1" style="position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none"></button></div>
   <textarea id="mtInput" rows="4" placeholder="내용" autocomplete="off"></textarea>
   <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span><button class="btn" id="mtClr" style="padding:5px 9px;display:none" aria-pressed="false">☐ 기존 내용 삭제 후 입력</button></div>
@@ -882,6 +882,30 @@ function voiceDate(s) {                                              // 음성�
   if (f === 'yr') o = o.replace(/(\d{4})\s*년(?!\s*\d)/g, '$1');
   return o;
 }
+/* 음성 입력 종류: 문장(그대로) · 숫자(말한 숫자만, 일이삼·삼천오백·점·대시 → 123·3500·.·-) · 연락처(숫자만 모아 010-1234-5678 꼴로) */
+function korNum(r) {                                                // '공일공' → '010', '삼천오백' → '3500', '이천이십육' → '2026'
+  const D = { 영: 0, 공: 0, 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 }, U = { 십: 10, 백: 100, 천: 1000 }, B = { 만: 1e4, 억: 1e8, 조: 1e12 };
+  if (!/[십백천만억조]/.test(r)) return [...r].map(c => D[c]).join('');
+  let tot = 0, sec = 0, cur = null;
+  for (const c of r) { if (c in D) cur = D[c]; else if (c in U) { sec += (cur ?? 1) * U[c]; cur = null; } else { sec += cur ?? 0; tot += (sec || 1) * B[c]; sec = 0; cur = null; } }
+  return String(tot + sec + (cur ?? 0));
+}
+function numOnly(s, keep) {
+  let o = speechNum(s).replace(/[영공일이삼사오육칠팔구십백천만억조]+(?:\s+[영공일이삼사오육칠팔구십백천만억조]+)*/g, m => korNum(m.replace(/\s+/g, '')));
+  o = o.replace(/(\d)\s*(?:대시|다시|하이픈|다쉬|데시)\s*(?=\d)/g, '$1-').replace(/(\d)\s*(?:점|쩜)\s*(?=\d)/g, '$1.');
+  o = o.replace(/(?<=\d)\s+(?=\d)/g, '').replace(/\s*([.,\-/])\s*/g, '$1');
+  return o.replace(keep || /[^0-9.,\-/]/g, '');
+}
+function telFmt(s) {
+  let d = numOnly(s, /[^0-9]/g); if (!d) return '';
+  if (/^02/.test(d)) return d.length <= 9 ? d.replace(/^(02)(\d{3})(\d{0,4}).*$/, (a, x, y, z) => z ? `${x}-${y}-${z}` : d) : d.replace(/^(02)(\d{4})(\d{4}).*$/, '$1-$2-$3');
+  if (/^1[5-8]\d{2}/.test(d) && d.length >= 8) return d.slice(0, 4) + '-' + d.slice(4, 8);
+  if (/^0\d/.test(d)) { if (d.length >= 11) return d.replace(/^(\d{3})(\d{4})(\d{4}).*$/, '$1-$2-$3'); if (d.length === 10) return d.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3'); }
+  return d;
+}
+const voiceMode = (t, m) => m === 'num' ? numOnly(t) : m === 'tel' ? telFmt(t) : voiceDate(speechNum(t));
+try { $('#mtMode').value = localStorage.getItem('sgpe_vmode') || 'sent'; } catch (e) {}
+$('#mtMode').onchange = () => { try { localStorage.setItem('sgpe_vmode', $('#mtMode').value); } catch (e) {} };
 $('#mtMic').onclick = () => {
   if (rec) return stopMic();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -901,7 +925,7 @@ $('#mtMic').onclick = () => {
     }
     const fin = fins.map(speechEnd).join(''), ft = fin.trim(), tt = speechEnd(tmp).trim();
     if (tt && ft && (tt === ft || ft.endsWith(tt))) tmp = '';
-    const sp = pre && !/\s$/.test(pre) ? ' ' : ''; ta.value = pre + sp + voiceDate(speechNum(fin + tmp)) + post;
+    const sp = pre && !/\s$/.test(pre) ? ' ' : ''; const vm = $('#mtMode').value, vt = voiceMode(fin + tmp, vm); ta.value = pre + (vm === 'sent' ? sp : '') + vt + post;
   };
   r.onerror = ev => { toast((ev.error === 'not-allowed' ? '마이크 사용이 허용되지 않았습니다. 주소창 옆 설정에서 마이크를 허용해 주세요.' : '음성 인식이 중단되었습니다. (' + ev.error + ')') + micDiag(), 7000); stopMic(); };
   r.onend = () => { if (rec === r) stopMic(); };
