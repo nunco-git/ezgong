@@ -159,9 +159,9 @@
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-17c</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-17d</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
-  <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button> <button class="btn" id="bHwp" style="font-size:1.1rem;padding:14px 20px" title="한글(HWPX) 파일을 PDF로 바꿔 바로 엽니다">📄 한글(HWPX)→PDF</button> <button class="btn" id="bFav0" style="font-size:1.1rem;padding:14px 20px">⭐ 즐겨찾기 파일</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림·한글(HWPX) 파일을 끌어다 놓으세요</p></div>
+  <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button> <button class="btn" id="bFav0" style="font-size:1.1rem;padding:14px 20px">⭐ 즐겨찾기 파일</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
     <div class="card"><b>✎ 글자수정</b><span>글자를 누르면 그 글자를, 끌면 여러 줄을 고칩니다. 빈 곳을 누르면 새 글자를 넣습니다.</span></div>
     <div class="card"><b>🖍 색칠 · ⬛ 감추기</b><span>글자를 누르거나 끌어서 칠합니다. 감추기는 저장할 때 그 쪽을 그림으로 바꿔 아래 내용까지 실제로 지웁니다.</span></div>
@@ -299,12 +299,10 @@
 
 <div id="toast"></div>
 <div id="busy">처리 중…</div>
-<input type="file" id="file" accept="application/pdf,image/*,.hwpx" hidden>
-<input type="file" id="fileHwp" accept=".hwpx,.hwp" hidden>
+<input type="file" id="file" accept="application/pdf,image/*" hidden>
 
 <script src="../pdf/lib/pdf-lib.min.js"></script>
 <script src="lib/qrcode.js"></script>
-<script src="lib/hwpx2pdf.js"></script>
 <script type="module">
 import * as pdfjsLib from '../pdf/lib/pdf.min.mjs';
 pdfjsLib.GlobalWorkerOptions.workerSrc = '../pdf/lib/pdf.worker.min.mjs';
@@ -332,9 +330,7 @@ async function openFile(f) {
   await busy(async () => {
     let data = new Uint8Array(await f.arrayBuffer());
     try {
-      if (/\.hwp$/i.test(f.name)) return toast('옛 한글(.hwp) 파일은 바로 변환할 수 없습니다. 한글에서 [다른 이름으로 저장 → HWPX]로 저장한 뒤 올려 주세요.', 6000);
-      if (/\.hwpx$/i.test(f.name)) { data = await hwpxToPdf(data.buffer, m => { $('#busy').textContent = '한글 → PDF 변환 중… ' + m; }); $('#busy').textContent = '처리 중…'; toast('한글 문서를 PDF로 바꿨습니다. 글자는 그림으로 들어가며 원본과 줄 위치가 조금 다를 수 있습니다. (필요하면 저장하세요)', 6000); }
-      else if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) data = await imageToPdf(data, f.type);
+      if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) data = await imageToPdf(data, f.type);
       bytes = data; origBytes = data.slice(); baseName = f.name.replace(/\.[^.]+$/, '') || '문서';
       items = []; undoS = []; redoS = [];
       await loadPdf(); await importBm();
@@ -352,8 +348,6 @@ async function imageToPdf(data, type) {
   return new Uint8Array(await doc.save());
 }
 $('#bOpen').onclick = $('#bOpen2').onclick = () => $('#file').click();
-$('#bHwp').onclick = () => $('#fileHwp').click();
-$('#fileHwp').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); };
 $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); };
 ['dragover', 'dragenter'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('over'); }));
