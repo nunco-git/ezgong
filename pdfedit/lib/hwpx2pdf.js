@@ -43,7 +43,7 @@
     });
     desc(doc, 'paraPr').forEach(p => {
       const al = kid(p, 'align'), ms = desc(p, 'margin'), m = ms[ms.length - 1], g = n => { const k = kid(m, n); return k ? num(k, 'value', 0) : 0; };
-      paras[p.getAttribute('id')] = { align: al ? al.getAttribute('horizontal') : 'JUSTIFY', left: g('left'), right: g('right'), intent: g('intent') };
+      const lsp = desc(p, 'lineSpacing'), ls = lsp[lsp.length - 1]; paras[p.getAttribute('id')] = { align: al ? al.getAttribute('horizontal') : 'JUSTIFY', left: g('left'), right: g('right'), intent: g('intent'), prev: g('prev'), next: g('next'), ls: ls && ls.getAttribute('type') === 'PERCENT' ? num(ls, 'value', 160) : 160 };
     });
     desc(doc, 'borderFill').forEach(b => {
       const bd = n => { const k = kid(b, n); if (!k) return null; const t = k.getAttribute('type'); if (!t || t === 'NONE') return null; const w = parseFloat(k.getAttribute('width')) || 0.1; return { w: Math.max(1, w * 3.78), c: k.getAttribute('color') || '#000000', t }; };
@@ -104,8 +104,8 @@
     function renderSub(sub, x, y, w, h, vAlign, out) {        // 칸·글상자 안의 문단들
       const ps = kids(sub, 'p'); let H = 0;
       ps.forEach(p => { const sg = segsOf(p); if (sg.length) { const l = sg[sg.length - 1]; H = Math.max(H, U(l.vertpos + l.vertsize)); } });
-      const oy = vAlign === 'CENTER' ? Math.max(0, (h - H) / 2) : vAlign === 'BOTTOM' ? Math.max(0, h - H) : 0;
-      ps.forEach(p => para(p, { x, y: y + oy, w }, out, false));
+      const oy = !H ? 0 : vAlign === 'CENTER' ? Math.max(0, (h - H) / 2) : vAlign === 'BOTTOM' ? Math.max(0, h - H) : 0, flow = { v: 0 };
+      ps.forEach(p => para(p, { x, y: y + oy, w, flow }, out, false));
     }
     function segsOf(p) { const a = kid(p, 'linesegarray'); return a ? kids(a, 'lineseg').map(s => ({ textpos: num(s, 'textpos'), vertpos: num(s, 'vertpos'), vertsize: num(s, 'vertsize'), baseline: num(s, 'baseline'), spacing: num(s, 'spacing'), horzpos: num(s, 'horzpos'), horzsize: num(s, 'horzsize') })) : []; }
 
@@ -159,9 +159,22 @@
       const dt = kid(e, 'drawText'); if (dt) { const tm = kid(dt, 'textMargin'), sub = kid(dt, 'subList'), ml = U(num(tm, 'left')), mr = U(num(tm, 'right')), mt = U(num(tm, 'top')), mb = U(num(tm, 'bottom')); if (sub) renderSub(sub, p0.x + ml, p0.y + mt, W - ml - mr, H - mt - mb, sub.getAttribute('vertAlign'), out); }
     }
 
+    /* 한글이 줄 위치(lineseg)를 적어 두지 않은 문서(다른 프로그램이 만든 HWPX)용: 글자 크기로 줄을 어림잡아 위에서부터 차례로 쌓음 */
+    function synth(pr, chs, objs, wPx, flow, top) {
+      const cp = chs.length ? chs[0].cp : null, h = (chars[cp] || chars['0'] || { h: 1000 }).h, avail = Math.max(1500, wPx * 75 - pr.left - pr.right), pitch = Math.round(h * pr.ls / 100), segs = [];
+      let v = flow.v + pr.prev; const bodyH = top ? S.bh * 75 : Infinity;
+      let objH = 0; objs.forEach(ob => { const sz = kid(ob, 'sz') || kid(ob, 'curSz'), pos = kid(ob, 'pos'); if (ob.localName === 'tbl' || (pos && pos.getAttribute('treatAsChar') === '1')) objH = Math.max(objH, num(sz, 'height')); });
+      const lines = []; let cur = 0, wsum = 0, start = 0;
+      chs.forEach((c, i) => { const ch = c.ch, hh = (chars[c.cp] || { h }).h; if (ch === '\n') { lines.push(start); start = i + 1; wsum = 0; return; } const cw = (/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 1 : 0.52) * hh; if (wsum + cw > avail && i > start) { lines.push(start); start = i; wsum = 0; } wsum += cw; });
+      lines.push(start); if (top && v + Math.max(pitch, objH) > bodyH && flow.v > 0) v = 0;
+      lines.forEach((st, i) => { if (top && v + pitch > bodyH && v > 0) v = 0; segs.push({ textpos: st, vertpos: Math.round(v), vertsize: h, baseline: h * 0.85, spacing: pitch - h, horzpos: Math.max(0, pr.left + (i === 0 ? pr.intent : 0)), horzsize: avail }); v += pitch; });
+      if (objH) v = segs[0].vertpos + Math.max(objH, pitch * lines.length);
+      flow.v = v + pr.next; if (top) S.flow = flow.v; return segs;
+    }
+
     /* 문단 하나 그리기. o = {x,y,w}: 내용 상자(px). top=true 이면 쪽 넘김을 따라감 */
     function para(p, o, out, top) {
-      const pr = paras[p.getAttribute('paraPrIDRef')] || { align: 'JUSTIFY', left: 0, right: 0, intent: 0 }, segs = segsOf(p);
+      const pr = paras[p.getAttribute('paraPrIDRef')] || { align: 'JUSTIFY', left: 0, right: 0, intent: 0, prev: 0, next: 0, ls: 160 }; let segs = segsOf(p); const real = segs.length > 0;
       const chs = []; let simple = true; const objs = [];
       kids(p, 'run').forEach(run => {
         const cp = run.getAttribute('charPrIDRef');
@@ -179,6 +192,8 @@
       const al = { LEFT: 'left', RIGHT: 'right', CENTER: 'center', JUSTIFY: 'justify', DISTRIBUTE: 'justify', DISTRIBUTE_SPACE: 'justify' }[pr.align] || 'left';
       let pg = top ? page : null, bx = o.x, by = o.y;
       const target = () => (top ? page.items : out);
+      if (!real && top && p.getAttribute('pageBreak') === '1') S.flowObj.v = 0;
+      if (!real) segs = synth(pr, chs, objs, top ? S.bw : o.w, top ? S.flowObj : (o.flow || { v: 0 }), top);
       if (segs.length) {
         const f = segs[0];
         if (top) { if (f.vertpos < S.lastV || (p.getAttribute('pageBreak') === '1' && S.lastV > 0 && f.vertpos <= S.lastV)) newPage(); }
@@ -205,7 +220,7 @@
     function section(doc) {
       const sp = desc(doc, 'secPr')[0], pp = sp && kid(sp, 'pagePr'), mg = pp && kid(pp, 'margin');
       let pw = U(num(pp, 'width', 59528)), ph = U(num(pp, 'height', 84186)); if (pp && pp.getAttribute('landscape') === 'NARROWLY') { const t = pw; pw = ph; ph = t; }   // 가로 용지는 가로·세로를 맞바꿈
-      S = { pw, ph, bl: U(num(mg, 'left', 8504) + num(mg, 'gutter', 0)), bt: U(num(mg, 'top', 5668) + num(mg, 'header', 4252)), bw: 0, bh: 0, lastV: -1 };
+      S = { flowObj: { v: 0 }, pw, ph, bl: U(num(mg, 'left', 8504) + num(mg, 'gutter', 0)), bt: U(num(mg, 'top', 5668) + num(mg, 'header', 4252)), bw: 0, bh: 0, lastV: -1 };
       S.bw = pw - S.bl - U(num(mg, 'right', 8504)); S.bh = ph - S.bt - U(num(mg, 'bottom', 4252) + num(mg, 'footer', 4252));
       newPage(); S.lastV = -1;
       kids(doc.documentElement, 'p').forEach(p => para(p, { x: S.bl, y: S.bt, w: S.bw }, null, true));
