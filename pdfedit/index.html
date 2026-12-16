@@ -159,7 +159,7 @@
 <body data-mode="view">
 
 <section id="start">
-  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16e</small></h1>
+  <h1>웹 PDF편집기 <small id="ver" style="font:600 .62rem Pretendard Variable,sans-serif;color:#94a3b8;vertical-align:middle" title="화면이 예전 모습이면 Ctrl+F5 로 새로고침하세요">v12-16f</small></h1>
   <p class="sub">PDF 파일을 열어 <b>글자수정 · 색칠 · 감추기 · 도형 · 메모 · 지우기 · 캡쳐</b>를<br>설치 없이 웹에서 바로 할 수 있습니다.</p>
   <div id="drop"><button class="btn primary" id="bOpen">📂 PDF 파일 열기</button> <button class="btn" id="bFav0" style="font-size:1.1rem;padding:14px 20px">⭐ 즐겨찾기 파일</button><p style="margin:12px 0 0;color:#64748b;font-size:.86rem">또는 여기에 PDF·그림 파일을 끌어다 놓으세요</p></div>
   <div class="cards">
@@ -333,7 +333,7 @@ async function openFile(f) {
       if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) data = await imageToPdf(data, f.type);
       bytes = data; origBytes = data.slice(); baseName = f.name.replace(/\.[^.]+$/, '') || '문서';
       items = []; undoS = []; redoS = [];
-      await loadPdf();
+      await loadPdf(); await importBm();
     } catch (e) {
       toast(/password/i.test(e.name + e.message) ? '암호가 걸린 PDF는 열 수 없습니다.' : '파일을 열 수 없습니다: ' + (e.message || e));
     }
@@ -1198,6 +1198,7 @@ async function bake(flatEdits) {
     const jpg = await doc.embedJpg(await (await fetch(c.toDataURL('image/jpeg', .92))).arrayBuffer());
     const np = doc.insertPage(i, [p.pw, p.ph]); np.drawImage(jpg, { x: 0, y: 0, width: p.pw, height: p.ph }); doc.removePage(i + 1);
   }
+  try { writeBm(doc); } catch (e) {}                          // 북마크를 PDF 목차로 함께 저장
   return new Uint8Array(await doc.save());
 }
 let outBlob = null, outName = '';
@@ -1340,27 +1341,93 @@ $('#fqMic').onclick = () => {
 const bmKey = () => (baseName || '문서') + '|' + (origBytes ? origBytes.length : 0);
 const bmGet = () => (lsGet('sgpe_bm', {})[bmKey()] || []);
 function bmSet(list) { try { const all = lsGet('sgpe_bm', {}); if (list.length) all[bmKey()] = list; else delete all[bmKey()]; localStorage.setItem('sgpe_bm', JSON.stringify(all)); } catch (e) { toast('북마크를 저장하지 못했습니다.'); } }
+
 function renderBm() {
-  const bar = $('#bmbar'), list = bmGet().sort((a, b) => a.p - b.p), cur = pages.length ? curPage() + 1 : 0;
+  const bar = $('#bmbar'), list = bmGet().sort((a, b) => a.p - b.p), cur = (pages.length ? curPage() + 1 : 0);
   bar.innerHTML = '';
-  const add = document.createElement('button'); add.className = 'bmadd'; add.textContent = '＋ 현재 쪽 북마크'; add.onclick = addBm; bar.appendChild(add);
+  const add = document.createElement('button'); add.className = 'bmadd'; add.textContent = '＋ 현재 쪽 북마크'; add.onclick = () => editBm(null); bar.appendChild(add);
   if (!list.length) { const n = document.createElement('span'); n.className = 'bmnone'; n.textContent = '저장한 북마크가 없습니다.'; bar.appendChild(n); }
   list.forEach(b => {
     const c = document.createElement('span'); c.className = 'bmc' + (b.p === cur ? ' on' : '');
     const g = document.createElement('button'); g.textContent = '🔖 ' + b.p + '쪽' + (b.n ? ' ' + b.n : ''); g.onclick = () => goPage(b.p - 1);
+    const e = document.createElement('button'); e.className = 'bmx'; e.textContent = '✎'; e.title = '이름 바꾸기'; e.style.padding = '6px 4px'; e.onclick = () => editBm(b);
     const x = document.createElement('button'); x.className = 'bmx'; x.textContent = '✕'; x.title = '북마크 삭제';
     x.onclick = () => { bmSet(bmGet().filter(q => q.p !== b.p)); renderBm(); toast('북마크를 지웠습니다.', 1200); };
-    c.append(g, x); bar.appendChild(c);
+    c.append(g, e, x); bar.appendChild(c);
   });
 }
-async function addBm() {
+/* 북마크 이름 정하기·바꾸기 창 (b 가 없으면 지금 보는 쪽을 새로 북마크) */
+let bmEd = null;
+async function editBm(b) {
   if (!pages.length) return;
-  const n = curPage() + 1, list = bmGet();
-  if (list.some(b => b.p === n)) return toast(n + '쪽은 이미 북마크에 있습니다.', 1600);
-  let name = '';
-  try { const rs = (await getRuns(pages[n - 1])).slice().sort((a, b) => a.y - b.y || a.x - b.x); name = ((rs[0] && rs[0].str) || '').trim().replace(/\s+/g, ' ').slice(0, 8); } catch (e) {}
-  list.push({ p: n, n: name }); bmSet(list); renderBm(); toast('🔖 ' + n + '쪽을 북마크했습니다.', 1400);
+  const n = b ? b.p : (pages.length ? curPage() + 1 : 0), old = bmGet().find(q => q.p === n);
+  b = b || old || null;
+  let name = b ? b.n || '' : '';
+  if (!b) { try { name = await autoBmName(n); } catch (e) {} }
+  bmEd = { p: n, isNew: !b };
+  $('#bmeInfo').textContent = n + '쪽' + (b ? ' 북마크 이름 바꾸기' : '을(를) 북마크에 추가'); $('#bmeName').value = name;
+  $('#bmeDel').style.display = b ? '' : 'none'; $('#mBme').style.display = 'flex'; setTimeout(() => { $('#bmeName').focus(); $('#bmeName').select(); }, 60);
 }
+function bmeSave() {
+  if (!bmEd) return; const name = $('#bmeName').value.trim().replace(/\s+/g, ' ').slice(0, 30);
+  const list = bmGet().filter(q => q.p !== bmEd.p); list.push({ p: bmEd.p, n: name }); bmSet(list);
+  $('#mBme').style.display = 'none'; renderBm(); toast('🔖 ' + bmEd.p + '쪽 북마크를 저장했습니다.', 1400); bmEd = null;
+}
+document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="mBme"><div class="sheet" style="max-width:360px"><h2>🔖 북마크</h2><p id="bmeInfo" style="margin:4px 0 8px;color:#475569"></p><input id="bmeName" type="text" maxlength="30" placeholder="북마크 이름 (비워 두면 쪽 번호만)" style="width:100%;box-sizing:border-box;font-size:1.05rem;padding:10px;border:2px solid #cbd5e1;border-radius:10px"><div class="row"><button class="btn" id="bmeDel" style="color:#b42318">🗑 삭제</button><button class="btn" id="bmeCancel">취소</button><button class="btn primary" id="bmeOk">저장</button></div></div></div>');
+$('#bmeOk').onclick = bmeSave; $('#bmeCancel').onclick = () => { $('#mBme').style.display = 'none'; bmEd = null; };
+$('#bmeName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); bmeSave(); } };
+$('#bmeDel').onclick = () => { if (!bmEd) return; bmSet(bmGet().filter(q => q.p !== bmEd.p)); $('#mBme').style.display = 'none'; renderBm(); toast('북마크를 지웠습니다.', 1200); bmEd = null; };
+
+/* ── 북마크를 PDF 파일 안에 저장·읽기 (표준 PDF 목차 'Outlines' → 아크로뱃·크롬·엣지 등 다른 프로그램에서도 보이고, 이 앱의 폰·웹 버전끼리 서로 불러옴) ── */
+const BM_TITLE = '북마크 (스마트공)';
+function writeBm(doc) {
+  const list = bmGet().sort((a, b) => a.p - b.p), { PDFName, PDFHexString, PDFNumber, PDFDict } = PDFLib, ctx = doc.context, cat = doc.catalog;
+  const N = s => PDFName.of(s); let rootRef = cat.get(N('Outlines')), root = rootRef ? ctx.lookup(rootRef, PDFDict) : null;
+  if (root) {                                                   // 예전에 저장한 이 앱의 북마크 묶음은 지우고 새로 씀 (다른 목차는 그대로 둠)
+    let ref = root.get(N('First'));
+    while (ref) {
+      const d = ctx.lookup(ref, PDFDict), next = d.get(N('Next'));
+      if (d.has(N('SGBM'))) {
+        const prev = d.get(N('Prev'));
+        if (prev) ctx.lookup(prev, PDFDict).set(N('Next'), next); else if (next) root.set(N('First'), next); else root.delete(N('First'));
+        if (next) { if (prev) ctx.lookup(next, PDFDict).set(N('Prev'), prev); else ctx.lookup(next, PDFDict).delete(N('Prev')); } else if (prev) root.set(N('Last'), prev); else root.delete(N('Last'));
+      }
+      ref = next;
+    }
+  }
+  if (!list.length) return;
+  const pgs = doc.getPages(); if (!root) { rootRef = ctx.register(ctx.obj({ Type: 'Outlines' })); root = ctx.lookup(rootRef, PDFDict); cat.set(N('Outlines'), rootRef); }
+  const cRef = ctx.register(ctx.obj({})), cont = ctx.lookup(cRef, PDFDict), kids = [];
+  list.filter(b => pgs[b.p - 1]).forEach(b => {
+    const ref = ctx.register(ctx.obj({})), d = ctx.lookup(ref, PDFDict);
+    d.set(N('Title'), PDFHexString.fromText((b.p + '쪽 ' + (b.n || '')).trim())); d.set(N('Parent'), cRef);
+    d.set(N('Dest'), ctx.obj([pgs[b.p - 1].ref, N('XYZ'), null, null, null])); kids.push({ ref, d });
+  });
+  if (!kids.length) return;
+  kids.forEach((k, i) => { if (i) k.d.set(N('Prev'), kids[i - 1].ref); if (i < kids.length - 1) k.d.set(N('Next'), kids[i + 1].ref); });
+  cont.set(N('Title'), PDFHexString.fromText(BM_TITLE)); cont.set(N('Parent'), rootRef); cont.set(N('SGBM'), ctx.obj(true));
+  cont.set(N('First'), kids[0].ref); cont.set(N('Last'), kids[kids.length - 1].ref); cont.set(N('Count'), PDFNumber.of(-kids.length));   // 접힌 상태로 표시
+  const last = root.get(N('Last'));
+  if (last) { ctx.lookup(last, PDFDict).set(N('Next'), cRef); cont.set(N('Prev'), last); } else root.set(N('First'), cRef);
+  root.set(N('Last'), cRef);
+  let cnt = 0, r2 = root.get(N('First')); while (r2) { const d = ctx.lookup(r2, PDFDict); cnt += 1; const c = d.get(N('Count')); if (c && c.asNumber && c.asNumber() > 0) cnt += c.asNumber(); r2 = d.get(N('Next')); }
+  root.set(N('Count'), PDFNumber.of(cnt));
+}
+async function importBm() {                                     // 파일을 열 때: 파일 안에 이 앱이 저장한 북마크가 있으면 목록에 합침
+  try {
+    const ol = await pdf.getOutline(); const box = ol && ol.find(o => o.title === BM_TITLE); if (!box || !box.items || !box.items.length) return;
+    const list = bmGet(); let added = 0;
+    for (const it of box.items) {
+      let dest = it.dest; if (typeof dest === 'string') dest = await pdf.getDestination(dest);
+      if (!Array.isArray(dest)) continue;
+      const p = (typeof dest[0] === 'object' ? await pdf.getPageIndex(dest[0]) : dest[0]) + 1;
+      if (!(p >= 1 && p <= pdf.numPages) || list.some(q => q.p === p)) continue;
+      const n = (it.title || '').replace(new RegExp('^' + p + '쪽\\s*'), '').trim().slice(0, 30); list.push({ p, n }); added++;
+    }
+    if (added) { bmSet(list); renderBm(); toast('🔖 파일에 저장된 북마크 ' + added + '개를 불러왔습니다.', 2200); }
+  } catch (e) {}
+}
+async function autoBmName(n) { const rs = (await getRuns(pages[n - 1])).slice().sort((a, b) => a.y - b.y || a.x - b.x); return ((rs[0] && rs[0].str) || '').trim().replace(/\s+/g, ' ').slice(0, 8); }
 $('#bBm').onclick = () => {
   if (!pages.length) return toast('먼저 파일을 열어 주세요.');
   const on = $('#bmbar').style.display !== 'flex';
@@ -1402,7 +1469,7 @@ async function openFav(id) {
   await busy(async () => {
     const f = (await favList()).find(x => x.id === id), b = await idb.get('favf:' + id);
     if (!f || !b) return toast('즐겨찾기 파일을 찾을 수 없습니다.');
-    try { bytes = new Uint8Array(b); origBytes = bytes.slice(); baseName = f.name; items = []; undoS = []; redoS = []; await loadPdf(); }
+    try { bytes = new Uint8Array(b); origBytes = bytes.slice(); baseName = f.name; items = []; undoS = []; redoS = []; await loadPdf(); await importBm(); }
     catch (e) { toast('파일을 열 수 없습니다: ' + (e.message || e)); }
   });
 }
