@@ -72,7 +72,7 @@
 
   function makeEngine(head, imgs) {
     const { chars, paras, fills } = head;
-    let page = null, pages = [], S = null;                 // S: 지금 구역의 쪽 정보
+    let page = null, pages = [], S = null, subDepth = 0;                 // S: 지금 구역의 쪽 정보
 
     const fontCss = f => (f && SERIF.test(f) ? "'" + esc(f) + "','Batang','Noto Serif KR',serif" : (f ? "'" + esc(f) + "'," : '') + "'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo',sans-serif");
     const spanCss = cp => {
@@ -80,7 +80,7 @@
       return 'font-family:' + fontCss(c.font) + ';font-size:' + px(fs) + ';color:' + (c.color === 'none' ? '#000' : c.color) + (c.bold ? ';font-weight:700' : '') + (c.italic ? ';font-style:italic' : '') +
         (c.ul || c.st ? ';text-decoration:' + [c.ul ? 'underline' : '', c.st ? 'line-through' : ''].join(' ') : '') + (c.shade && c.shade !== 'none' && !/ffffff/i.test(c.shade) ? ';background:' + c.shade : '') + (c.sp ? ';letter-spacing:' + px(fs * c.sp / 100) : '');
     };
-    const box = (x, y, w, h, st, inner) => '<div style="position:absolute;left:' + px(x) + ';top:' + px(y) + ';width:' + px(w) + ';height:' + px(h) + ';' + (st || '') + '">' + (inner || '') + '</div>';
+    const box = (x, y, w, h, st, inner) => ({ y, h, mk: yy => '<div style="position:absolute;left:' + px(x) + ';top:' + px(yy) + ';width:' + px(w) + ';height:' + px(h) + ';' + (st || '') + '">' + (inner || '') + '</div>' });
 
     function runsToHtml(chs) {                               // [{ch,cp}] → <span> 묶음
       let o = '', cur = null, buf = '';
@@ -102,10 +102,12 @@
     }
 
     function renderSub(sub, x, y, w, h, vAlign, out) {        // 칸·글상자 안의 문단들
-      const ps = kids(sub, 'p'); let H = 0;
-      ps.forEach(p => { const sg = segsOf(p); if (sg.length) { const l = sg[sg.length - 1]; H = Math.max(H, U(l.vertpos + l.vertsize)); } });
+      const ps = kids(sub, 'p'); let H = 0, prevV = -1, multi = false;
+      ps.forEach(p => { const sg = segsOf(p); if (sg.length) { if (sg[0].vertpos < prevV) multi = true; prevV = sg[sg.length - 1].vertpos; const l = sg[sg.length - 1]; H = Math.max(H, U(l.vertpos + l.vertsize)); } });
+      if (multi) H = 0;                                     // 여러 쪽에 걸친 칸은 가운데·아래 맞춤을 쓰지 않음
       const oy = !H ? 0 : vAlign === 'CENTER' ? Math.max(0, (h - H) / 2) : vAlign === 'BOTTOM' ? Math.max(0, h - H) : 0, flow = { v: 0 };
-      ps.forEach(p => para(p, { x, y: y + oy, w, flow }, out, false));
+      let k = 0, lastV = -1; const outer = subDepth === 0; subDepth++;   // 가장 바깥 칸 안에서 줄 위치가 0으로 되돌아가면 다음 쪽 (칸이 여러 쪽에 걸친 경우)
+      try { ps.forEach(p => { const sg = segsOf(p); if (outer && sg.length) { if (sg[0].vertpos < lastV) k++; lastV = sg[sg.length - 1].vertpos; } para(p, { x, y: k ? S.bt + k * S.bh : y + oy, w, flow }, out, false); }); } finally { subDepth--; }
     }
     function segsOf(p) { const a = kid(p, 'linesegarray'); return a ? kids(a, 'lineseg').map(s => ({ textpos: num(s, 'textpos'), vertpos: num(s, 'vertpos'), vertsize: num(s, 'vertsize'), baseline: num(s, 'baseline'), spacing: num(s, 'spacing'), horzpos: num(s, 'horzpos'), horzsize: num(s, 'horzsize') })) : []; }
 
@@ -190,19 +192,20 @@
         });
       });
       const al = { LEFT: 'left', RIGHT: 'right', CENTER: 'center', JUSTIFY: 'justify', DISTRIBUTE: 'justify', DISTRIBUTE_SPACE: 'justify' }[pr.align] || 'left';
-      let pg = top ? page : null, bx = o.x, by = o.y;
-      const target = () => (top ? page.items : out);
+      let hp = null;
+      const target = () => (top ? hp.items : out);
       if (!real && top && p.getAttribute('pageBreak') === '1') S.flowObj.v = 0;
       if (!real) segs = synth(pr, chs, objs, top ? S.bw : o.w, top ? S.flowObj : (o.flow || { v: 0 }), top);
       if (segs.length) {
         const f = segs[0];
         if (top) { if (f.vertpos < S.lastV || (p.getAttribute('pageBreak') === '1' && S.lastV > 0 && f.vertpos <= S.lastV)) newPage(); }
+        if (top) hp = page;
         const baseX = top ? S.bl : o.x, baseY = top ? S.bt : o.y, ow = top ? S.bw : o.w;
         objs.forEach(ob => { const oo = { x: baseX + U(f.horzpos), y: baseY + U(f.vertpos), w: U(f.horzsize) || ow, align: al.toUpperCase() }; const dst = target();
-          if (ob.localName === 'tbl') table(ob, oo, dst); else if (ob.localName === 'pic') picture(ob, oo, dst, 0, 0, false); else shape(ob, oo, dst, 0, 0, false); });
+          if (ob.localName === 'tbl' && top) spread(ob, oo, dst); else if (ob.localName === 'tbl') table(ob, oo, dst); else if (ob.localName === 'pic') picture(ob, oo, dst, 0, 0, false); else shape(ob, oo, dst, 0, 0, false); });
         if (simple && chs.length) {                           // 줄마다 한컴이 정한 자리에 그대로
           for (let i = 0; i < segs.length; i++) {
-            const s = segs[i], nx = i + 1 < segs.length ? segs[i + 1].textpos : chs.length; if (top && i > 0 && s.vertpos < segs[i - 1].vertpos) newPage();
+            const s = segs[i], nx = i + 1 < segs.length ? segs[i + 1].textpos : chs.length; if (top && i > 0 && s.vertpos < segs[i - 1].vertpos) { newPage(); hp = page; }
             const txt = chs.slice(s.textpos, nx).filter(c => c.ch !== '\n'); if (!txt.length) continue;
             const h = U(s.vertsize), last = i === segs.length - 1, jus = al === 'justify' && !last;
             target().push(box(baseX + U(s.horzpos), baseY + U(s.vertpos), U(s.horzsize) || ow, h, 'line-height:' + px(h) + ';white-space:' + (jus ? 'nowrap' : 'pre') + ';text-align:' + (jus ? 'justify' : al === 'justify' ? 'left' : al) + (jus ? ';text-align-last:justify' : ''), runsToHtml(txt)));
@@ -215,6 +218,17 @@
       }
     }
 
+    /* 한 칸이 여러 쪽에 걸쳐 이어지는 표(칸 안 내용이 쪽 아래로 넘침): 넘친 부분을 다음 쪽들에 나눠 그림 */
+    function spread(ob, oo, dst) {
+      const tmp = []; table(ob, oo, tmp); const mb = tmp.reduce((m, i) => Math.max(m, i.y + i.h), 0);
+      if (mb <= S.ph + 2) { tmp.forEach(i => dst.push(i)); return; }
+      const first = pages.length - 1, per = Math.max(200, S.bh), K = Math.min(60, Math.floor((mb - 0.01 - S.bt) / per));
+      while (pages.length < first + 1 + K) newPage();
+      tmp.forEach(i => {
+        const k0 = i.y < S.bt + per ? 0 : Math.min(K, Math.floor((i.y - S.bt) / per)), k1 = i.h > 120 ? Math.min(K, Math.floor((i.y + i.h - 0.01 - S.bt) / per)) : k0;
+        for (let k = k0; k <= k1; k++) pages[first + k].items.push(k ? { y: i.y - k * per, h: i.h, mk: i.mk } : i);
+      });
+    }
     function newPage() { page = { items: [], w: S.pw, h: S.ph }; pages.push(page); S.lastV = -1; }
 
     function section(doc) {
@@ -230,7 +244,7 @@
   }
 
   async function renderPage(pg, scale) {
-    const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:' + pg.w + 'px;height:' + pg.h + 'px;background:#fff;overflow:hidden;font-family:\'Malgun Gothic\',\'Noto Sans KR\',sans-serif">' + pg.items.join('') + '</div>';
+    const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:' + pg.w + 'px;height:' + pg.h + 'px;background:#fff;overflow:hidden;font-family:\'Malgun Gothic\',\'Noto Sans KR\',sans-serif">' + pg.items.map(i => i.mk(i.y)).join('') + '</div>';
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + pg.w + '" height="' + pg.h + '"><foreignObject x="0" y="0" width="' + pg.w + '" height="' + pg.h + '">' + html + '</foreignObject></svg>';
     const img = new Image(); img.decoding = 'sync';
     await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('쪽을 그릴 수 없습니다.')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
