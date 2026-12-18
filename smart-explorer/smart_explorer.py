@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.016"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.017"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -3205,22 +3205,44 @@ class PreviewPanel(ttk.Frame):
         self.inner.show(f, self.pats, None, use_shell=False)
 
     def _arc_press(self, e):
+        """압축 안 파일 목록: 이미 고른 파일을 끌면 밖으로 꺼내기(풀기), 고르지 않은 줄에서 끌면 여러 줄 드래그 선택"""
         row = self.arc_tree.identify_row(e.y)
         self._arc_drag = None
         if not row or self.arc_tree.identify_region(e.x, e.y) == "heading":
             return
-        self._arc_drag = {"x": e.x_root, "y": e.y_root, "active": False, "pending": None}
-        if row in self.arc_tree.selection() and len(self.arc_tree.selection()) > 1 and not (e.state & 0x5):
+        sel = self.arc_tree.selection()
+        self._arc_drag = {"x": e.x_root, "y": e.y_root, "active": False, "pending": None, "range": None}
+        if row in sel and len(sel) > 1 and not (e.state & 0x5):
             self._arc_drag["pending"] = row          # 여러 개 골라 둔 채로 끌 수 있게 선택 유지
             return "break"
+        if row not in sel or (e.state & 0x4):       # 줄 위에서 눌러 끌면 그 사이 줄을 모두 고름 (Ctrl 이면 기존 선택에 더함)
+            if not (e.state & 0x1):                  # Shift+클릭은 원래 동작(범위 선택) 그대로
+                self._arc_drag["range"] = (row, set(sel) if (e.state & 0x4) else set())
 
     def _arc_motion(self, e):
         d = self._arc_drag
         if not d or d["active"]:
             return "break" if d and d["active"] else None
         if abs(e.x_root - d["x"]) + abs(e.y_root - d["y"]) < 10:
-            return "break" if d["pending"] else None
-        d["active"] = True
+            return "break" if d["pending"] or d["range"] else None
+        tree = self.arc_tree
+        if d["range"] and 0 <= e.x < tree.winfo_width():       # 목록 안에서 끄는 중 → 여러 줄 선택
+            anchor, base = d["range"]
+            if e.y < 0:
+                tree.yview_scroll(-1, "units")
+            elif e.y > tree.winfo_height():
+                tree.yview_scroll(1, "units")
+            kids = tree.get_children()
+            if not kids or anchor not in kids:
+                return "break"
+            row = tree.identify_row(max(1, min(e.y, tree.winfo_height() - 1)))
+            if not row:
+                row = kids[-1] if e.y > 0 else kids[0]
+            i, j = sorted((kids.index(anchor), kids.index(row)))
+            tree.selection_set(tuple(base | set(kids[i:j + 1])))
+            tree.focus(row)
+            return "break"
+        d["active"] = True                                      # 목록 밖으로 끌고 나가면 → 꺼내기(풀기)
         self._arc_do_drag()
         self._arc_drag = None
         return "break"
