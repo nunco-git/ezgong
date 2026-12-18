@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.022"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.023"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -6999,6 +6999,25 @@ def mark_icon(img):
     return out
 
 
+_GROUP_ICONS = {}
+
+
+def group_icon(widget, color):
+    """즐겨찾기 묶음용: 지정한 색으로 그린 폴더 아이콘"""
+    try:
+        k = max(1, int(round(widget.winfo_fpixels("1i") / 96)))
+    except Exception:
+        k = 1
+    key = (color.lower(), k)
+    if key not in _GROUP_ICONS:
+        try:
+            im = _draw_icon("폴더", color)
+            _GROUP_ICONS[key] = im.zoom(k, k) if k > 1 else im
+        except Exception:
+            _GROUP_ICONS[key] = None
+    return _GROUP_ICONS[key]
+
+
 # ───────────── 파일 아이콘: 윈도우 탐색기와 같은 그림 (확장자별 기본 아이콘, 프로그램·바로가기는 파일마다) ─────────────
 _FILE_ICONS = {}
 _OWN_ICON_EXTS = {".exe", ".lnk", ".ico", ".url", ".scr", ".msi", ".cpl"}
@@ -11228,15 +11247,23 @@ class NavPane(ttk.Frame):
             for n in nodes:
                 if n.get("t") == "g":
                     col = n.get("col") or ""
-                    tg = ()
-                    if re.fullmatch(r"#[0-9a-fA-F]{6}", col):                # 묶음에 지정한 색 (바탕색 + 읽기 좋은 글자색)
-                        tn = "grp_" + col[1:].lower()
+                    gname, tg, gimg = "🗂 " + n.get("n", "묶음"), (), ""
+                    if re.fullmatch(r"#[0-9a-fA-F]{6}", col):                # 묶음에 지정한 색: 폴더 아이콘과 이름 글자에만 칠함 (줄 바탕은 그대로)
+                        gimg = group_icon(self.tree, col) or ""
+                        gname = (" " if gimg else "🗂 ") + n.get("n", "묶음")
+                        lb = THEME.get("list_bg") or "#ffffff"
+                        fg = col
+                        if is_dark(lb) and is_dark(col):
+                            fg = _mix(col, "#ffffff", 0.45)                  # 어두운 바탕에서 너무 어두운 색은 밝게
+                        if not is_dark(lb) and sum(_hex_to_rgb(col)) > 560:
+                            fg = _mix(col, "#000000", 0.35)                  # 밝은 바탕에서 너무 연한 색은 진하게
+                        tn = "grp_" + fg[1:].lower()
                         try:
-                            self.tree.tag_configure(tn, background=col, foreground="#111111" if not is_dark(col) else "#ffffff")
+                            self.tree.tag_configure(tn, foreground=fg)
                             tg = (tn,)
                         except Exception:
                             tg = ()
-                    iid = self.tree.insert(parent, "end", text="🗂 " + n.get("n", "묶음"), open=bool(n.get("open")), tags=tg)
+                    iid = self.tree.insert(parent, "end", text=gname, image=gimg, open=bool(n.get("open")), tags=tg)
                     self.fnode[iid] = n
                     rec(iid, n.setdefault("c", []))
                 else:
