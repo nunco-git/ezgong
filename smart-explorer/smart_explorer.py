@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.013"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.014"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -9381,15 +9381,17 @@ class SimpleAlarmDialog:
 class MemoStore:
     """메모장 저장소: 정한 폴더 안의 .txt 파일 하나가 메모 하나 (윈도우 메모장으로도 열림)"""
     TRASH = "_삭제한 메모"
+    MAX_FILES = 3000                                      # 폴더에 .txt 가 아주 많아도 이만큼만 (느려짐 방지)
+    MAX_READ = 400_000                                    # 검색용으로는 파일 앞쪽 이만큼 바이트까지만 읽음
 
     def __init__(self, folder):
         self.folder = folder
-        self.cache = {}                                   # 경로 → (수정시각, 글)
+        self.cache = {}                                   # 경로 → (수정시각, 글)   ※ scan 하는 일꾼만 건드림
+        self.too_many = False
         os.makedirs(folder, exist_ok=True)
 
     @staticmethod
-    def read_text(path):
-        raw = open(path, "rb").read()
+    def decode(raw):
         for enc in ("utf-8-sig", "cp949", "utf-16"):
             try:
                 return raw.decode(enc)
@@ -9397,9 +9399,17 @@ class MemoStore:
                 continue
         return raw.decode("utf-8", "replace")
 
+    @classmethod
+    def read_text(cls, path, limit=None):
+        with open(path, "rb") as f:
+            raw = f.read(limit) if limit else f.read()
+        if limit and len(raw) >= limit:                   # 잘린 끝 글자가 깨지지 않게
+            return cls.decode(raw[:-3]) if len(raw) > 3 else cls.decode(raw)
+        return cls.decode(raw)
+
     @staticmethod
     def title_of(text):
-        for line in text.splitlines():
+        for line in text[:2000].splitlines():
             if line.strip():
                 return line.strip()
         return "(빈 메모)"
@@ -9410,40 +9420,39 @@ class MemoStore:
         return (t[:40].strip(" .") or "메모")
 
     def scan(self):
-        """폴더의 메모 목록 [{path, name, mtime, text}] — 새로 고친 파일만 다시 읽음"""
+        """폴더의 메모 목록 [{path, name, mtime, text, low}] — 새로 고친 파일만 다시 읽음. (일꾼 스레드에서 부름)"""
         out, seen = [], set()
+        self.too_many = False
         try:
-            names = os.listdir(self.folder)
+            with os.scandir(self.folder) as it:
+                ents = [e for e in it if e.name.lower().endswith(".txt")]
         except OSError:
-            names = []
-        for n in names:
-            if not n.lower().endswith(".txt"):
-                continue
-            p = os.path.join(self.folder, n)
+            ents = []
+        for e in ents:
             try:
-                if not os.path.isfile(p):
+                if not e.is_file():
                     continue
-                m = os.path.getmtime(p)
-                c = self.cache.get(p)
+                m = e.stat().st_mtime
+                c = self.cache.get(e.path)
                 if not c or c[0] != m:
-                    c = (m, self.read_text(p))
-                    self.cache[p] = c
+                    c = (m, self.read_text(e.path, self.MAX_READ))
+                    self.cache[e.path] = c
             except OSError:
                 continue
-            seen.add(p)
-            out.append({"path": p, "name": n, "mtime": c[0], "text": c[1]})
+            seen.add(e.path)
+            out.append({"path": e.path, "name": e.name, "mtime": c[0], "text": c[1], "low": (e.name + "\n" + c[1]).lower()})
         for p in list(self.cache):
             if p not in seen:
-                del self.cache[p]
+                self.cache.pop(p, None)
         out.sort(key=lambda r: r["mtime"], reverse=True)
+        if len(out) > self.MAX_FILES:
+            self.too_many = True
+            out = out[:self.MAX_FILES]
         return out
 
     @staticmethod
     def match(rec, terms):
-        if not terms:
-            return True
-        hay = (rec["name"] + "\n" + rec["text"]).lower()
-        return all(t in hay for t in terms)
+        return all(t in rec["low"] for t in terms) if terms else True
 
     def new_path(self, text):
         base = datetime.now().strftime("%Y-%m-%d %H%M") + " " + self.safe_name(self.title_of(text))
@@ -9466,7 +9475,6 @@ class MemoStore:
                 if want != path and not os.path.exists(want):
                     try:
                         os.replace(path, want)
-                        self.cache.pop(path, None)
                         path = want
                     except OSError:
                         pass
@@ -9474,7 +9482,6 @@ class MemoStore:
         with open(tmp, "w", encoding="utf-8-sig", newline="") as f:
             f.write(text.replace("\n", "\r\n") if os.name == "nt" else text)
         os.replace(tmp, path)
-        self.cache.pop(path, None)
         return path
 
     def delete(self, path):
@@ -9487,12 +9494,13 @@ class MemoStore:
             dst = os.path.join(d, f"{os.path.splitext(os.path.basename(path))[0]} ({i}).txt")
             i += 1
         os.replace(path, dst)
-        self.cache.pop(path, None)
 
 
 class MemoDialog:
-    """메모장: 정한 폴더에 메모를 .txt 로 저장 · 목록으로 보기 · 제목/내용 검색"""
+    """메모장: 정한 폴더에 메모를 .txt 로 저장 · 목록으로 보기 · 제목/내용 검색
+    가볍게: 폴더 읽기는 뒤에서(스레드) 하고, 검색·저장은 메모리에 올려 둔 목록만 다룸 (디스크를 매번 다시 훑지 않음)"""
     _open = None
+    SHOW_MAX = 400                                        # 목록에는 이만큼까지만 그림 (나머지는 검색으로 좁히기)
 
     def __init__(self, app):
         if MemoDialog._open is not None:
@@ -9506,14 +9514,19 @@ class MemoDialog:
                 MemoDialog._open = None
         self.app = app
         self.cur = None                                   # 지금 열어 둔 메모 파일 (새 메모면 None)
+        self.saved = ""                                   # 마지막으로 저장한(또는 연) 글
         self.loading = False
         self.job = None
+        self.qjob = None
+        self.gen = 0                                      # 폴더를 읽는 일의 번호 (옛 결과는 버림)
+        self.recs = []                                    # 폴더의 모든 메모 (메모리)
+        self.shown = []
         self.store = None
+        self.scanq = queue.Queue()
         try:
             self.store = MemoStore(self.folder())
         except OSError as ex:
             messagebox.showerror("메모장", f"메모 폴더를 만들 수 없습니다.\n{ex}\n오른쪽 위 [📁 폴더]에서 다른 폴더를 골라 주세요.", parent=app.root)
-            self.store = None
         MemoDialog._open = self
         w = self.win = tk.Toplevel(app.root)
         w.title("메모장")
@@ -9530,13 +9543,13 @@ class MemoDialog:
         ttk.Label(top, text="제목·내용에서 찾습니다 (띄어 쓰면 모두 들어 있는 메모)", foreground="#7a6a52", font=(FONT[0], fsz(9))).pack(side="left", padx=8)
         ttk.Button(top, text="📂 폴더 열기", command=self.open_folder).pack(side="right")
         ttk.Button(top, text="📁 폴더", command=self.pick_folder).pack(side="right", padx=(0, 4))
-        self.q.trace_add("write", lambda *a: self.refresh())
+        ttk.Button(top, text="🔄", width=3, command=self.rescan).pack(side="right", padx=(0, 4))
+        self.q.trace_add("write", lambda *a: self.later_refresh())
         pw = ttk.PanedWindow(w, orient="horizontal")
         pw.pack(fill="both", expand=True, padx=8, pady=4)
         lf = ttk.Frame(pw)
         pw.add(lf, weight=2)
-        cols = ("date", "title")
-        self.tree = ttk.Treeview(lf, columns=cols, show="headings", selectmode="browse")
+        self.tree = ttk.Treeview(lf, columns=("date", "title"), show="headings", selectmode="browse")
         self.tree.heading("date", text="수정한 날")
         self.tree.heading("title", text="제목 / 내용")
         self.tree.column("date", width=108, stretch=False)
@@ -9568,10 +9581,9 @@ class MemoDialog:
         w.bind("<Control-s>", lambda e: (self.save(), "break")[1])
         w.bind("<Control-n>", lambda e: (self.new(), "break")[1])
         w.bind("<Control-f>", lambda e: (qe.focus_set(), qe.select_range(0, "end"), "break")[2])
-        self.recs = []
-        self.refresh()
         self.new()
         self.txt.focus_set()
+        self.rescan()                                     # 창은 바로 뜨고, 폴더 읽기는 뒤에서
 
     # ── 저장 폴더 ──
     def folder(self):
@@ -9593,9 +9605,10 @@ class MemoDialog:
             return
         self.app.s["memo_dir"] = d
         self.app.schedule_save()
+        self.recs = []
         self.cur = None
-        self.refresh()
         self.new()
+        self.rescan()
 
     def open_folder(self):
         if self.store is None:
@@ -9605,49 +9618,109 @@ class MemoDialog:
         except Exception:
             pass
 
-    # ── 목록·검색 ──
-    def terms(self):
-        return [t for t in self.q.get().lower().split() if t]
-
-    def refresh(self, keep=None):
+    # ── 폴더 읽기 (뒤에서) ──
+    def rescan(self):
         if self.store is None:
             self.status.set("메모 폴더를 쓸 수 없습니다. [📁 폴더]에서 폴더를 골라 주세요.")
             return
+        self.gen += 1
+        gen, store = self.gen, self.store
+        self.status.set("메모를 불러오는 중…")
+
+        def work():
+            try:
+                self.scanq.put((gen, store.scan(), store.too_many))
+            except Exception as ex:
+                self.scanq.put((gen, None, str(ex)[:80]))
+        threading.Thread(target=work, daemon=True).start()
+        self.win.after(120, self.poll_scan)
+
+    def poll_scan(self):
+        try:
+            while True:
+                gen, recs, extra = self.scanq.get_nowait()
+                if gen != self.gen:
+                    continue
+                if recs is None:
+                    self.status.set(f"메모 폴더를 읽지 못했습니다: {extra}")
+                    return
+                self.recs = recs
+                self.too_many = bool(extra)
+                self.refresh()
+                return
+        except queue.Empty:
+            pass
+        except tk.TclError:
+            return
+        try:
+            self.win.after(120, self.poll_scan)
+        except tk.TclError:
+            pass
+
+    # ── 목록·검색 (메모리에 있는 목록만 훑음) ──
+    def terms(self):
+        return [t for t in self.q.get().lower().split() if t]
+
+    def later_refresh(self):
+        if self.qjob:
+            self.win.after_cancel(self.qjob)
+        self.qjob = self.win.after(250, self.refresh)     # 글자를 칠 때마다 말고, 잠깐 멈추면 검색
+
+    def refresh(self, keep=None):
+        self.qjob = None
+        if self.store is None:
+            return
         keep = keep or self.cur
         terms = self.terms()
-        allrecs = self.store.scan()
-        self.recs = [r for r in allrecs if self.store.match(r, terms)]
+        found = [r for r in self.recs if MemoStore.match(r, terms)]
+        self.shown = found[:self.SHOW_MAX]
         self.tree.delete(*self.tree.get_children())
-        for r in self.recs:
-            title = self.store.title_of(r["text"])
+        for r in self.shown:
+            title = MemoStore.title_of(r["text"])
             if terms:                                     # 검색 중이면 찾은 말이 있는 줄을 같이 보여 줌
                 low = r["text"].lower()
                 pos = min((low.find(t) for t in terms if low.find(t) >= 0), default=-1)
                 if pos >= 0:
                     a = r["text"].rfind("\n", 0, pos) + 1
                     b = r["text"].find("\n", pos)
-                    line = r["text"][a:(b if b >= 0 else len(r["text"]))].strip()
+                    line = r["text"][a:(b if b >= 0 else min(len(r["text"]), pos + 200))].strip()
                     if line and line != title:
                         title = f"{title}  ▸ {line[:60]}"
             else:
-                rest = " ".join(x.strip() for x in r["text"].splitlines()[1:] if x.strip())
+                rest = " ".join(x.strip() for x in r["text"][:400].splitlines()[1:] if x.strip())
                 if rest:
                     title = f"{title}  — {rest[:50]}"
-            self.tree.insert("", "end", iid=r["path"], values=(datetime.fromtimestamp(r["mtime"]).strftime("%Y-%m-%d %H:%M"), title))
+            self.tree.insert("", "end", iid=r["path"], values=(datetime.fromtimestamp(r["mtime"]).strftime("%Y-%m-%d %H:%M"), title[:200]))
         if keep and self.tree.exists(keep):
             self.loading = True
             self.tree.selection_set(keep)
             self.tree.see(keep)
             self.loading = False
-        n = len(self.recs)
-        self.status.set(f"{self.store.folder}   |   메모 {len(allrecs)}개" + (f"  (찾은 메모 {n}개)" if terms else "") + "   |   Ctrl+S 저장 · Ctrl+N 새 메모 · Ctrl+F 검색")
+        msg = f"{self.store.folder}   |   메모 {len(self.recs):,}개"
+        if terms:
+            msg += f"  (찾은 메모 {len(found):,}개)"
+        if len(found) > self.SHOW_MAX:
+            msg += f"  · 앞 {self.SHOW_MAX}개만 표시 — 검색어로 좁혀 보세요"
+        if getattr(self, "too_many", False):
+            msg += f"  · 폴더에 .txt 가 너무 많아 최근 {MemoStore.MAX_FILES:,}개만 읽었습니다"
+        self.status.set(msg + "   |   Ctrl+S 저장 · Ctrl+N 새 메모 · Ctrl+F 검색")
+
+    def upsert(self, old, path, text):
+        """저장한 메모를 목록(메모리)에 반영 — 폴더를 다시 훑지 않음"""
+        try:
+            m = os.path.getmtime(path)
+        except OSError:
+            m = time.time()
+        rec = {"path": path, "name": os.path.basename(path), "mtime": m, "text": text, "low": (os.path.basename(path) + "\n" + text).lower()}
+        self.recs = [r for r in self.recs if r["path"] not in (old, path)]
+        self.recs.insert(0, rec)
 
     def highlight(self):
         self.txt.tag_remove("hit", "1.0", "end")
-        first = None
+        first, n = None, 0
         for t in self.terms():
             i = "1.0"
-            while True:
+            while n < 300:
                 i = self.txt.search(t, i, stopindex="end", nocase=True)
                 if not i:
                     break
@@ -9655,6 +9728,7 @@ class MemoDialog:
                 self.txt.tag_add("hit", i, j)
                 first = first or i
                 i = j
+                n += 1
         if first:
             self.txt.see(first)
 
@@ -9680,6 +9754,7 @@ class MemoDialog:
 
     def set_text(self, text):
         self.loading = True
+        self.saved = text
         self.txt.delete("1.0", "end")
         self.txt.insert("1.0", text)
         self.txt.edit_reset()
@@ -9702,7 +9777,7 @@ class MemoDialog:
         self.txt.edit_modified(False)
         if self.job:
             self.win.after_cancel(self.job)
-        self.job = self.win.after(1200, self.flush)       # 쓰다가 1초쯤 쉬면 저절로 저장
+        self.job = self.win.after(1500, self.flush)       # 쓰다가 1~2초쯤 쉬면 저절로 저장
 
     def flush(self):
         """바뀐 내용이 있으면 저장 (빈 새 메모는 만들지 않음)"""
@@ -9718,22 +9793,16 @@ class MemoDialog:
             text = self.txt.get("1.0", "end-1c")
         except tk.TclError:
             return
-        if self.cur is None and not text.strip():
+        if text == self.saved or (self.cur is None and not text.strip()):
             return
-        if self.cur is not None:
-            c = self.store.cache.get(self.cur)
-            if c and c[1].replace("\r\n", "\n") == text:
-                return
-            try:
-                if MemoStore.read_text(self.cur).replace("\r\n", "\n") == text:
-                    return
-            except OSError:
-                pass
+        old = self.cur
         try:
-            self.cur = self.store.save(self.cur, text)
+            self.cur = self.store.save(old, text)
         except OSError as ex:
             self.status.set(f"저장하지 못했습니다: {ex}")
             return
+        self.saved = text
+        self.upsert(old, self.cur, text)
         self.refresh(keep=self.cur)
 
     def save(self):
@@ -9755,6 +9824,7 @@ class MemoDialog:
         except OSError as ex:
             messagebox.showerror("메모장", f"지우지 못했습니다.\n{ex}", parent=self.win)
             return
+        self.recs = [r for r in self.recs if r["path"] != self.cur]
         self.cur = None
         self.set_text("")
         self.refresh()
@@ -9762,8 +9832,8 @@ class MemoDialog:
     def close(self):
         self.flush()
         MemoDialog._open = None
+        self.gen += 1
         self.win.destroy()
-
 
 
 class AlarmDialog:
