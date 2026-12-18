@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.021"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.022"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4252,6 +4252,167 @@ if sys.platform == "win32" and struct.calcsize("P") == 8:
         OLE_DND = None
 
 
+# ───────────── 중복 파일 찾기·정리 (검색 결과에서 이름과 내용이 같은 파일) ─────────────
+DUP_MAX_BYTES = 2 * 1024 ** 3          # 이보다 큰 파일은 내용 비교를 건너뜀
+
+
+def find_duplicate_groups(paths, stop=None):
+    """이름(대소문자 무시)과 크기가 같은 파일끼리 묶은 뒤, 내용(SHA-1)까지 같은 것만 돌려줌.
+    반환: [[{"path", "mtime"}, ...], ...]  (한 묶음 안은 2개 이상)"""
+    import hashlib
+    by, seen = {}, set()
+    for pth in paths:
+        k = os.path.normcase(os.path.abspath(pth))
+        if k in seen:                                  # 같은 파일이 목록에 두 번 있어도 한 개로 (남길 파일이 지워지는 일 없게)
+            continue
+        seen.add(k)
+        try:
+            if not os.path.isfile(pth):
+                continue
+            st = os.stat(pth)
+        except OSError:
+            continue
+        if st.st_size > DUP_MAX_BYTES:
+            continue
+        by.setdefault((os.path.basename(pth).lower(), st.st_size), []).append((pth, st.st_mtime))
+    out = []
+    for lst in by.values():
+        if len(lst) < 2:
+            continue
+        if stop is not None and stop.is_set():
+            break
+        by_hash = {}
+        for pth, mt in lst:
+            try:
+                h = hashlib.sha1()
+                with open(pth, "rb") as f:
+                    while True:
+                        ch = f.read(1024 * 1024)
+                        if not ch:
+                            break
+                        h.update(ch)
+                by_hash.setdefault(h.hexdigest(), []).append({"path": pth, "mtime": mt})
+            except OSError:
+                continue
+        out.extend(g for g in by_hash.values() if len(g) > 1)
+    out.sort(key=lambda g: os.path.basename(g[0]["path"]).lower())
+    return out
+
+
+class DuplicateDialog:
+    """검색 결과에 같은 파일이 여러 개 있을 때: 남길 것을 고르고 나머지는 휴지통으로"""
+    OPTS = (("old", "과거 자료 삭제 — 가장 최근에 고친 1개만 남기고 나머지는 휴지통으로"),
+            ("new", "최근 자료 삭제 — 가장 오래된 1개만 남기고 나머지는 휴지통으로"),
+            ("hide", "지우지 않고, 검색 목록에서만 겹치는 것을 숨김 (최근 1개만 보임)"))
+
+    def __init__(self, pane, groups):
+        self.pane, self.groups = pane, groups
+        app = pane.app
+        w = self.win = tk.Toplevel(pane.winfo_toplevel())
+        w.title("중복 파일 정리")
+        w.transient(pane.winfo_toplevel())
+        f = ttk.Frame(w, padding=12)
+        f.pack(fill="both", expand=True)
+        n_files = sum(len(g) for g in groups)
+        ttk.Label(f, text=f"같은 파일(이름·내용 동일)이 {len(groups):,}묶음, 모두 {n_files:,}개 있습니다.\n정리할까요?",
+                  font=(FONT[0], fsz(11), "bold")).pack(anchor="w")
+        self.opt = tk.StringVar(value="old")
+        for v, t in self.OPTS:
+            ttk.Radiobutton(f, text=t, value=v, variable=self.opt, command=self.fill).pack(anchor="w", pady=1)
+        tf = ttk.Frame(f)
+        tf.pack(fill="both", expand=True, pady=(8, 0))
+        self.tv = ttk.Treeview(tf, columns=("act", "mt", "where"), show="headings", height=14)
+        for c, t, wd, anc in (("act", "처리", 70, "center"), ("mt", "수정한 날짜", 120, "center"), ("where", "파일 위치", 520, "w")):
+            self.tv.heading(c, text=t)
+            self.tv.column(c, width=wd, anchor=anc, stretch=(c == "where"))
+        sb = ttk.Scrollbar(tf, orient="vertical", command=self.tv.yview)
+        self.tv.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        self.tv.pack(fill="both", expand=True)
+        self.tv.tag_configure("keep", foreground="#1a7f37")
+        self.tv.tag_configure("del", foreground="#b0412b")
+        self.tv.tag_configure("name", background="#eef2f7")
+        self.sum = ttk.Label(f, foreground="#555")
+        self.sum.pack(anchor="w", pady=(6, 0))
+        self.ask = tk.BooleanVar(value=app.s.get("dup_ask", True))
+        ttk.Checkbutton(f, text="검색이 끝날 때마다 묻기  (끄면 검색 결과에서 오른쪽 클릭 → 🧹 중복 파일 정리 로 직접 실행)",
+                        variable=self.ask).pack(anchor="w", pady=(4, 0))
+        bf = ttk.Frame(f)
+        bf.pack(fill="x", pady=(8, 0))
+        ttk.Button(bf, text="정리하기", style="Accent.TButton", command=self.go).pack(side="left")
+        ttk.Button(bf, text="나중에", command=self.close).pack(side="right")
+        w.bind("<Escape>", lambda e: self.close())
+        w.protocol("WM_DELETE_WINDOW", self.close)
+        self.fill()
+        center_on(w, pane.winfo_toplevel())
+
+    def plan(self):
+        """각 묶음에서 (남길 것, [지울 것들]) — 같은 날짜면 경로 순서가 앞선 것을 남김"""
+        keep_new = self.opt.get() != "new"
+        out = []
+        for g in self.groups:
+            order = sorted(g, key=lambda x: (-x["mtime"] if keep_new else x["mtime"], x["path"].lower()))
+            out.append((order[0], order[1:]))
+        return out
+
+    def fill(self):
+        self.tv.delete(*self.tv.get_children())
+        plan = self.plan()
+        shown = 0
+        for keep, dels in plan:
+            if shown > 400:
+                break
+            self.tv.insert("", "end", values=("", "", os.path.basename(keep["path"])), tags=("name",))
+            for it, tag, lab in [(keep, "keep", "남김")] + [(d, "del", "숨김" if self.opt.get() == "hide" else "휴지통") for d in dels]:
+                self.tv.insert("", "end", values=(lab, datetime.fromtimestamp(it["mtime"]).strftime("%Y-%m-%d %H:%M"),
+                                                  os.path.dirname(it["path"])), tags=(tag,))
+                shown += 1
+        total = sum(len(d) for _k, d in plan)
+        self.sum.configure(text=f"{'목록에서 숨길' if self.opt.get() == 'hide' else '휴지통으로 옮길'} 파일 {total:,}개 · 남는 파일 {len(plan):,}개"
+                                + ("   (목록은 앞쪽 일부만 보여 줍니다)" if shown > 400 else ""))
+
+    def close(self):
+        try:
+            self.pane.app.s["dup_ask"] = bool(self.ask.get())
+            self.pane.app.schedule_save()
+        except Exception:
+            pass
+        self.win.destroy()
+
+    def go(self):
+        dels = [d["path"] for _k, ds in self.plan() for d in ds]
+        if not dels:
+            self.close()
+            return
+        pane = self.pane
+        if self.opt.get() != "hide":
+            if not messagebox.askyesno(APP_NAME, f"{len(dels):,}개 파일을 휴지통으로 옮길까요?\n(휴지통에서 되돌릴 수 있습니다)", parent=self.win):
+                return
+            pane.app.release_previews()
+            try:
+                shell_file_op(FO_DELETE, dels, hwnd=pane.hwnd())
+            except Exception as e:
+                messagebox.showerror(APP_NAME, f"지울 수 없습니다.\n{e}", parent=self.win)
+                return
+            gone = [p for p in dels if not os.path.lexists(p)]
+            if sys.platform == "win32" and gone:
+                try:
+                    pane.app.undo_push("delete", gone, f"중복 파일 삭제 {len(gone)}개 (휴지통에서 복원)")
+                except Exception:
+                    pass
+        else:
+            gone = dels
+        gs = {os.path.normcase(p) for p in gone}
+        for iid in list(pane.tree.get_children()):
+            h = pane.hits.get(iid)
+            if h and os.path.normcase(h.get("path", "")) in gs:
+                pane.tree.delete(iid)
+        pane.status_var.set(f"중복 파일 {len(gone):,}개를 {'목록에서 숨겼습니다' if self.opt.get() == 'hide' else '휴지통으로 옮겼습니다'}.")
+        self.close()
+        if self.opt.get() != "hide":
+            pane.app.refresh_browsers()
+
+
 class SearchPane(tk.Frame):
     """칸 하나 = 탐색기(둘러보기) + 본문 검색기. 검색어가 비어 있으면 폴더 내용을 보여 줌"""
     COLS = {
@@ -5357,6 +5518,8 @@ class SearchPane(tk.Frame):
                             first = self.tree.get_children()[0]
                             self.tree.selection_set(first)
                             self.tree.focus(first)
+                        if not stopped and len(self.hits) > 1 and self.app.s.get("dup_ask", True):
+                            self._dup_check()                              # 같은 파일이 여럿이면 정리할지 물음
         except queue.Empty:
             pass
         if getattr(self, "_running", False) and not (self.worker and self.worker.is_alive()) and self.q.empty():
@@ -5484,6 +5647,47 @@ class SearchPane(tk.Frame):
             pos = "end"
         self.tree.insert("", pos, iid=iid, text=nm_text(h["name"]), image=ico or "", values=(h["name"], h["count"] or ("폴더" if h["is_dir"] else "이름"),
                                                       h["mtime"], h["folder"]))
+
+    def _dup_check(self, manual=False):
+        """검색 결과에서 이름·내용이 같은 파일을 뒤에서 찾아, 있으면 정리 창을 띄움"""
+        paths = [h["path"] for h in self.hits.values()
+                 if h.get("path") and not h.get("is_dir") and "trash" not in h]
+        if len(paths) < 2:
+            if manual:
+                messagebox.showinfo(APP_NAME, "중복 파일이 없습니다.")
+            return
+        tok = self.t0
+        box = {}
+        stop = threading.Event()
+        self._dup_stop = stop
+        if manual:
+            self.status_var.set("중복 파일 찾는 중…")
+
+        def work():
+            try:
+                box["g"] = find_duplicate_groups(paths, stop)
+            except Exception:
+                box["g"] = []
+
+        threading.Thread(target=work, daemon=True).start()
+
+        def wait(n=0):
+            try:
+                if "g" not in box:
+                    if n < 600 and self.mode == "search" and self.t0 == tok:      # 최대 약 3분
+                        self.after(300, lambda: wait(n + 1))
+                    else:
+                        stop.set()
+                    return
+                if self.mode != "search" or self.t0 != tok:
+                    return
+                if box["g"]:
+                    DuplicateDialog(self, box["g"])
+                elif manual:
+                    messagebox.showinfo(APP_NAME, "중복 파일이 없습니다.")
+            except tk.TclError:
+                pass
+        self.after(300, wait)
 
     def _sort_key(self, col, browse):
         def key(h):
@@ -5713,6 +5917,9 @@ class SearchPane(tk.Frame):
                           command=self.rename)
             m.add_command(label="삭제 — 휴지통  (Del)", command=self.delete)
             m.add_command(label="경로 복사", command=self.copy_path)
+        if self.mode == "search" and len(self.hits) > 1:
+            m.add_separator()
+            m.add_command(label="🧹 중복 파일 정리…", command=lambda: self._dup_check(manual=True))
         if browse:
             m.add_separator()
             tgt = self._name_list_target()
@@ -6008,6 +6215,8 @@ class SearchPane(tk.Frame):
                 if self.mode != "browse":
                     extras.append(("이 칸에서 들어 있는 폴더로 이동", self.goto_containing))
                 extras.append(("경로 복사", self.copy_path))
+            if self.mode == "search" and len(self.hits) > 1:
+                extras.append(("🧹 중복 파일 정리…", lambda: self._dup_check(manual=True)))
         self.app.release_previews()
         try:
             done = OLE_DND.shell_menu(paths, x, y, background_dir=bg, extended=extended, extras=extras, verbs=verbs,
@@ -9052,7 +9261,6 @@ class AlarmPopup:
 
 
 LONG_REPEATS = ("weekly", "monthly", "monthly_prev", "yearly")      # 7일 이상 간격으로 도는 반복 (하루 여러 번 울리기 가능)
-EXTRA_GAP = 600                                                  # 하루 여러 번일 때 울리는 사이 간격(초) = 10분
 
 
 def _repeat_text(a):
@@ -9061,7 +9269,7 @@ def _repeat_text(a):
            "yearly": "   [매년]", "interval": f"   [{a.get('every_min', 30)}분마다]"}.get(r, "")
     n = int(a.get("times", 1) or 1)
     if n > 1 and r in LONG_REPEATS:
-        txt += f" 하루 {n}번"
+        txt += f" 하루 {n}번 ({int(a.get('gap', 10) or 10)}분 간격)"
     return txt
 
 
@@ -9237,8 +9445,11 @@ class SimpleAlarmDialog:
         rc.pack(side="left")
         self.tm = tk.StringVar(value="1")
         self.tm_lbl1 = ttk.Label(r3, text="하루")
-        self.tm_cb = ttk.Combobox(r3, textvariable=self.tm, values=["1", "2", "3", "4", "5"], state="readonly", width=2)
-        self.tm_lbl2 = ttk.Label(r3, text="번")
+        self.tm_cb = ttk.Spinbox(r3, from_=1, to=5, width=3, textvariable=self.tm)
+        self.tm_lbl2 = ttk.Label(r3, text="번, 간격")
+        self.gap = tk.StringVar(value="10")
+        self.gap_sp = ttk.Spinbox(r3, from_=1, to=720, width=4, textvariable=self.gap)
+        self.gap_lbl = ttk.Label(r3, text="분")
         self.ev = tk.StringVar(value="30")
         self.ev_sp = ttk.Spinbox(r3, from_=1, to=999, width=5, textvariable=self.ev)
         self.ev_unit = tk.StringVar(value="분")
@@ -9274,12 +9485,14 @@ class SimpleAlarmDialog:
                "일정 간격마다": "interval"}
 
     def _rep_changed(self):
-        for w_ in (self.ev_sp, self.ev_cb, self.ev_lbl, self.tm_lbl1, self.tm_cb, self.tm_lbl2):
+        for w_ in (self.ev_sp, self.ev_cb, self.ev_lbl, self.tm_lbl1, self.tm_cb, self.tm_lbl2, self.gap_sp, self.gap_lbl):
             w_.pack_forget()
         if self.REPEATS.get(self.rep.get()) in LONG_REPEATS:          # 7일 이상 간격이면 하루 반복 횟수(최대 5번)
             self.tm_lbl1.pack(side="left", padx=(8, 2))
             self.tm_cb.pack(side="left")
-            self.tm_lbl2.pack(side="left", padx=(2, 0))
+            self.tm_lbl2.pack(side="left", padx=(2, 2))
+            self.gap_sp.pack(side="left")
+            self.gap_lbl.pack(side="left", padx=(2, 0))
         if self.REPEATS.get(self.rep.get()) == "interval":
             self.ev_sp.pack(side="left", padx=(6, 0))
             self.ev_cb.pack(side="left", padx=4)
@@ -9378,6 +9591,10 @@ class SimpleAlarmDialog:
             except ValueError:
                 item["times"] = 1
             item["k"] = 0
+            try:
+                item["gap"] = max(1, min(720, int(float(self.gap.get()))))
+            except ValueError:
+                item["gap"] = 10
         if rep == "interval":
             try:
                 n = max(1, min(999, int(float(self.ev.get()))))
@@ -11010,7 +11227,16 @@ class NavPane(ttk.Frame):
         def rec(parent, nodes):
             for n in nodes:
                 if n.get("t") == "g":
-                    iid = self.tree.insert(parent, "end", text="🗂 " + n.get("n", "묶음"), open=bool(n.get("open")))
+                    col = n.get("col") or ""
+                    tg = ()
+                    if re.fullmatch(r"#[0-9a-fA-F]{6}", col):                # 묶음에 지정한 색 (바탕색 + 읽기 좋은 글자색)
+                        tn = "grp_" + col[1:].lower()
+                        try:
+                            self.tree.tag_configure(tn, background=col, foreground="#111111" if not is_dark(col) else "#ffffff")
+                            tg = (tn,)
+                        except Exception:
+                            tg = ()
+                    iid = self.tree.insert(parent, "end", text="🗂 " + n.get("n", "묶음"), open=bool(n.get("open")), tags=tg)
                     self.fnode[iid] = n
                     rec(iid, n.setdefault("c", []))
                 else:
@@ -11108,6 +11334,18 @@ class NavPane(ttk.Frame):
             self._move_into(move, g)
         else:
             self._changed()
+
+    def color_group(self, node):
+        """즐겨찾기 묶음의 색 지정 (색 고르기 창)"""
+        from tkinter import colorchooser
+        c = colorchooser.askcolor(color=node.get("col") or None, parent=self.app.root, title=f"'{node.get('n', '묶음')}' 묶음 색")[1]
+        if c:
+            node["col"] = c
+            self._changed()
+
+    def clear_group_color(self, node):
+        node.pop("col", None)
+        self._changed()
 
     def rename_group(self, node):
         name = simpledialog.askstring(APP_NAME, "묶음 이름", initialvalue=node.get("n", ""), parent=self.app.root)
@@ -11291,6 +11529,9 @@ class NavPane(ttk.Frame):
             isg = node.get("t") == "g"
             if isg:
                 m.add_command(label="이름 바꾸기…", command=lambda: self.rename_group(node))
+                m.add_command(label="🎨 묶음 색 지정…", command=lambda: self.color_group(node))
+                if node.get("col"):
+                    m.add_command(label="묶음 색 없애기", command=lambda: self.clear_group_color(node))
                 m.add_command(label="이 묶음 안에 새 묶음 만들기…", command=lambda: self.new_group(into=node))
             m.add_command(label="▲ 위로", command=lambda: self._shift(node, -1))
             m.add_command(label="▼ 아래로", command=lambda: self._shift(node, 1))
@@ -12155,8 +12396,9 @@ class App:
                 for a in due:
                     late = now - a["at"]
                     k, times = int(a.get("k", 0) or 0), int(a.get("times", 1) or 1)
-                    if a.get("rep") in LONG_REPEATS and k + 1 < times and a["at"] + EXTRA_GAP > now:
-                        keep.append(dict(a, at=a["at"] + EXTRA_GAP, k=k + 1))      # 하루 여러 번: 10분 뒤 한 번 더
+                    gap = max(1, int(a.get("gap", 10) or 10)) * 60
+                    if a.get("rep") in LONG_REPEATS and k + 1 < times and a["at"] + gap > now:
+                        keep.append(dict(a, at=a["at"] + gap, k=k + 1))            # 하루 여러 번: 정한 간격 뒤 한 번 더
                         if late < 12 * 3600:
                             self.fire_simple(a)
                         continue
