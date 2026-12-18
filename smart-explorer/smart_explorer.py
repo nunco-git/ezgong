@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.015"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.016"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -1403,12 +1403,6 @@ class Cache:
             self.con.execute("INSERT OR REPLACE INTO docs(path, mtime, size, text, err, pend) VALUES(?,?,?,?,?,?)",
                              (self.key(path), mtime, size, blob, err, 1 if pend else 0))
 
-    def fresh(self, path, mtime, size):
-        """이미 최신 내용이 저장돼 있으면 True (색인할 때 다시 읽지 않으려고)"""
-        with self.lock:
-            row = self.con.execute("SELECT mtime, size, pend FROM docs WHERE path=?", (self.key(path),)).fetchone()
-        return bool(row) and row[0] == mtime and row[1] == size and not row[2]
-
     def forget_missing(self, folder, seen):
         """folder 아래에서 이번에 보지 못한(지워진) 파일 기록을 지움"""
         prefix = self.key(folder).rstrip("\\/") + os.sep
@@ -1514,21 +1508,6 @@ def match_text(text, pats, archive=False):
             return 0, []
         total += cnt
     return total, snippets
-
-
-def iter_files(root, recursive):
-    if recursive:
-        for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = [d for d in dirnames if d.lower() not in SKIP_DIRS]
-            for f in filenames:
-                yield os.path.join(dirpath, f)
-    else:
-        try:
-            for e in os.scandir(root):
-                if e.is_file():
-                    yield e.path
-        except OSError:
-            return
 
 
 SYSTEM_TOP_DIRS = {"windows", "program files", "program files (x86)", "programdata", "recovery", "perflogs",
@@ -3645,77 +3624,6 @@ def do_renames(pairs):
     return ok, errors
 
 
-class RenameDialog:
-    """파일 하나 이름 바꾸기: 긴 입력칸, 확장자는 고정, '첫 문장으로' 버튼"""
-
-    def __init__(self, pane, h):
-        self.pane, self.h = pane, h
-        self.result = None
-        self.base, self.ext = split_name(h["path"], h["name"])
-        w = self.win = tk.Toplevel(pane)
-        w.title("이름 바꾸기")
-        w.transient(pane.winfo_toplevel())
-        w.resizable(True, False)
-        f = ttk.Frame(w, padding=14)
-        f.pack(fill="both", expand=True)
-        ttk.Label(f, text=f"지금 이름:  {h['name']}", foreground="#777").pack(anchor="w")
-        row = ttk.Frame(f)
-        row.pack(fill="x", pady=(8, 4))
-        self.var = tk.StringVar(value=self.base)
-        width = max(50, min(110, len(self.base) + 12))
-        self.entry = ttk.Entry(row, textvariable=self.var, width=width, font=(FONT[0], fsz(11)))
-        self.entry.pack(side="left", fill="x", expand=True, ipady=2)
-        if self.ext:
-            ttk.Label(row, text=self.ext, font=(FONT[0], fsz(11), "bold"), foreground="#555").pack(side="left", padx=(4, 0))
-        hint = "확장자(" + self.ext + ")는 바뀌지 않습니다." if self.ext else "폴더 이름"
-        ttk.Label(f, text=hint, foreground="#888").pack(anchor="w")
-        self.msg = ttk.Label(f, text="", foreground="#b0412b")
-        self.msg.pack(anchor="w", pady=(4, 0))
-        bf = ttk.Frame(f)
-        bf.pack(fill="x", pady=(8, 0))
-        if not h.get("is_dir"):
-            ttk.Button(bf, text="📝 문서 첫 문장으로", command=self.use_first).pack(side="left")
-        ttk.Button(bf, text="취소", command=w.destroy).pack(side="right")
-        ttk.Button(bf, text="바꾸기", style="Accent.TButton", command=self.ok).pack(side="right", padx=4)
-        w.bind("<Return>", lambda e: self.ok())
-        w.bind("<Escape>", lambda e: w.destroy())
-        center_on(w, pane.winfo_toplevel())
-        self.entry.focus_set()
-        self.entry.select_range(0, "end")
-        self.entry.icursor("end")
-        w.grab_set()
-
-    def use_first(self):
-        s = first_sentence(self.h["path"], self.pane.app.cache)
-        if s:
-            self.var.set(s)
-            self.msg.configure(text="")
-            self.entry.icursor("end")
-        else:
-            self.msg.configure(text="문서에서 글자를 찾지 못했습니다 (그림·스캔 문서 등).")
-
-    def ok(self):
-        base = self.var.get().strip()
-        cleaned = clean_name(base, 200)
-        if not cleaned:
-            self.msg.configure(text="이름을 입력해 주세요.")
-            return
-        if BAD_NAME_RE.search(base):
-            self.msg.configure(text='\\ / : * ? " < > | 는 이름에 쓸 수 없습니다.')
-            return
-        new = cleaned + self.ext
-        path = self.h["path"]
-        target = os.path.join(os.path.dirname(path), new)
-        if new == self.h["name"]:
-            self.win.destroy()
-            return
-        if os.path.exists(target) and os.path.normcase(target) != os.path.normcase(path):
-            self.msg.configure(text="같은 이름이 이미 있습니다.")
-            return
-        self.result = target
-        self.win.destroy()
-
-
 class BatchRenameDialog:
     """여러 파일 이름 한꺼번에: 연번 / 각 문서 첫 문장 / 첫 문장 + 연번. 확장자는 그대로"""
     MODES = (("seq", "새 이름 + 연번"), ("first", "각 문서의 첫 문장"), ("first_seq", "첫 문장 + 연번"))
@@ -5356,6 +5264,14 @@ class SearchPane(tk.Frame):
         self.status_var.set(("💻 컴퓨터 전체" if a else "") + (" + " if a and t else "") + ("🗑 휴지통" if t else "") +
                             " 에서 찾습니다 (위 폴더 대신)" if (a or t) else "지정한 폴더에서 찾습니다.")
 
+    def _reset_search_ui(self):
+        """검색이 끝났거나 멈췄을 때 진행막대·버튼을 원래대로 (끝남/중지/일꾼 사라짐 세 곳이 함께 씀)"""
+        self.progress.stop()
+        self.progress.pack_forget()
+        for b in (self.search_btn, self.name_btn, self.here_btn):
+            b.configure(state="normal")
+        self.stop_btn.configure(state="disabled")
+
     def stop(self):
         """중지: 화면은 바로 '중지됨'으로 바꾸고, 뒤에서 도는 검색은 스스로 멈추게 함 (기다리지 않음).
         일꾼이 매달려 있거나(느린 네트워크 드라이브 등) 이미 죽었어도 화면은 항상 풀리고, 곧바로 다시 검색할 수 있음"""
@@ -5365,12 +5281,7 @@ class SearchPane(tk.Frame):
         self._running = False
         self._stopping = True                                     # 이제부터 옛 검색이 남기는 소식은 버림 (busy 도 아님)
         try:
-            self.progress.stop()
-            self.progress.pack_forget()
-            self.search_btn.configure(state="normal")
-            self.name_btn.configure(state="normal")
-            self.here_btn.configure(state="normal")
-            self.stop_btn.configure(state="disabled")
+            self._reset_search_ui()
             if self.mode == "search":
                 self.status_var.set(f"중지됨: {len(self.hits):,}개 찾음 · Esc = 폴더로")
         except Exception:
@@ -5401,12 +5312,7 @@ class SearchPane(tk.Frame):
                 elif msg[0] == "done":
                     _, scanned, errors, stopped = msg
                     self._running = False
-                    self.progress.stop()
-                    self.progress.pack_forget()
-                    self.search_btn.configure(state="normal")
-                    self.name_btn.configure(state="normal")
-                    self.here_btn.configure(state="normal")
-                    self.stop_btn.configure(state="disabled")
+                    self._reset_search_ui()
                     if self.mode == "search":
                         txt = f"{'중지됨' if stopped else '완료'}: {scanned:,}개 중 {len(self.hits):,}개 찾음 ({time.time() - self.t0:.1f}초) · Esc = 폴더로"
                         if errors:
@@ -5423,12 +5329,7 @@ class SearchPane(tk.Frame):
         if getattr(self, "_running", False) and not (self.worker and self.worker.is_alive()) and self.q.empty():
             try:                                                  # 일꾼이 '끝남' 소식 없이 사라졌으면 화면을 풀어 줌 (영원히 '검색 중…' 방지)
                 self._running = False
-                self.progress.stop()
-                self.progress.pack_forget()
-                self.search_btn.configure(state="normal")
-                self.name_btn.configure(state="normal")
-                self.here_btn.configure(state="normal")
-                self.stop_btn.configure(state="disabled")
+                self._reset_search_ui()
                 if self.mode == "search":
                     self.status_var.set(f"검색이 끝났습니다: {len(self.hits):,}개 찾음")
             except Exception:
@@ -5449,13 +5350,13 @@ class SearchPane(tk.Frame):
             self._fs_dirty = False                       # 윈도우가 "폴더에 변화 있음" 알려줌 → 거의 바로 새로 고침
             self._fs_last = time.time()
             fast = True
-        if (fast or self._tick % 15 == 0) and self.mode == "browse" and self.cwd and self._drag is None \
+        if (fast or self._tick % 5 == 0) and self.mode == "browse" and self.cwd and self._drag is None \
                 and self._visible_now():
             sig = None if fast else self._dir_sig(self.cwd)
             if fast:
                 if os.path.isdir(self.cwd):
                     self.load_browse()
-                    self.after_id = self.after(100, self.poll)
+                    self.after_id = self.after(self._poll_ms(), self.poll)
                     return
                 sig = None
             if sig is None and not os.path.isdir(self.cwd):
@@ -5466,7 +5367,13 @@ class SearchPane(tk.Frame):
                     self.navigate(parent, remember=False)
             elif sig != self._cwd_sig:
                 self.load_browse()
-        self.after_id = self.after(100, self.poll)
+        self.after_id = self.after(self._poll_ms(), self.poll)
+
+    def _poll_ms(self):
+        """검색 중엔 0.1초(결과가 바로바로 뜸), 그냥 둘러보는 중엔 0.3초, 창이 숨겨졌거나 최소화됐으면 1초"""
+        if getattr(self, "_running", False) or self.mode == "search" and self.busy():
+            return 100
+        return 300 if self._visible_now() else 1000
 
     def _watch_sync(self):
         """윈도우 폴더 변경 알림(FindFirstChangeNotification)으로 지금 폴더를 지켜봄 → 다운로드 등이 생기면 바로 반영.
@@ -10685,7 +10592,7 @@ class NavPane(ttk.Frame):
         self.build()
         self._pending = None             # 뒤에서 읽어 둔 폴더 목록 (화면에 반영 대기)
         self._reading = False
-        self.after(2500, self._tick)
+        self.after(8000, self._tick)
 
     # ── 광고 (칸이 1개일 때만 여기 아래에 둠)
     def set_ad(self, on):
@@ -10881,7 +10788,7 @@ class NavPane(ttk.Frame):
 
     def _tick(self):
         try:
-            if self.app.nav_shown:
+            if self.app.nav_shown and self.winfo_toplevel().state() in ("normal", "zoomed"):   # 숨겨지거나 최소화된 동안엔 디스크를 읽지 않음
                 if self._pending is not None:
                     res, self._pending = self._pending, None
                     self._apply(res)
@@ -10891,7 +10798,7 @@ class NavPane(ttk.Frame):
                     threading.Thread(target=self._read, args=(jobs,), daemon=True).start()
         except Exception:
             self._reading = False
-        self.after(2500, self._tick)
+        self.after(8000, self._tick)
 
     def _read(self, jobs):
         res = {"drives": self._drives()}
@@ -11036,20 +10943,11 @@ class NavPane(ttk.Frame):
         self.app.schedule_save()
         self._refresh_favs()
 
-    def _group_of(self, name):
-        for n in self._walk():
-            if n.get("t") == "g" and n.get("n") == name:
-                return n
-        return None
-
     def add_current(self):
         pane = self.app.active or (self.app.panes[0] if self.app.panes else None)
         cwd = getattr(pane, "cwd", None)
         if cwd and os.path.isdir(cwd):
             self.add_fav(cwd)
-
-    def _rebuilt(self):
-        self._refresh_favs()
 
     def add_fav(self, *paths, group=None):
         target = group["c"] if group is not None else self._favs()
@@ -11318,38 +11216,6 @@ class NavPane(ttk.Frame):
         self.add_fav(*paths, group=g)
 
     # ── 가운데 목록의 폴더를 따라가며 트리에서도 보여 줌
-    def reveal(self, folder):
-        try:
-            norm = os.path.normcase(os.path.normpath(folder))
-            sel = self.tree.selection()
-            if sel and os.path.normcase(os.path.normpath(self.paths.get(sel[0], ""))) == norm:
-                return
-            drive = os.path.splitdrive(os.path.normpath(folder))[0] + os.sep
-            node = next((i for i in self.tree.get_children(self.pc_root)
-                         if os.path.normcase(self.paths.get(i, "")) == os.path.normcase(drive)), None)
-            if node is None:
-                return
-            cur = os.path.normpath(drive)
-            rest = os.path.normpath(folder)[len(os.path.normpath(drive)):].strip("\\/")
-            for part in [x for x in re.split(r"[\\/]+", rest) if x]:
-                self._fill(node)
-                self.tree.item(node, open=True)
-                cur = os.path.join(cur, part)
-                nxt = next((i for i in self.tree.get_children(node)
-                            if os.path.normcase(self.paths.get(i, "")) == os.path.normcase(cur)), None)
-                if nxt is None:
-                    break
-                node = nxt
-            self._quiet = True
-            try:
-                self.tree.selection_set(node)
-                self.tree.see(node)
-            finally:
-                self.after(50, lambda: setattr(self, "_quiet", False))
-        except Exception:
-            self._quiet = False
-
-
 class App:
     ole_target = None          # 끌어 온 파일 받는 곳 (윈도우)
     drag_source = None
@@ -11444,7 +11310,7 @@ class App:
             root.after(10000, self._standby_watch)
         elif not self.secondary:
             root.after(12000, lambda: threading.Thread(target=ensure_standby, daemon=True).start())
-        root.after(80, self._tabbus_poll)
+        root.after(300, self._tabbus_poll)
         root.after(500, self._bg_poll)
         root.after(30000, self._autosave)
         if not self.secondary:
@@ -11626,19 +11492,8 @@ class App:
         except Exception:
             return False
 
-    def toggle_preview_on(self):
-        self.s["preview_off"] = not bool(self.preview_on_var.get())
-        self.schedule_save()
-        for p in self.panes:
-            p.refresh_preview()
-
     def nav_sync(self, folder):
         pass          # 가운데 목록에서 폴더를 눌러도 왼쪽 탐색창은 그대로 둠 (윈도우 탐색기처럼 펼치지 않음)
-
-    def toggle_nav(self):
-        self.s["nav_pane"] = bool(self.nav_var.get())
-        self.schedule_save()
-        self.update_nav()
 
     def set_layout(self, cols, rows):
         self.cols_var.set(str(cols))
@@ -11699,14 +11554,6 @@ class App:
 
     # ───────── 칸 경계 끌어서 크기 조절 ─────────
     SPLIT_W = 6
-
-    def set_split_mode(self, mode):
-        """rows = 가로줄마다 세로 경계를 따로 / cols = 세로줄마다 가로 경계를 따로"""
-        self.split_mode = mode
-        self.split_var.set(self.SPLIT_MODES[mode])
-        self._make_splitters(*self._grid_shape)
-        self.place_panes()
-        self.schedule_save()
 
     def _bounds(self, kind, idx):
         """kind=col/row 경계 목록. 따로 움직이는 쪽은 idx(줄·열 번호)별 목록"""
@@ -12044,7 +11891,7 @@ class App:
         except Exception:
             pass
         try:
-            self.root.after(80, self._tabbus_poll)
+            self.root.after(300, self._tabbus_poll)
         except tk.TclError:
             pass
 
@@ -12445,36 +12292,6 @@ class App:
                 self.update_fallback("업데이트 프로그램을 실행하지 못했습니다.")
         threading.Thread(target=work, daemon=True).start()
         self.root.after(1000, watch)
-
-    def show_update(self):
-        info = self.update_info
-        if not info:
-            return
-        w = tk.Toplevel(self.root)
-        w.title("새 버전 알림")
-        w.transient(self.root)
-        f = ttk.Frame(w, padding=16)
-        f.pack(fill="both", expand=True)
-        ttk.Label(f, text=f"🔔 스마트탐색기 새 버전 {info['version']}", font=(FONT[0], fsz(13), "bold")).pack(anchor="w")
-        ttk.Label(f, text=f"지금 쓰는 버전: v{APP_VERSION}" + (f"   ·   나온 날: {info['date']}" if info.get("date") else ""),
-                  foreground="#777").pack(anchor="w", pady=(2, 8))
-        if info.get("notes"):
-            tx = tk.Text(f, height=12, width=70, wrap="word", font=(FONT[0], fsz(10)), relief="solid", borderwidth=1)
-            tx.insert("1.0", info["notes"])
-            tx.configure(state="disabled")
-            tx.pack(fill="both", expand=True)
-        ttk.Label(f, text="[⚡ 자동 업데이트]를 누르면 열린 창을 모두 닫고, 지금 쓰는 파일 자리에 새 버전을 덮어쓴 뒤 다시 실행합니다.\n"
-                          "(설정·즐겨찾기는 그대로 이어집니다. 창을 닫으면 나중에 할 수 있습니다.)",
-                  foreground="#b0412b", justify="left").pack(anchor="w", pady=(8, 0))
-        bf = ttk.Frame(f)
-        bf.pack(fill="x", pady=(10, 0))
-
-        upd_status = tk.StringVar()
-        ab = ttk.Button(bf, text="⚡ 자동 업데이트", style="Accent.TButton")
-        ab.configure(command=lambda: self.auto_update(info, w, ab, upd_status))
-        ab.pack(side="right", padx=4)
-        ttk.Label(f, textvariable=upd_status, foreground="#2b6cb0").pack(anchor="w")
-        center_on(w, self.root)
 
     def send_stats(self):
         if not (STATS_URL or FIREBASE_DB_URL):
@@ -13060,14 +12877,6 @@ class App:
             self.nav.refresh_recent()
         except Exception:
             pass
-
-    def clear_cache(self):
-        if any(p.busy() for p in self.panes):
-            messagebox.showinfo(APP_NAME, "모든 검색이 끝난 뒤에 비워 주세요.")
-            return
-        n = self.cache.count()
-        if messagebox.askyesno(APP_NAME, f"저장해 둔 문서 내용 {n:,}건을 지울까요?\n(다음 검색은 파일을 다시 읽어서 느려집니다)"):
-            self.cache.clear()
 
     def on_close(self):
         try:
