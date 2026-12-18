@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.018"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.019"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4857,8 +4857,12 @@ class SearchPane(tk.Frame):
             f.pack(side="left", padx=(0, 2), pady=(2, 0))
             pv_off = bool(self.preview_hidden) if cur else bool(t.get("pv", False))        # 이 탭의 미리보기가 꺼져 있나
             ico = folder_icon(bar)
-            if ico is not None and pv_off and sel_bg[0] == "#" and len(f["bg"]) == 7:
-                ico = dim_icon(ico, f["bg"]) or ico                                  # 꺼진 탭은 희미한 폴더 아이콘
+            if ico is not None:
+                if pv_off:
+                    if len(f["bg"]) == 7:
+                        ico = dim_icon(ico, f["bg"]) or ico                          # 꺼진 탭은 희미한 폴더 아이콘
+                else:
+                    ico = mark_icon(ico) or ico                                      # 켜진 탭은 폴더 위에 초록 O 표시
             lb = tk.Label(f, text=(" " if ico is not None else "📁 ") + self._tab_title(t["cwd"]), bg=f["bg"],
                           fg=("#8a8f98" if pv_off else fg), padx=6, pady=1,
                           font=(FONT[0], fsz(9), "bold" if cur else "normal"))
@@ -6760,6 +6764,38 @@ def folder_icon(widget):
             img = None
     _FOLDER_ICONS[key] = img
     return img
+
+
+_MARK_ICONS = {}
+
+
+def mark_icon(img):
+    """폴더 아이콘 오른쪽 아래에 초록색 동그라미(O)를 얹은 그림 (미리보기가 켜진 탭 표시용)"""
+    if img is None:
+        return None
+    key = str(img)
+    if key in _MARK_ICONS:
+        return _MARK_ICONS[key]
+    out = None
+    try:
+        w, h = img.width(), img.height()
+        out = img.copy()
+        k = w / 16.0
+        cx, cy = 11.2 * k, 11.2 * k
+        for y in range(h):
+            for x in range(w):
+                d = (((x + .5) - cx) ** 2 + ((y + .5) - cy) ** 2) ** .5 / k
+                if d <= 4.6:
+                    if d <= 1.9:
+                        out.put("#ffffff", (x, y))          # 가운데는 흰색 → 동그라미(O)
+                    elif d <= 3.7:
+                        out.put("#16a34a", (x, y))          # 초록 테두리
+                    else:
+                        out.put("#ffffff", (x, y))          # 바깥 흰 테두리(잘 보이게)
+    except Exception:
+        out = None
+    _MARK_ICONS[key] = out
+    return out
 
 
 _DIM_ICONS = {}
