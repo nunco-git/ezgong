@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.014"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.015"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -5180,12 +5180,13 @@ class SearchPane(tk.Frame):
         self.tree.delete(*self.tree.get_children())
         self.hits.clear()
         self.pats = []
+        sig0 = self._dir_sig(self.cwd)                   # 읽기 '전'의 폴더 표시 — 읽는 사이에 바뀐 것(다운로드 완료 등)을 놓치지 않게
         try:
             items = list_folder(self.cwd)
         except OSError as e:
             self.status_var.set(f"폴더를 읽을 수 없습니다: {e}")
             return
-        self._cwd_sig = self._dir_sig(self.cwd)
+        self._cwd_sig = sig0
         nd = sum(1 for h in items if h["is_dir"])
         nf = len(items) - nd
         if self.hide_dirs:                               # 폴더 숨기기: 파일만
@@ -5434,6 +5435,13 @@ class SearchPane(tk.Frame):
                 pass
         # 둘러보기 중이면 폴더가 바뀌었는지 가끔 확인해서 자동으로 새로 고침
         self._tick += 1
+        try:                                             # 브라우저 등 다른 프로그램에서 이 창으로 돌아온 순간 바로 폴더 변화를 확인
+            has = self.focus_displayof() is not None
+            if has and not getattr(self, "_had_focus", True):
+                self._fs_dirty = True
+            self._had_focus = has
+        except Exception:
+            pass
         self._watch_sync()
         fast = False
         if getattr(self, "_fs_dirty", False) and self.mode == "browse" and self._drag is None \
@@ -5506,7 +5514,7 @@ class SearchPane(tk.Frame):
     def _visible_now(self):
         """창이 숨겨졌거나(트레이) 최소화된 동안에는 폴더 변경 확인(네트워크 드라이브면 느림)을 건너뜀"""
         try:
-            return self.winfo_toplevel().state() == "normal"
+            return self.winfo_toplevel().state() in ("normal", "zoomed")      # 최대화('zoomed')일 때도 자동으로 새로 고침 (예전엔 최대화하면 멈췄음)
         except Exception:
             return True
 
