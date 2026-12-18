@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.012"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.013"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -1748,6 +1748,18 @@ def name_worker(root, pats, recursive, out_q, stop):
             last = time.time()
             out_q.put(("progress", scanned, path))
     out_q.put(("done", scanned, 0, stop.is_set()))
+
+
+def run_search_job(fn, out_q, stop, *args):
+    """검색 일꾼이 도중에 오류로 죽어도 화면에 '끝남' 소식을 꼭 보냄 (안 보내면 '검색 중…' 표시가 영원히 도는 문제)"""
+    try:
+        fn(*args)
+    except BaseException as e:
+        try:
+            out_q.put(("warn", f"검색 중 오류로 멈췄습니다: {str(e)[:80]}"))
+            out_q.put(("done", 0, 1, stop.is_set()))
+        except Exception:
+            pass
 
 
 def search_worker(root, pats, exts, recursive, name_search, out_q, stop, cache, ocr=False):
@@ -5237,9 +5249,7 @@ class SearchPane(tk.Frame):
     # ───────── 검색 ─────────
     def start(self, mode=None, here=False):
         """here=True: 지금 보고 있는 폴더 안에서만 (하위 폴더·컴퓨터 전체·휴지통 설정 무시)"""
-        if self.busy():
-            if getattr(self, "_stopping", False):                 # 방금 중지한 검색이 아직 끝나는 중이면 잠깐 기다렸다가 시작
-                self.after(150, lambda: self.start(mode, here))
+        if self.busy():                                           # (중지한 검색은 busy 가 아님 → 안 끝나고 매달려 있어도 기다리지 않고 바로 새로 시작)
             return
         mode = mode or "name"                                     # 본문 검색은 버튼을 누를 때만 (다음 검색은 다시 파일명 검색)
         if not parse_query(self.query_var.get()):
@@ -5287,12 +5297,16 @@ class SearchPane(tk.Frame):
         folder = scope if scope else os.path.normpath(folder)
         self.stop_event = threading.Event()
         self.q = queue.Queue()
+        self._stopping = False
+        self._running = True
         self.warn = ""
         if mode == "name":
-            self.worker = threading.Thread(target=name_worker, daemon=True, args=(
+            self.worker = threading.Thread(target=run_search_job, daemon=True, args=(
+                name_worker, self.q, self.stop_event,
                 folder, self.pats, o["recursive"], self.q, self.stop_event))
         else:
-            self.worker = threading.Thread(target=search_worker, daemon=True, args=(
+            self.worker = threading.Thread(target=run_search_job, daemon=True, args=(
+                search_worker, self.q, self.stop_event,
                 folder, self.pats, exts, o["recursive"], o["name_search"], self.q, self.stop_event,
                 self.app.cache, o["ocr"]))
         self.t0 = time.time()
@@ -5309,8 +5323,6 @@ class SearchPane(tk.Frame):
         """왼쪽 탐색창의 [🗑 휴지통]: 지금 휴지통에 든 항목(삭제한 날짜·원래 위치 포함)을 이 칸에 보여 줌"""
         if self.busy():
             self.stop()
-            self.after(150, self.show_trash)
-            return
         self.query_var.set("")
         self.pats = []
         self._set_columns("search")
@@ -5322,8 +5334,11 @@ class SearchPane(tk.Frame):
         self._here_root = ""
         self.stop_event = threading.Event()
         self.q = queue.Queue()
+        self._stopping = False
+        self._running = True
         self.warn = ""
-        self.worker = threading.Thread(target=name_worker, daemon=True, args=(
+        self.worker = threading.Thread(target=run_search_job, daemon=True, args=(
+            name_worker, self.q, self.stop_event,
             Scope([], True), [], False, self.q, self.stop_event))
         self.t0 = time.time()
         self.worker.start()
@@ -5341,11 +5356,13 @@ class SearchPane(tk.Frame):
                             " 에서 찾습니다 (위 폴더 대신)" if (a or t) else "지정한 폴더에서 찾습니다.")
 
     def stop(self):
-        """중지: 화면은 바로 '중지됨'으로 바꾸고, 뒤에서 도는 검색은 스스로 멈추게 함 (기다리지 않음)"""
+        """중지: 화면은 바로 '중지됨'으로 바꾸고, 뒤에서 도는 검색은 스스로 멈추게 함 (기다리지 않음).
+        일꾼이 매달려 있거나(느린 네트워크 드라이브 등) 이미 죽었어도 화면은 항상 풀리고, 곧바로 다시 검색할 수 있음"""
         self.stop_event.set()
-        if not self.busy() or getattr(self, "_stopping", False):
+        if not getattr(self, "_running", False) and not self.busy():
             return
-        self._stopping = True
+        self._running = False
+        self._stopping = True                                     # 이제부터 옛 검색이 남기는 소식은 버림 (busy 도 아님)
         try:
             self.progress.stop()
             self.progress.pack_forget()
@@ -5359,15 +5376,16 @@ class SearchPane(tk.Frame):
             pass
 
     def busy(self):
-        return bool(self.worker and self.worker.is_alive())
+        return bool(self.worker and self.worker.is_alive()) and not getattr(self, "_stopping", False)
 
     def poll(self):
         try:
-            for _ in range(300):
+            t_end = time.time() + 0.03                            # 한 번에 30ms 까지만 처리 → 결과가 쏟아져도 화면(중지 버튼 포함)이 계속 반응
+            while True:
+                if time.time() > t_end and not getattr(self, "_stopping", False):
+                    break
                 msg = self.q.get_nowait()
                 if getattr(self, "_stopping", False):             # 중지한 검색이 남긴 소식은 버림
-                    if msg[0] == "done":
-                        self._stopping = False
                     continue
                 if msg[0] == "hit":
                     if self.mode == "search":
@@ -5381,6 +5399,7 @@ class SearchPane(tk.Frame):
                         self.status_var.set(f"검색 중… {msg[1]:,}개 확인 · {len(self.hits):,}개 찾음 · {cur}")
                 elif msg[0] == "done":
                     _, scanned, errors, stopped = msg
+                    self._running = False
                     self.progress.stop()
                     self.progress.pack_forget()
                     self.search_btn.configure(state="normal")
@@ -5400,6 +5419,19 @@ class SearchPane(tk.Frame):
                             self.tree.focus(first)
         except queue.Empty:
             pass
+        if getattr(self, "_running", False) and not (self.worker and self.worker.is_alive()) and self.q.empty():
+            try:                                                  # 일꾼이 '끝남' 소식 없이 사라졌으면 화면을 풀어 줌 (영원히 '검색 중…' 방지)
+                self._running = False
+                self.progress.stop()
+                self.progress.pack_forget()
+                self.search_btn.configure(state="normal")
+                self.name_btn.configure(state="normal")
+                self.here_btn.configure(state="normal")
+                self.stop_btn.configure(state="disabled")
+                if self.mode == "search":
+                    self.status_var.set(f"검색이 끝났습니다: {len(self.hits):,}개 찾음")
+            except Exception:
+                pass
         # 둘러보기 중이면 폴더가 바뀌었는지 가끔 확인해서 자동으로 새로 고침
         self._tick += 1
         self._watch_sync()
