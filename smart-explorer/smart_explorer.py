@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.017"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.018"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4855,8 +4855,16 @@ class SearchPane(tk.Frame):
             f = tk.Frame(bar, bg=sel_bg if cur else off_bg, highlightthickness=1,
                          highlightbackground="#2b6fe6" if cur else ("#555" if dark else "#c4c8ce"))
             f.pack(side="left", padx=(0, 2), pady=(2, 0))
-            lb = tk.Label(f, text="📁 " + self._tab_title(t["cwd"]), bg=f["bg"], fg=fg, padx=6, pady=1,
+            pv_off = bool(self.preview_hidden) if cur else bool(t.get("pv", False))        # 이 탭의 미리보기가 꺼져 있나
+            ico = folder_icon(bar)
+            if ico is not None and pv_off and sel_bg[0] == "#" and len(f["bg"]) == 7:
+                ico = dim_icon(ico, f["bg"]) or ico                                  # 꺼진 탭은 희미한 폴더 아이콘
+            lb = tk.Label(f, text=(" " if ico is not None else "📁 ") + self._tab_title(t["cwd"]), bg=f["bg"],
+                          fg=("#8a8f98" if pv_off else fg), padx=6, pady=1,
                           font=(FONT[0], fsz(9), "bold" if cur else "normal"))
+            if ico is not None:
+                lb.configure(image=ico, compound="left")
+                lb.image = ico
             lb.pack(side="left")
             x = tk.Label(f, text="✕", bg=f["bg"], fg="#888", padx=4, pady=1, font=(FONT[0], fsz(8)))
             if len(self.tabs) > 1:
@@ -5593,6 +5601,10 @@ class SearchPane(tk.Frame):
             self.pv_btn.configure(text="미리보기X")
         self._hdr_rw = None
         self.after(50, self.sync_header)
+        try:
+            self._tabs_draw()                                # 탭의 폴더 아이콘 진하게/희미하게 갱신
+        except Exception:
+            pass
         if save:
             self.app.schedule_save()
 
@@ -6748,6 +6760,35 @@ def folder_icon(widget):
             img = None
     _FOLDER_ICONS[key] = img
     return img
+
+
+_DIM_ICONS = {}
+
+
+def dim_icon(img, bg):
+    """폴더 아이콘을 배경색 쪽으로 옅게 섞은 '희미한' 그림 (미리보기가 꺼진 탭 표시용)"""
+    if img is None:
+        return None
+    key = (str(img), bg)
+    if key in _DIM_ICONS:
+        return _DIM_ICONS[key]
+    out = None
+    try:
+        w, h = img.width(), img.height()
+        out = tk.PhotoImage(width=w, height=h)
+        br, bgc, bb = [int(bg[i:i + 2], 16) for i in (1, 3, 5)]
+        for y in range(h):
+            for x in range(w):
+                if img.transparency_get(x, y):
+                    continue
+                r, g, b = img.get(x, y)
+                out.put("#%02x%02x%02x" % (int(r * .35 + br * .65), int(g * .35 + bgc * .65), int(b * .35 + bb * .65)), (x, y))
+        if out.width() != w:
+            out = None
+    except Exception:
+        out = None
+    _DIM_ICONS[key] = out
+    return out
 
 
 # ───────────── 파일 아이콘: 윈도우 탐색기와 같은 그림 (확장자별 기본 아이콘, 프로그램·바로가기는 파일마다) ─────────────
