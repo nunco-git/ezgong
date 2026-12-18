@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.019"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.020"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4772,6 +4772,10 @@ class SearchPane(tk.Frame):
         if self.tabs:
             self.tabs[self.tab_i]["hide"] = self.hide_dirs          # 폴더 숨기기는 탭마다 따로
         self._dir_btn_text()
+        try:
+            self._tabs_draw()                                # 탭 아이콘의 O 표시 갱신
+        except Exception:
+            pass
         if self.mode == "browse" and self.cwd:
             self.load_browse()
         try:
@@ -4855,17 +4859,12 @@ class SearchPane(tk.Frame):
             f = tk.Frame(bar, bg=sel_bg if cur else off_bg, highlightthickness=1,
                          highlightbackground="#2b6fe6" if cur else ("#555" if dark else "#c4c8ce"))
             f.pack(side="left", padx=(0, 2), pady=(2, 0))
-            pv_off = bool(self.preview_hidden) if cur else bool(t.get("pv", False))        # 이 탭의 미리보기가 꺼져 있나
+            dirs_on = not (bool(self.hide_dirs) if cur else bool(t.get("hide", False)))     # 이 탭에서 폴더가 보이나
             ico = folder_icon(bar)
-            if ico is not None:
-                if pv_off:
-                    if len(f["bg"]) == 7:
-                        ico = dim_icon(ico, f["bg"]) or ico                          # 꺼진 탭은 희미한 폴더 아이콘
-                else:
-                    ico = mark_icon(ico) or ico                                      # 켜진 탭은 폴더 위에 초록 O 표시
-            lb = tk.Label(f, text=(" " if ico is not None else "📁 ") + self._tab_title(t["cwd"]), bg=f["bg"],
-                          fg=("#8a8f98" if pv_off else fg), padx=6, pady=1,
-                          font=(FONT[0], fsz(9), "bold" if cur else "normal"))
+            if ico is not None and dirs_on:
+                ico = mark_icon(ico) or ico                  # 폴더가 보이는 탭만 폴더 아이콘 안에 O 표시 (안 보이면 그냥 폴더)
+            lb = tk.Label(f, text=(" " if ico is not None else "📁 ") + self._tab_title(t["cwd"]), bg=f["bg"], fg=fg,
+                          padx=6, pady=1, font=(FONT[0], fsz(9), "bold" if cur else "normal"))
             if ico is not None:
                 lb.configure(image=ico, compound="left")
                 lb.image = ico
@@ -5605,10 +5604,6 @@ class SearchPane(tk.Frame):
             self.pv_btn.configure(text="미리보기X")
         self._hdr_rw = None
         self.after(50, self.sync_header)
-        try:
-            self._tabs_draw()                                # 탭의 폴더 아이콘 진하게/희미하게 갱신
-        except Exception:
-            pass
         if save:
             self.app.schedule_save()
 
@@ -6770,7 +6765,7 @@ _MARK_ICONS = {}
 
 
 def mark_icon(img):
-    """폴더 아이콘 오른쪽 아래에 초록색 동그라미(O)를 얹은 그림 (미리보기가 켜진 탭 표시용)"""
+    """폴더 아이콘 한가운데에 큼직한 초록 O 를 얹은 그림 (이 탭에서 폴더가 보일 때 표시용)"""
     if img is None:
         return None
     key = str(img)
@@ -6781,49 +6776,17 @@ def mark_icon(img):
         w, h = img.width(), img.height()
         out = img.copy()
         k = w / 16.0
-        cx, cy = 11.2 * k, 11.2 * k
+        cx, cy = 8.0 * k, 9.0 * k
         for y in range(h):
             for x in range(w):
                 d = (((x + .5) - cx) ** 2 + ((y + .5) - cy) ** 2) ** .5 / k
-                if d <= 4.6:
-                    if d <= 1.9:
-                        out.put("#ffffff", (x, y))          # 가운데는 흰색 → 동그라미(O)
-                    elif d <= 3.7:
-                        out.put("#16a34a", (x, y))          # 초록 테두리
-                    else:
-                        out.put("#ffffff", (x, y))          # 바깥 흰 테두리(잘 보이게)
+                if d <= 2.6:
+                    out.put("#ffffff", (x, y))              # 가운데는 흰색 → 동그라미(O)
+                elif d <= 5.0:
+                    out.put("#15803d", (x, y))              # 굵은 초록 테두리
     except Exception:
         out = None
     _MARK_ICONS[key] = out
-    return out
-
-
-_DIM_ICONS = {}
-
-
-def dim_icon(img, bg):
-    """폴더 아이콘을 배경색 쪽으로 옅게 섞은 '희미한' 그림 (미리보기가 꺼진 탭 표시용)"""
-    if img is None:
-        return None
-    key = (str(img), bg)
-    if key in _DIM_ICONS:
-        return _DIM_ICONS[key]
-    out = None
-    try:
-        w, h = img.width(), img.height()
-        out = tk.PhotoImage(width=w, height=h)
-        br, bgc, bb = [int(bg[i:i + 2], 16) for i in (1, 3, 5)]
-        for y in range(h):
-            for x in range(w):
-                if img.transparency_get(x, y):
-                    continue
-                r, g, b = img.get(x, y)
-                out.put("#%02x%02x%02x" % (int(r * .35 + br * .65), int(g * .35 + bgc * .65), int(b * .35 + bb * .65)), (x, y))
-        if out.width() != w:
-            out = None
-    except Exception:
-        out = None
-    _DIM_ICONS[key] = out
     return out
 
 
