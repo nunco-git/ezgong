@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.020"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.021"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -9051,10 +9051,18 @@ class AlarmPopup:
                 pass
 
 
+LONG_REPEATS = ("weekly", "monthly", "monthly_prev", "yearly")      # 7일 이상 간격으로 도는 반복 (하루 여러 번 울리기 가능)
+EXTRA_GAP = 600                                                  # 하루 여러 번일 때 울리는 사이 간격(초) = 10분
+
+
 def _repeat_text(a):
     r = a.get("rep", "none")
-    return {"none": "", "daily": "   [매일]", "weekdays": "   [평일]", "weekly": "   [매주]", "monthly": "   [매월]", "monthly_prev": "   [매월·휴일이면 전일]",
-            "interval": f"   [{a.get('every_min', 30)}분마다]"}.get(r, "")
+    txt = {"none": "", "daily": "   [매일]", "weekdays": "   [평일]", "weekly": "   [매주]", "monthly": "   [매월]", "monthly_prev": "   [매월·휴일이면 전일]",
+           "yearly": "   [매년]", "interval": f"   [{a.get('every_min', 30)}분마다]"}.get(r, "")
+    n = int(a.get("times", 1) or 1)
+    if n > 1 and r in LONG_REPEATS:
+        txt += f" 하루 {n}번"
+    return txt
 
 
 def _prev_workday(d, hol_alarm):
@@ -9096,6 +9104,10 @@ def _next_repeat(a, now, hol_alarm=None):
                     t += timedelta(days=1)
         elif rep == "weekly":
             t += timedelta(days=7)
+        elif rep == "yearly":
+            day0 = datetime.fromtimestamp(a["at"])
+            y = t.year + 1
+            t = datetime(y, day0.month, min(day0.day, calendar.monthrange(y, day0.month)[1]), day0.hour, day0.minute)
         elif rep == "monthly":
             y, m = (t.year + 1, 1) if t.month == 12 else (t.year, t.month + 1)
             day0 = datetime.fromtimestamp(a["at"]).day                    # 31일이면 짧은 달은 말일로
@@ -9199,22 +9211,34 @@ class SimpleAlarmDialog:
         ttk.Radiobutton(f, text="날짜·시각 지정", value="at", variable=self.mode).grid(row=2, column=0, sticky="w", pady=4)
         r2 = ttk.Frame(f)
         r2.grid(row=2, column=1, columnspan=3, sticky="w")
-        self.date = tk.StringVar(value="")
-        de = ttk.Entry(r2, textvariable=self.date, width=12)
+        self.date = tk.StringVar(value="오늘")
+        de = ttk.Combobox(r2, textvariable=self.date, values=["오늘", "내일"], width=11)      # 고르거나 직접 입력
         de.pack(side="left")
+        de.bind("<<ComboboxSelected>>", lambda ev: self.mode.set("at"))
         ttk.Button(r2, text="📅", width=3, command=self.pick_date).pack(side="left", padx=(2, 0))
-        self.hm = tk.StringVar(value=(datetime.now()).strftime("%H:%M"))
-        ttk.Entry(r2, textvariable=self.hm, width=7).pack(side="left", padx=(6, 0))
+        from datetime import timedelta
+        self.hm = tk.StringVar(value=(datetime.now() + timedelta(minutes=10)).strftime("%H:%M"))
+        for q in ("09:00", "13:00"):
+            ttk.Button(r2, text=q, width=6, command=lambda q=q: (self.hm.set(q), self.mode.set("at"))).pack(side="left", padx=(6 if q == "09:00" else 2, 0))
+        he = ttk.Entry(r2, textvariable=self.hm, width=6, justify="center")
+        he.pack(side="left", padx=(6, 0))
+        self._hm_fix = False
+        self.hm.trace_add("write", lambda *a: self._hm_auto())                    # 숫자 4자리만 쳐도 0930 → 09:30
+        he.bind("<FocusIn>", lambda ev: (self.mode.set("at"), he.after(10, lambda: he.select_range(0, "end"))))
         for w_ in (de,):
             w_.bind("<FocusIn>", lambda ev: self.mode.set("at"))
-        ttk.Label(f, text="날짜 예: 2026-12-25 · 12/25 · 12월 25일  /  비우면 오늘 (시각이 지났으면 내일)",
+        ttk.Label(f, text="날짜: 오늘·내일 선택 또는 2026-12-25 · 12/25 입력  /  시각: 09:00·13:00 선택 또는 숫자 4자리 (예 1430)",
                   foreground="#888").grid(row=3, column=1, columnspan=3, sticky="w")
         ttk.Label(f, text="반복").grid(row=4, column=0, sticky="w", pady=4)
         r3 = ttk.Frame(f)
         r3.grid(row=4, column=1, columnspan=3, sticky="w")
         self.rep = tk.StringVar(value="한 번만")
-        rc = ttk.Combobox(r3, textvariable=self.rep, values=list(self.REPEATS), state="readonly", width=32)
+        rc = ttk.Combobox(r3, textvariable=self.rep, values=list(self.REPEATS), state="readonly", width=25)
         rc.pack(side="left")
+        self.tm = tk.StringVar(value="1")
+        self.tm_lbl1 = ttk.Label(r3, text="하루")
+        self.tm_cb = ttk.Combobox(r3, textvariable=self.tm, values=["1", "2", "3", "4", "5"], state="readonly", width=2)
+        self.tm_lbl2 = ttk.Label(r3, text="번")
         self.ev = tk.StringVar(value="30")
         self.ev_sp = ttk.Spinbox(r3, from_=1, to=999, width=5, textvariable=self.ev)
         self.ev_unit = tk.StringVar(value="분")
@@ -9246,16 +9270,40 @@ class SimpleAlarmDialog:
         center_on(w, app.root)
 
     REPEATS = {"한 번만": "none", "매일": "daily", "평일만 (월~금)": "weekdays", "매주 같은 요일": "weekly",
-               "매월 같은 날": "monthly", "매월 같은 날 (휴일이면 전일)": "monthly_prev",
+               "매월 같은 날": "monthly", "매월 같은 날 (휴일이면 전일)": "monthly_prev", "매년 같은 날": "yearly",
                "일정 간격마다": "interval"}
 
     def _rep_changed(self):
-        for w_ in (self.ev_sp, self.ev_cb, self.ev_lbl):
+        for w_ in (self.ev_sp, self.ev_cb, self.ev_lbl, self.tm_lbl1, self.tm_cb, self.tm_lbl2):
             w_.pack_forget()
+        if self.REPEATS.get(self.rep.get()) in LONG_REPEATS:          # 7일 이상 간격이면 하루 반복 횟수(최대 5번)
+            self.tm_lbl1.pack(side="left", padx=(8, 2))
+            self.tm_cb.pack(side="left")
+            self.tm_lbl2.pack(side="left", padx=(2, 0))
         if self.REPEATS.get(self.rep.get()) == "interval":
             self.ev_sp.pack(side="left", padx=(6, 0))
             self.ev_cb.pack(side="left", padx=4)
             self.ev_lbl.pack(side="left")
+
+    def _hm_auto(self):
+        """시각 칸: 숫자 4자리(1430)가 되면 14:30 으로 바꿔 줌"""
+        if self._hm_fix:
+            return
+        t = self.hm.get().strip()
+        if re.fullmatch(r"\d{4}", t):
+            self._hm_fix = True
+            try:
+                self.hm.set(f"{t[:2]}:{t[2:]}")
+            finally:
+                self._hm_fix = False
+
+    @staticmethod
+    def _parse_hm(text):
+        t = text.strip()
+        if re.fullmatch(r"\d{3,4}", t):                   # 930 · 0930
+            return int(t[:-2]), int(t[-2:])
+        h, m = (int(x) for x in t.replace("시", ":").replace("분", "").split(":"))
+        return h, m
 
     def pick_date(self):
         init = None
@@ -9270,11 +9318,18 @@ class SimpleAlarmDialog:
     def _parse_date(text):
         """'2026-12-25' '2026.12.25' '12/25' '12월 25일' → 날짜 (비어 있으면 None). 올해 안 지난 날짜가 아니면 내년으로"""
         from datetime import date
+        from datetime import timedelta
         t = text.strip()
         if not t:
             return None
-        nums = [int(x) for x in re.findall(r"\d+", t)]
         today = date.today()
+        if t in ("오늘", "금일"):
+            return today
+        if t == "내일":
+            return today + timedelta(days=1)
+        if t == "모레":
+            return today + timedelta(days=2)
+        nums = [int(x) for x in re.findall(r"\d+", t)]
         if len(nums) == 3:
             y, mo, d = nums
             if y < 100:
@@ -9300,7 +9355,7 @@ class SimpleAlarmDialog:
                 n = max(1, min(999, int(float(self.n.get()))))
                 at = now + n * (3600 if self.unit.get() == "시간" else 60)
             else:
-                h, m = (int(x) for x in self.hm.get().strip().replace("시", ":").replace("분", "").split(":"))
+                h, m = self._parse_hm(self.hm.get())
                 if not (0 <= h < 24 and 0 <= m < 60):
                     raise ValueError
                 day = self._parse_date(self.date.get())
@@ -9317,6 +9372,12 @@ class SimpleAlarmDialog:
             return
         rep = self.REPEATS.get(self.rep.get(), "none")
         item = {"at": at, "msg": self.msg.get().strip() or "알람", "rep": rep}
+        if rep in LONG_REPEATS:                                  # 하루 반복 횟수 (1~5번, 10분 간격)
+            try:
+                item["times"] = max(1, min(5, int(self.tm.get())))
+            except ValueError:
+                item["times"] = 1
+            item["k"] = 0
         if rep == "interval":
             try:
                 n = max(1, min(999, int(float(self.ev.get()))))
@@ -9337,6 +9398,7 @@ class SimpleAlarmDialog:
             if d0.weekday() >= 5:
                 from datetime import timedelta
                 item["at"] = at = (d0 + timedelta(days=7 - d0.weekday())).timestamp()
+        item["base"] = item["at"]
         self.app.s.setdefault("simple_alarms", []).append(item)
         self.app.schedule_save()
         self.info.configure(text=f"{datetime.fromtimestamp(at):%m월 %d일 %H:%M} 에 알려 드립니다.", foreground="#2f7a3a")
@@ -12092,9 +12154,16 @@ class App:
                 keep = [a for a in self.s["simple_alarms"] if a not in due]
                 for a in due:
                     late = now - a["at"]
-                    nxt = _next_repeat(a, now, self.alarm) if a.get("rep", "none") != "none" else None
+                    k, times = int(a.get("k", 0) or 0), int(a.get("times", 1) or 1)
+                    if a.get("rep") in LONG_REPEATS and k + 1 < times and a["at"] + EXTRA_GAP > now:
+                        keep.append(dict(a, at=a["at"] + EXTRA_GAP, k=k + 1))      # 하루 여러 번: 10분 뒤 한 번 더
+                        if late < 12 * 3600:
+                            self.fire_simple(a)
+                        continue
+                    base = dict(a, at=a.get("base", a["at"]))                       # 그날 첫 알람 시각을 기준으로 다음 날짜 계산
+                    nxt = _next_repeat(base, now, self.alarm) if a.get("rep", "none") != "none" else None
                     if nxt:                                         # 반복 알람은 다음 시각으로 옮겨 계속 둠
-                        keep.append(dict(a, at=nxt))
+                        keep.append(dict(a, at=nxt, base=nxt, k=0))
                     if late < 12 * 3600:                            # 너무 오래 지난 건 울리지 않음
                         self.fire_simple(a)
                 self.s["simple_alarms"] = keep
