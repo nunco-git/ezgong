@@ -47,27 +47,39 @@ try:
     import pypdfium2.raw as pdfium_c
 except ImportError:
     pdfium = None
-try:
-    from pypdf import PdfReader
-    logging.getLogger("pypdf").setLevel(logging.ERROR)
-except ImportError:
-    PdfReader = None
+def _get_pdfreader():
+    """pypdf 는 PDF 를 pypdfium2 로 못 읽을 때만 쓰므로 그때 불러옴 (시작이 0.1초쯤 빨라짐)"""
+    try:
+        from pypdf import PdfReader
+        logging.getLogger("pypdf").setLevel(logging.ERROR)
+        return PdfReader
+    except ImportError:
+        return None
+
+
 try:
     from PIL import Image, ImageOps
     Image.MAX_IMAGE_PIXELS = 300_000_000
 except ImportError:
     Image = None
-try:
-    import py7zr
-except ImportError:
-    py7zr = None
-try:
-    import rarfile
-except ImportError:
-    rarfile = None
+def _get_py7zr():
+    """7z 압축 파일을 열 때만 불러옴 (시작이 0.2~0.4초쯤 빨라짐)"""
+    try:
+        import py7zr
+        return py7zr
+    except ImportError:
+        return None
+
+
+def _get_rarfile():
+    try:
+        import rarfile
+        return rarfile
+    except ImportError:
+        return None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.026"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.027"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -645,6 +657,7 @@ def ocr_bgra(bgra, w, h):
 def pdf_text(path, ocr=False, progress=None, stop=None):
     """반환: (텍스트, OCR이 필요했지만 못 한 쪽이 있는지)"""
     if pdfium is None:
+        PdfReader = _get_pdfreader()
         if PdfReader is None:
             raise RuntimeError("PDF 읽기 패키지(pypdfium2)가 없음")
         r = PdfReader(path)
@@ -1096,6 +1109,7 @@ def archive_entries(path):
         out.append({"name": _single_name(path), "size": 0, "dir": False, "enc": False, "key": "",
                     "mtime": ""})
     elif kind == "7z":
+        py7zr = _get_py7zr()
         if py7zr is None:
             raise RuntimeError("7z 목록을 보려면 py7zr 패키지가 필요함")
         with py7zr.SevenZipFile(path, "r") as z:
@@ -1105,6 +1119,7 @@ def archive_entries(path):
                             "enc": False, "key": i.filename,
                             "mtime": mt.strftime("%Y-%m-%d %H:%M") if mt else ""})
     elif kind == "rar":
+        rarfile = _get_rarfile()
         if rarfile is None:
             raise RuntimeError("RAR 목록을 보려면 rarfile 패키지가 필요함")
         with rarfile.RarFile(path) as rf:
@@ -1151,12 +1166,14 @@ def _archive_extract(path, entry, dest):
             shutil.copyfileobj(src, dst)
     elif kind == "7z":
         tmp = tempfile.mkdtemp(dir=dest)
+        py7zr = _get_py7zr()
         with py7zr.SevenZipFile(path, "r") as z:
             z.extract(path=tmp, targets=[entry["key"]])
         src = os.path.join(tmp, *entry["key"].replace("\\", "/").split("/"))
         shutil.move(src, target)
         shutil.rmtree(tmp, ignore_errors=True)
     elif kind == "rar":
+        rarfile = _get_rarfile()
         with rarfile.RarFile(path) as rf, rf.open(entry["key"]) as src, open(target, "wb") as dst:
             shutil.copyfileobj(src, dst)
     else:
@@ -3521,6 +3538,33 @@ def mark_zone(path):
         pass
 
 
+def run_with_deadline(fn, secs, *args):
+    """끊어진 네트워크 드라이브처럼 응답이 없는 폴더에서 화면이 멈추지(먹통) 않게: 일을 뒤에서 시키고 secs 초만 기다림.
+    돌려주는 상자 box['done'].is_set() 이 False 면 아직 끝나지 않은 것 (끝나면 box['val'] 또는 box['err'])"""
+    box = {"done": threading.Event(), "val": None, "err": None}
+
+    def work():
+        try:
+            box["val"] = fn(*args)
+        except BaseException as e:
+            box["err"] = e
+        finally:
+            box["done"].set()
+    threading.Thread(target=work, daemon=True).start()
+    box["done"].wait(secs)
+    return box
+
+
+def _scan_folder(folder):
+    """(폴더 표시, 내용) — 읽기 '전'의 폴더 표시를 같이 돌려줘서 읽는 사이에 바뀐 것을 놓치지 않게 함"""
+    try:
+        st = os.stat(folder)
+        sig = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        sig = None
+    return sig, list_folder(folder)
+
+
 def list_folder(folder):
     """폴더 내용 (숨김·시스템 파일 제외)"""
     out = []
@@ -4956,8 +5000,10 @@ class SearchPane(tk.Frame):
         if not folder:
             return
         folder = os.path.normpath(os.path.expanduser(folder))
-        if not os.path.isdir(folder):
-            messagebox.showwarning(APP_NAME, "폴더를 찾을 수 없습니다.\n" + folder)
+        chk = run_with_deadline(os.path.isdir, 3.0, folder)                    # 끊어진 네트워크 폴더에서 멈추지 않게 3초까지만 기다림
+        if not (chk["done"].is_set() and chk["val"]):
+            slow = not chk["done"].is_set()
+            messagebox.showwarning(APP_NAME, ("폴더가 응답하지 않습니다 (네트워크 연결을 확인해 주세요).\n" if slow else "폴더를 찾을 수 없습니다.\n") + folder)
             if self.cwd and not self.pinned_var.get():
                 self.folder_var.set(self.cwd)
             return
@@ -5279,15 +5325,25 @@ class SearchPane(tk.Frame):
         self._set_columns("browse")
         keep = select if select is not None else ([] if top else self.selected_paths())
         y = 0 if (top or select is not None) else self.tree.yview()[0]
+        pre = getattr(self, "_pre", None)
+        if pre and pre["cwd"] == self.cwd and pre["box"]["done"].is_set():       # 느려서 뒤에 맡겼던 폴더 읽기가 끝남
+            box, self._pre = pre["box"], None
+        else:
+            box = run_with_deadline(_scan_folder, 1.0, self.cwd)                  # 1초 안에 안 읽히면 기다리지 않고 화면부터 풀어 줌
+            if not box["done"].is_set():
+                self._pre = {"cwd": self.cwd, "box": box, "args": (select, top)}
+                self.tree.delete(*self.tree.get_children())
+                self.hits.clear()
+                self.status_var.set("⏳ 폴더를 읽는 중… (응답이 느린 폴더입니다. 끝나면 자동으로 보입니다)")
+                return
+            self._pre = None
         self.tree.delete(*self.tree.get_children())
         self.hits.clear()
         self.pats = []
-        sig0 = self._dir_sig(self.cwd)                   # 읽기 '전'의 폴더 표시 — 읽는 사이에 바뀐 것(다운로드 완료 등)을 놓치지 않게
-        try:
-            items = list_folder(self.cwd)
-        except OSError as e:
-            self.status_var.set(f"폴더를 읽을 수 없습니다: {e}")
+        if box["err"] is not None:
+            self.status_var.set(f"폴더를 읽을 수 없습니다: {box['err']}")
             return
+        sig0, items = box["val"]
         self._cwd_sig = sig0
         nd = sum(1 for h in items if h["is_dir"])
         nf = len(items) - nd
@@ -5539,6 +5595,13 @@ class SearchPane(tk.Frame):
             self._had_focus = has
         except Exception:
             pass
+        pre = getattr(self, "_pre", None)
+        if pre:                                                  # 느려서 뒤에 맡긴 폴더 읽기가 끝났으면 목록에 채움
+            if pre["cwd"] != self.cwd or self.mode != "browse":
+                self._pre = None
+            elif pre["box"]["done"].is_set():
+                self.load_browse(select=pre["args"][0], top=pre["args"][1])
+        self._probe_apply()
         self._watch_sync()
         fast = False
         if getattr(self, "_fs_dirty", False) and self.mode == "browse" and self._drag is None \
@@ -5548,22 +5611,49 @@ class SearchPane(tk.Frame):
             fast = True
         if (fast or self._tick % 5 == 0) and self.mode == "browse" and self.cwd and self._drag is None \
                 and self._visible_now():
-            sig = None if fast else self._dir_sig(self.cwd)
             if fast:
-                if os.path.isdir(self.cwd):
-                    self.load_browse()
-                    self.after_id = self.after(self._poll_ms(), self.poll)
-                    return
-                sig = None
-            if sig is None and not os.path.isdir(self.cwd):
-                parent = self.cwd
-                while parent and not os.path.isdir(parent):
-                    parent = os.path.dirname(parent.rstrip("\\/")) if os.path.dirname(parent.rstrip("\\/")) != parent else ""
-                if parent:
-                    self.navigate(parent, remember=False)
-            elif sig != self._cwd_sig:
                 self.load_browse()
+                self.after_id = self.after(self._poll_ms(), self.poll)
+                return
+            self._probe_kick()                           # 폴더가 바뀌었는지는 뒤에서 확인 (끊어진 네트워크 폴더여도 화면이 멈추지 않게)
         self.after_id = self.after(self._poll_ms(), self.poll)
+
+    def _probe_kick(self):
+        """지금 폴더가 그대로인지(바뀜·없어짐) 일꾼에게 확인시킴. 결과는 _probe_apply 가 받아서 처리"""
+        if getattr(self, "_probe_busy", False):
+            return
+        self._probe_busy = True
+        cwd = self.cwd
+
+        def work():
+            try:
+                sig = self._dir_sig(cwd)
+                isdir = sig is not None and os.path.isdir(cwd)
+                parent = ""
+                if not isdir:
+                    parent = cwd
+                    while parent and not os.path.isdir(parent):
+                        up = os.path.dirname(parent.rstrip("\\/"))
+                        parent = up if up != parent else ""
+                self._probe = {"cwd": cwd, "sig": sig, "isdir": isdir, "parent": parent}
+            except Exception:
+                pass
+            finally:
+                self._probe_busy = False
+        threading.Thread(target=work, daemon=True).start()
+
+    def _probe_apply(self):
+        r = getattr(self, "_probe", None)
+        if not r:
+            return
+        self._probe = None
+        if r["cwd"] != self.cwd or self.mode != "browse" or self._drag is not None:
+            return
+        if not r["isdir"]:                               # 보고 있던 폴더가 없어졌으면 있는 위쪽 폴더로
+            if r["parent"]:
+                self.navigate(r["parent"], remember=False)
+        elif r["sig"] != self._cwd_sig:
+            self.load_browse()
 
     def _poll_ms(self):
         """검색 중엔 0.1초(결과가 바로바로 뜸), 그냥 둘러보는 중엔 0.3초, 창이 숨겨졌거나 최소화됐으면 1초"""
@@ -5576,7 +5666,7 @@ class SearchPane(tk.Frame):
         (안 되는 환경이면 예전처럼 1.5초마다 확인)"""
         if sys.platform != "win32":
             return
-        want = self.cwd if (self.mode == "browse" and self.cwd and os.path.isdir(self.cwd)) else None
+        want = self.cwd if (self.mode == "browse" and self.cwd) else None
         cur = getattr(self, "_watch_path", None)
         if want == cur:
             return
@@ -11555,6 +11645,28 @@ def load_settings():
 _DISPNAME = {}
 
 
+_FAV_ISFILE = {}
+
+
+def fav_isfile(path):
+    """즐겨찾기 항목이 파일인가 — 끊어진 네트워크 폴더가 즐겨찾기에 있어도 시작·새로 고침이 멈추지 않게 0.4초만 기다림 (끝난 결과는 기억)"""
+    k = os.path.normcase(path)
+    if k in _FAV_ISFILE:
+        return _FAV_ISFILE[k]
+    box = run_with_deadline(os.path.isfile, 0.4, path)
+    if box["done"].is_set():
+        _FAV_ISFILE[k] = bool(box["val"])
+        return _FAV_ISFILE[k]
+    return False
+
+
+def shell_display_name_fast(path, fallback=None):
+    if os.path.normcase(path) in _DISPNAME:
+        return shell_display_name(path, fallback)
+    box = run_with_deadline(shell_display_name, 0.5, path, fallback)
+    return box["val"] if box["done"].is_set() and box["err"] is None and box["val"] else (fallback or path)
+
+
 def shell_display_name(path, fallback=None):
     """윈도우 탐색기에 보이는 이름 (예: C:\\Users\\나\\Documents → '문서'). 실패하면 폴더 이름 그대로"""
     base = fallback if fallback is not None else (os.path.basename(path.rstrip("\\/")) or path)
@@ -11969,9 +12081,9 @@ class NavPane(ttk.Frame):
                 else:
                     pth = n.get("p", "")
                     nm = os.path.basename(pth.rstrip("\\/")) or pth
-                    isf = os.path.isfile(pth)
+                    isf = fav_isfile(pth)
                     if not isf:
-                        nm = shell_display_name(pth, nm)             # 탐색기처럼 '바탕 화면'·'문서' 로
+                        nm = shell_display_name_fast(pth, nm)        # 탐색기처럼 '바탕 화면'·'문서' 로
                     iid = self._add(parent, ("📄 " if isf else "📁 ") + nm, pth, lazy=False)
                     self.fnode[iid] = n
         rec(self.fav_root, self._favs())
@@ -12508,7 +12620,7 @@ class App:
         il.pack(side="right", padx=(0, 12))
         il.bind("<Button-1>", lambda e: IndexDialog(self))
         notes = []
-        if pdfium is None and PdfReader is None:
+        if pdfium is None and _get_pdfreader() is None:
             notes.append("PDF 패키지 없음")
         if not SHELL_PREVIEW and sys.platform == "win32":
             notes.append("원래 모양 미리보기 불가(comtypes 없음)")
