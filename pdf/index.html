@@ -163,6 +163,8 @@
   .fav .fo small { color: #64748b; font-weight: 400; }
   .fav .fd { padding: 10px 12px; color: #b42318; }
   #bFind.on { background: #dbeafe; color: #1864ab; }
+  #siRow { margin: 2px 0 4px; } #siKinds { display: flex; flex-wrap: wrap; gap: 4px; } #siKinds .btn { padding: 5px 8px; font-size: .78rem; white-space: nowrap; }
+  #siSub { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 5px; font-size: .78rem; color: #64748b; min-height: 0; } #siSub .btn { padding: 5px 9px; font-size: .78rem; } #dtRow { display: none !important; }
 </style>
 </head>
 <body>
@@ -220,6 +222,7 @@
 <!-- 글자 입력 -->
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">이 칸에 입력</h2>
+  <div id="siRow"><div id="siKinds"></div><div id="siSub"></div></div>
   <div class="opts"><button class="btn" id="mtMic" style="padding:8px 10px;white-space:nowrap">🎤 음성입력</button><button class="btn" id="mtClr" style="padding:8px 10px;display:none;white-space:nowrap" aria-pressed="false">☐ 내용삭제 후 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div id="dtRow" style="display:none"><div class="opts" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:8px 9px;white-space:nowrap">📅 오늘날짜</button><select id="dtFmt" style="padding:8px 4px;border-radius:8px;border:1px solid #cbd5e1;font-size:.78rem;min-width:0;flex:1 1 auto;max-width:150px"><option value="dot">2026. 12. 13.</option><option value="kor">2026년 12월 13일</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select><label class="btn" style="padding:8px 9px;position:relative;cursor:pointer;white-space:nowrap">🗓 달력입력<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div></div>
   <textarea id="mtInput" rows="3" placeholder="입력할 내용" autocomplete="off"></textarea>
@@ -863,7 +866,7 @@ function openText(it) {
   $('#mtTitle').textContent = it.type === 'edit' ? (it.cv && it.cv.w === 0 ? '글자 입력 (칸·문단 모양에 맞춰 줄바꿈)' : '글자 수정 (줄바꿈 가능)') : it.isNew ? (it.free ? '글자 입력' : '이 칸에 입력') : '내용 수정';
   $('#mtInput').value = it.text || ''; clrOrig = it.text || ''; setClr(false); $('#mtClr').style.display = (it.text || '').trim() ? '' : 'none'; $('#mtDel').style.display = it.isNew ? 'none' : '';
   szUpd(); alUpd(); $('#dtRow').style.display = 'none'; openModal('#mText'); setTimeout(() => $('#mtInput').focus(), 60);
-  detectDate(tCur);
+  detectDate(tCur); siOpen(tCur, false);
 }
 const setClr = on => { const b = $('#mtClr'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on); b.textContent = (on ? '☑' : '☐') + ' 내용삭제 후 입력'; };
 $('#mtClr').onclick = () => {            // 체크하면 칸 안의 기존 내용을 모두 비우고 새로 입력, 체크를 풀면(아직 아무것도 안 썼을 때) 기존 내용 복원
@@ -910,7 +913,7 @@ $('#szA').onclick = () => { tCur.sz = null; szUpd(); };
 $('#mtCancel').onclick = () => closeModal('#mText');
 $('#mtDel').onclick = () => { pushUndo(); items = items.filter(q => q.id !== tCur.id); selId = null; closeModal('#mText'); renderAllLayers(); updateBar(); };
 const mtOk = () => {
-  let text = $('#mtInput').value; closeModal('#mText');
+  siBeforeOk(); let text = $('#mtInput').value; closeModal('#mText');
   if (tCur.type === 'edit') {
     if (!text.trim() && tCur.cv.w === 0) { if (!tCur.isNew) { pushUndo(); items = items.filter(q => q.id !== tCur.id); selId = null; renderLayer(tCur.page); updateBar(); } return; }
     const n = buildEdit(tCur, text); pushUndo();
@@ -928,6 +931,126 @@ const mtOk = () => {
   if (tCur.isNew) { n.id = nextId++; items = [...items, n]; } else items = items.map(q => q.id === n.id ? n : q);
   selId = null; renderLayer(n.page); updateBar();
 };
+const siRectM = it => it.lim && it.lim.l != null ? { x: it.lim.l, y: it.lim.t, w: it.lim.r - it.lim.l, h: it.lim.b - it.lim.t } : it.reg ? { x: it.reg.x, y: it.reg.y, w: it.reg.w, h: it.reg.h } : { x: it.x || 0, y: it.y || 0, w: it.w || 140, h: it.h || 20 };
+const SI_A = {
+  cur: () => tCur,
+  async ctx(it) { const runs = (await pageText(pages[it.page])).map(t => ({ str: t.str, x: t.x, x1: t.x + t.w, y0: t.top, y1: t.bottom })); return siCtxFrom(runs, siRectM(it), it.text || ''); },
+  canFit: () => !!(tCur && tCur.type === 'edit' && tCur.reg),
+  fit: () => ({ avail: editLayout({ ...tCur, text: '' }).avail, size: tCur.sz || tCur.size }),
+  setSize: s => { tCur.sz = s; szUpd(); },
+  measure: measureText,
+  sign(it) { const p = pages[it.page], r = siRectM(it), w = Math.max(r.w, 90), h = Math.max(r.h, 36); sigTarget = { page: it.page, x: Math.min(Math.max(0, r.x + r.w / 2 - w / 2), Math.max(0, p.pw - w)), y: Math.min(Math.max(0, r.y + r.h / 2 - h / 2), Math.max(0, p.ph - h)), w, h }; hand = false; closeModal('#mText'); openPad(); },
+  check(it) { const r = siRectM(it), s = Math.min(36, Math.max(8, it.size ? it.size : Math.min(r.w, r.h) * .72)); closeModal('#mText'); pushUndo(); items = [...items, { id: nextId++, page: it.page, type: 'check', x: r.x + r.w / 2 - s / 2, y: r.y + r.h / 2 - s / 2, w: s, h: s }]; renderLayer(it.page); toast('☑ 체크했습니다. (체크 도구로 눌러 지울 수 있어요)'); }
+};
+/* ───── 입력 종류 막대: 날짜·생년월일·주민번호·연락처·금액·텍스트·서명·체크리스트 (PC 스마트PDF Editor 와 같은 방식) ───── */
+const SI_KINDS = [['date', '📅 날짜'], ['birth', '🎂 생년월일'], ['rrn', '🪪 주민번호'], ['phone', '📞 연락처'], ['money', '💰 금액'], ['text', '📝 텍스트'], ['sign', '✍ 서명'], ['check', '☑ 체크리스트']];
+const si = { kind: 'text', mode: 'wrap', label: '', last: '', tok: 0 };
+const siLoad = () => { try { return JSON.parse(localStorage.getItem('sgpdf_si') || '{}'); } catch (e) { return {}; } };
+const siSave = (k, v) => { try { const m = siLoad(); m[k] = v; const ks = Object.keys(m); if (ks.length > 300) delete m[ks[0]]; localStorage.setItem('sgpdf_si', JSON.stringify(m)); } catch (e) {} };
+const siDigits = s => s.replace(/\D/g, '');
+function siGuess(t) {                                                          // 둘레 글자(칸 안 글자·왼쪽 이름표·위쪽 머리글)로 종류 판단
+  if (/주민\s*(등록)?\s*번호|주민번호/.test(t)) return 'rrn';
+  if (/생\s*년\s*월\s*일|생년월일|생일/.test(t)) return 'birth';
+  if (/전화|연락처|휴대|핸드폰|폰\s*번호|팩스|\bfax\b|\btel\b|\bhp\b/i.test(t)) return 'phone';
+  if (/금액|비용|단가|급여|임금|보수|수당|합계|총액|예산|지급액|대금|보증금|월세|연봉|\(\s*원\s*\)|원\s*정/.test(t)) return 'money';
+  if (/년\s*월\s*일|일자|날짜|일시|작성일|신청일|접수일|발급일|기준일|연월일|\b(19|20)\d{2}\s*[.\-]\s*\d{1,2}\s*[.\-]/.test(t)) return 'date';
+  if (/서명|\(\s*인\s*\)|날인/.test(t)) return 'sign';
+  return 'text';
+}
+function siDate(v, birth, del, fin) {
+  if (!/^[\d\s.\-\/년월일]*$/.test(v)) return v;
+  const g = v.match(/\d+/g) || []; if (!g.length) return '';
+  if (g.length >= 2 && g[0].length < 4) return v;
+  if (birth && g.length === 1 && !/^(19|20)/.test(g[0])) {                            // 750312 → 1975. 3. 12.
+    if (g[0].length < 6) return g[0];
+    g[0] = (+g[0].slice(0, 2) > new Date().getFullYear() % 100 ? '19' : '20') + g[0];
+  }
+  let y = g[0], carry = '';
+  if (y.length > 4) { carry = y.slice(4); y = y.slice(0, 4); }
+  let m = carry + (g[1] || ''); carry = '';
+  if (m.length > 2) { carry = m.slice(2); m = m.slice(0, 2); }
+  if (m.length === 2 && (+m > 12 || +m < 1)) { carry = m.slice(1) + carry; m = m[0]; }
+  let d = carry + (g[2] || '');
+  if (d.length > 2) d = d.slice(0, 2);
+  if (d.length === 2 && (+d > 31 || +d < 1)) d = d[0];
+  const mm = fin && m.length === 2 ? String(+m) : m, dd = fin && d.length === 2 ? String(+d) : d;      // 쓰는 중에는 01 처럼 친 그대로 두고, 확인할 때 1 로 정리
+  const done = d !== '' && +d > 0 && (fin || d.length === 2 || +d > 3);
+  return y + (mm !== '' ? '. ' + mm : '') + (dd !== '' ? '. ' + dd : '') + (done && !del ? '.' : '');
+}
+function siPhone(v) {
+  if (!/^[\d\s\-().+]*$/.test(v)) return v;
+  let d = siDigits(v); if (!d) return '';
+  const a = d.startsWith('02') ? 2 : d.startsWith('0') ? 3 : 0;
+  if (!a) { d = d.slice(0, 8); return d.length > 4 ? d.slice(0, d.length - 4) + '-' + d.slice(-4) : d; }
+  d = d.slice(0, a === 2 ? 10 : 11); if (d.length <= a) return d;
+  const rest = d.slice(a); if (rest.length <= 4) return d.slice(0, a) + '-' + rest;
+  const mid = rest.length <= 7 ? 3 : 4; return d.slice(0, a) + '-' + rest.slice(0, mid) + '-' + rest.slice(mid);
+}
+const siRrn = v => { if (!/^[\d\s\-]*$/.test(v)) return v; const d = siDigits(v).slice(0, 13); return d.length > 6 ? d.slice(0, 6) + '-' + d.slice(6) : d; };
+const siMoney = v => { if (!/^[\d\s,원]*$/.test(v)) return v; const d = siDigits(v).replace(/^0+(?=\d)/, ''); return d.replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+function siFmt(kind, v, del, fin) { return kind === 'date' ? siDate(v, false, del, fin) : kind === 'birth' ? siDate(v, true, del, fin) : kind === 'phone' ? siPhone(v) : kind === 'rrn' ? siRrn(v) : kind === 'money' ? siMoney(v) : v; }
+function siApply(del, fin) {                                                         // 입력칸 값을 종류 모양으로 바꾸고 커서 위치 유지
+  const ta = $('#mtInput'); if (!['date', 'birth', 'phone', 'rrn', 'money'].includes(si.kind)) { si.last = ta.value; return; }
+  const old = ta.value, caret = ta.selectionStart ?? old.length, atEnd = caret >= old.length, before = siDigits(old.slice(0, caret)).length;
+  const nv = siFmt(si.kind, old, del === undefined ? old.length < si.last.length : del, fin);
+  if (nv !== old) {
+    ta.value = nv; let pos = nv.length;
+    if (!atEnd) { let n = 0; pos = 0; while (pos < nv.length && n < before) { if (/\d/.test(nv[pos])) n++; pos++; } }
+    try { ta.setSelectionRange(pos, pos); } catch (e) {}
+  }
+  si.last = ta.value;
+}
+function siSet(text) { const ta = $('#mtInput'); ta.value = text; si.last = text; ta.focus(); try { ta.setSelectionRange(text.length, text.length); } catch (e) {} }
+const siDateStr = d => `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+function siRender() {
+  const kb = $('#siKinds'); kb.innerHTML = SI_KINDS.map(([k, t]) => `<button class="btn${si.kind === k ? ' primary' : ''}" data-k="${k}">${t}</button>`).join('');
+  kb.querySelectorAll('button').forEach(b => b.onclick = () => siPick(b.dataset.k));
+  const sub = $('#siSub'), cal = '<label class="btn" style="position:relative;cursor:pointer;overflow:hidden">🗓 달력<input type="date" id="siPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label>';
+  const hint = { birth: '숫자만 쳐도 됩니다 (예: 750312 → 1975. 3. 12.)', rrn: '숫자만 쳐도 됩니다 (예: 9001011234567 → 900101-1234567)', phone: '숫자만 쳐도 됩니다 (예: 01012345678 → 010-1234-5678)', money: '숫자만 쳐도 3자리마다 쉼표가 붙습니다 (예: 1234567 → 1,234,567)' }[si.kind] || '';
+  if (si.kind === 'date') sub.innerHTML = '<button class="btn" data-d="0">오늘</button><button class="btn" data-d="-1">어제</button><button class="btn" data-d="1">내일</button>' + cal + '<span>숫자만 쳐도 됩니다 (예: 20261219)</span>';
+  else if (si.kind === 'birth') sub.innerHTML = cal + '<span>' + hint + '</span>';
+  else if (si.kind === 'text') sub.innerHTML = SI_A.canFit() ? '<span>칸 안에서</span><button class="btn' + (si.mode === 'wrap' ? ' primary' : '') + '" data-m="wrap">줄바꿈</button><button class="btn' + (si.mode === 'fit' ? ' primary' : '') + '" data-m="fit">칸에 맞추기</button>' : '';
+  else sub.innerHTML = '<span>' + hint + '</span>';
+  sub.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = new Date(); d.setDate(d.getDate() + +b.dataset.d); siSet(siDateStr(d)); });
+  sub.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { si.mode = b.dataset.m; if (si.label) siSave('m:' + si.label, si.mode); siRender(); });
+  const pk = $('#siPick'); if (pk) { pk.onclick = () => { try { pk.showPicker(); } catch (e) {} }; pk.onchange = () => { const v = pk.value; if (!v) return; const [y, m, d] = v.split('-').map(Number); siSet(`${y}. ${m}. ${d}.`); pk.value = ''; }; }
+}
+function siPick(k) {
+  if (k === 'sign') { const it = SI_A.cur(); si.tok++; SI_A.sign(it); return; }
+  if (k === 'check') { const it = SI_A.cur(); si.tok++; SI_A.check(it); return; }
+  si.kind = k; if (si.label) siSave('k:' + si.label, k);
+  const ta = $('#mtInput'); if (['date', 'birth', 'phone', 'rrn', 'money'].includes(k) && ta.value.trim()) siApply(false);
+  siRender();
+}
+async function siOpen(it, off) {
+  const row = $('#siRow'); row.style.display = off ? 'none' : ''; if (off) { si.kind = 'text'; return; }
+  const tok = ++si.tok; si.kind = 'text'; si.mode = 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender();
+  try {
+    const c = await SI_A.ctx(it); if (tok !== si.tok) return;
+    si.label = (c.label || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    const mem = si.label ? siLoad() : {}, k = mem['k:' + si.label] || siGuess(c.all);
+    si.kind = k === 'sign' || k === 'check' ? 'text' : k; si.mode = mem['m:' + si.label] || 'wrap';
+    siRender();
+    if (k === 'sign') { const b = $('#siKinds [data-k="sign"]'); if (b) b.classList.add('primary'); }
+  } catch (e) {}
+}
+function siBeforeOk() {                                                         // 확인 직전: 마무리 모양 + 칸에 맞추기
+  const ta = $('#mtInput'); if (['date', 'birth'].includes(si.kind)) siApply(false, true);
+  if (si.kind === 'text' && si.mode === 'fit' && SI_A.canFit()) {
+    let v = ta.value.replace(/\s*\n\s*/g, ' ').trim(); ta.value = v;
+    const f = SI_A.fit(); if (f && v) { let s = f.size; while (s > 5 && SI_A.measure(v, s) > f.avail) s -= .5; if (s < f.size) SI_A.setSize(s); }
+  }
+}
+$('#mtInput').addEventListener('input', () => siApply());
+function siCtxFrom(runs, r, own) {                                              // 칸 둘레 글자: 칸 안 · 왼쪽 이름표 · 위쪽 머리글
+  const cy = r.y + r.h / 2, ctr = t => [(t.x + t.x1) / 2, (t.y0 + t.y1) / 2];
+  const inside = runs.filter(t => { const [x, y] = ctr(t); return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; });
+  const left = runs.filter(t => t.x1 <= r.x + 2 && r.x - t.x1 <= 90 && cy >= t.y0 - 2 && cy <= t.y1 + 2).sort((a, b) => a.x - b.x);
+  const above = runs.filter(t => { const [x] = ctr(t); return x >= r.x - 2 && x <= r.x + r.w + 2 && t.y1 <= r.y + 2 && r.y - t.y1 <= 30; }).sort((a, b) => b.y1 - a.y1);
+  const label = left.length ? left[left.length - 1].str : above.length ? above[0].str : '';
+  return { label, all: [own || '', ...inside.map(t => t.str), ...left.map(t => t.str), ...above.slice(0, 2).map(t => t.str)].join(' ') };
+}
+
 $('#mtOk').onclick = mtOk; $('#mtInput').addEventListener('keydown', e => { if (e.key === 'Enter' && tCur && tCur.type !== 'edit') { e.preventDefault(); mtOk(); } });
 
 /* ───────── 기존 글자 수정 (글자를 가리고 새 글자를 얹음) ───────── */
