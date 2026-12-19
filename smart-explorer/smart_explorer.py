@@ -79,7 +79,7 @@ def _get_rarfile():
         return None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.027"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.028"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4643,6 +4643,7 @@ class SearchPane(tk.Frame):
         t.bind("<<TreeviewSelect>>", self.on_select)
         t.bind("<Double-1>", lambda e: self.activate())
         t.bind("<Return>", lambda e: self.activate())
+        t.bind("<space>", lambda e: (self.toggle_preview(), "break")[1])     # 맥 파인더의 스페이스바 미리보기처럼
         t.bind("<BackSpace>", lambda e: self.go_up())
         t.bind("<Alt-Left>", lambda e: self.go_back())
         t.bind("<Alt-Right>", lambda e: self.go_forward())
@@ -6859,8 +6860,11 @@ DEFAULT_THEME = {
     "bg_folder": "", "bg_every": "켤 때만", "bg_order": "무작위",   # 폴더의 그림을 돌아가며 배경으로
     "folder_style": "폴더", "folder_image": "",                  # 아이콘 모양 / 직접 고른 그림 파일
 }
+# 눈이 편한 기본 모양: 순백·순흑 대신 살짝 눅인 색, 선택 줄은 진한 파랑 대신 연한 파랑
+SOFT_LOOK = {"text_color": "#263040", "bg_color": "#f3f5f9", "list_bg": "#fcfdff", "accent": "#3b6fd4"}
 THEME_PRESETS = {
     "기본(윈도우)": {"text_color": "", "bg_color": "", "list_bg": "", "accent": ""},
+    "편안한 소프트": dict(SOFT_LOOK),
     "밝은 회색": {"text_color": "#222222", "bg_color": "#eef0f3", "list_bg": "#ffffff", "accent": "#2a6fdb"},
     "따뜻한 베이지": {"text_color": "#3b2f20", "bg_color": "#f5ecdc", "list_bg": "#fffaf1", "accent": "#d07a1f"},
     "하늘색": {"text_color": "#16324f", "bg_color": "#e3f0fb", "list_bg": "#ffffff", "accent": "#2b7bd6"},
@@ -6944,14 +6948,22 @@ def apply_style(root):
     for w in ("TEntry", "TCombobox", "TSpinbox"):
         st.configure(w, fieldbackground=lb, foreground=fg, background=bg2, arrowcolor=fg)
     st.map("TCombobox", fieldbackground=[("readonly", lb)], foreground=[("readonly", fg)])
-    st.configure("Treeview", background=lb, fieldbackground=lb, foreground=fg)
-    st.map("Treeview", background=[("selected", ac)], foreground=[("selected", "#ffffff")])
-    st.configure("Treeview.Heading", background=bg2, foreground=fg)
+    # 선택한 줄: 진한 색 바탕에 흰 글씨 대신 연한 색 바탕에 원래 글씨 (눈 부심이 적음)
+    sel_bg = _mix(lb, ac, 0.45 if is_dark(lb) else 0.20)
+    st.configure("Treeview", background=lb, fieldbackground=lb, foreground=fg, borderwidth=0,
+                 rowheight=int(FONT[1] * 2.6))
+    st.map("Treeview", background=[("selected", sel_bg)], foreground=[("selected", fg)])
+    st.configure("Treeview.Heading", background=bg2, foreground=fg, relief="flat", borderwidth=0, padding=(6, 5))
     st.map("Treeview.Heading", background=[("active", hover)])
+    st.configure("TButton", relief="flat", borderwidth=1, bordercolor=_mix(bg, fg, 0.16), padding=(10, 4))
+    for orient in ("Vertical", "Horizontal"):                 # 가늘고 연한 스크롤바
+        st.configure(orient + ".TScrollbar", background=_mix(bg, fg, 0.16), troughcolor=bg, bordercolor=bg,
+                     lightcolor=_mix(bg, fg, 0.16), darkcolor=_mix(bg, fg, 0.16), arrowsize=13, relief="flat")
+        st.map(orient + ".TScrollbar", background=[("active", _mix(bg, fg, 0.32))])
     st.configure("TNotebook.Tab", background=bg2, foreground=fg, padding=(10, 3))
     st.map("TNotebook.Tab", background=[("selected", lb)])
-    st.configure("Vertical.TScrollbar", background=bg2, arrowcolor=fg)
-    st.configure("Horizontal.TScrollbar", background=bg2, arrowcolor=fg)
+    st.configure("Vertical.TScrollbar", arrowcolor=fg)
+    st.configure("Horizontal.TScrollbar", arrowcolor=fg)
     st.configure("TProgressbar", background=ac)
     # tk 위젯(글 상자·메뉴 등) 기본 색
     root.configure(bg=bg)
@@ -12537,7 +12549,13 @@ class App:
     def _style(self):
         THEME.clear()
         THEME.update(DEFAULT_THEME)
-        THEME.update(self.s.get("theme", {}))
+        t = dict(self.s.get("theme", {}))
+        if not t.get("ui_v2"):                    # 1.1.028: 새 모양으로 한 번만 바꿔 줌 (직접 색을 고른 분은 그대로)
+            if not any(t.get(k) for k in ("text_color", "bg_color", "list_bg", "accent")):
+                t.update(SOFT_LOOK)
+            t["ui_v2"] = True
+            self.s["theme"] = dict(t)
+        THEME.update(t)
         apply_style(self.root)
 
     def apply_theme(self, t):
@@ -12545,6 +12563,7 @@ class App:
         THEME.clear()
         THEME.update(DEFAULT_THEME)
         THEME.update(t)
+        THEME["ui_v2"] = True
         self.s["theme"] = dict(THEME)
         self.rebuild_ui()
 
