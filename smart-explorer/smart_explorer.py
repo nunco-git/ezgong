@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.024"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.025"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -9657,7 +9657,8 @@ class MemoStore:
     """메모장 저장소: 정한 폴더 안의 .txt 파일 하나가 메모 하나 (윈도우 메모장으로도 열림). 하위 폴더로 메모를 나눠 둘 수 있음"""
     TRASH = "_삭제한 메모"
     MAX_FILES = 3000                                      # 폴더에 .txt 가 아주 많아도 이만큼만 (느려짐 방지)
-    MAX_READ = 400_000                                    # 검색용으로는 파일 앞쪽 이만큼 바이트까지만 읽음
+    MAX_READ = 100_000                                    # 검색용으로는 파일 앞쪽 이만큼 바이트까지만 읽음
+    SHOW_CHARS = 20_000                                   # 목록에 보여 줄 글은 앞쪽 이만큼 글자만 따로 둠 (메모리 절약)
     MAX_DIRS = 1500
 
     def __init__(self, folder):
@@ -9724,14 +9725,15 @@ class MemoStore:
                         continue
                     m = e.stat().st_mtime
                     c = self.cache.get(e.path)
-                    if not c or c[0] != m:
-                        c = (m, self.read_text(e.path, self.MAX_READ))
+                    if not c or c[0] != m:                                    # (수정시각, 보여 줄 글, 제목, 소문자 전체) — 원본 전체 글은 들고 있지 않음
+                        full = self.read_text(e.path, self.MAX_READ)
+                        c = (m, full[:self.SHOW_CHARS], self.title_of(full), full.lower())
                         self.cache[e.path] = c
                 except OSError:
                     continue
                 seen.add(e.path)
                 out.append({"path": e.path, "name": e.name, "rel": rel, "mtime": c[0], "text": c[1],
-                            "title": self.title_of(c[1]), "low": (e.name + "\n" + c[1]).lower()})
+                            "title": c[2], "low": c[3], "nlow": e.name.lower()})
         for p in list(self.cache):
             if p not in seen:
                 self.cache.pop(p, None)
@@ -9744,7 +9746,7 @@ class MemoStore:
 
     @staticmethod
     def match(rec, terms):
-        return all(t in rec["low"] for t in terms) if terms else True
+        return all(t in rec["nlow"] or t in rec["low"] for t in terms) if terms else True
 
     def new_path(self, text, rel=""):
         base = datetime.now().strftime("%Y-%m-%d %H%M") + " " + self.safe_name(self.title_of(text))
@@ -10509,8 +10511,8 @@ class MemoDialog:
             m = time.time()
         rel = os.path.relpath(os.path.dirname(path), self.store.folder) if self.store else ""
         rel = "" if rel == "." else rel
-        rec = {"path": path, "name": os.path.basename(path), "rel": rel, "mtime": m, "text": text,
-               "title": MemoStore.title_of(text), "low": (os.path.basename(path) + "\n" + text).lower()}
+        rec = {"path": path, "name": os.path.basename(path), "rel": rel, "mtime": m, "text": text[:MemoStore.SHOW_CHARS],
+               "title": MemoStore.title_of(text), "low": text[:MemoStore.MAX_READ].lower(), "nlow": os.path.basename(path).lower()}
         self.recs = [r for r in self.recs if r["path"] not in (old, path)]
         self.recs.insert(0, rec)
 
@@ -10617,7 +10619,7 @@ class MemoDialog:
             messagebox.showerror("메모장", f"옮기지 못했습니다.\n{ex}", parent=self.win)
             return
         rec["path"], rec["name"], rec["rel"] = new, os.path.basename(new), rel
-        rec["low"] = (rec["name"] + "\n" + rec["text"]).lower()
+        rec["nlow"] = rec["name"].lower()
         if self.cur == path:
             self.cur = new
         p = rel
