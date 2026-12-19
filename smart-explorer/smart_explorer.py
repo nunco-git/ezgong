@@ -67,7 +67,7 @@ except ImportError:
     rarfile = None
 
 APP_NAME = "스마트탐색기"
-APP_VERSION = "1.1.025"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
+APP_VERSION = "1.1.026"          # 배포할 때 여기만 올리고, 깃허브 태그는 v1.0.0 처럼 똑같이 붙임
 DOWNLOAD_URL = "https://smartgong.kr/download/smart-explorer"   # 항상 최신 버전 exe
 GITHUB_REPO = "nunco-git/ezgong"   # 새 버전 알림용 깃허브 저장소 "소유자/저장소이름". 비우면 확인 안 함
 RELEASE_TAG_PREFIX = "smartexplorer-v"   # 한 저장소에 여러 프로그램을 올려도 섞이지 않게 태그 앞에 붙이는 이름
@@ -4334,8 +4334,8 @@ class DuplicateDialog:
         self.tv.tag_configure("name", background="#eef2f7")
         self.sum = ttk.Label(f, foreground="#555")
         self.sum.pack(anchor="w", pady=(6, 0))
-        self.ask = tk.BooleanVar(value=app.s.get("dup_ask", True))
-        ttk.Checkbutton(f, text="검색이 끝날 때마다 묻기  (끄면 검색 결과에서 오른쪽 클릭 → 🧹 중복 파일 정리 로 직접 실행)",
+        self.ask = tk.BooleanVar(value=app.s.get("dup_auto", False))
+        ttk.Checkbutton(f, text="검색이 끝날 때마다 자동으로 묻기  (꺼 두면 검색 결과에서 오른쪽 클릭 → 🧹 중복 파일 정리 로 직접 실행)",
                         variable=self.ask).pack(anchor="w", pady=(4, 0))
         bf = ttk.Frame(f)
         bf.pack(fill="x", pady=(8, 0))
@@ -4373,7 +4373,7 @@ class DuplicateDialog:
 
     def close(self):
         try:
-            self.pane.app.s["dup_ask"] = bool(self.ask.get())
+            self.pane.app.s["dup_auto"] = bool(self.ask.get())
             self.pane.app.schedule_save()
         except Exception:
             pass
@@ -5518,7 +5518,7 @@ class SearchPane(tk.Frame):
                             first = self.tree.get_children()[0]
                             self.tree.selection_set(first)
                             self.tree.focus(first)
-                        if not stopped and len(self.hits) > 1 and self.app.s.get("dup_ask", True):
+                        if not stopped and len(self.hits) > 1 and self.app.s.get("dup_auto", False):
                             self._dup_check()                              # 같은 파일이 여럿이면 정리할지 물음
         except queue.Empty:
             pass
