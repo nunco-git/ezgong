@@ -166,7 +166,12 @@
   #siRow { margin: 2px 0 4px; } #siKinds { display: flex; flex-wrap: wrap; gap: 4px; } #siKinds .btn { padding: 5px 8px; font-size: .78rem; white-space: nowrap; }
   #siSub { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 5px; font-size: .78rem; color: #64748b; min-height: 0; } #siSub .btn { padding: 5px 9px; font-size: .78rem; } #dtRow { display: none !important; }
   #siMy { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; } #siMy .btn { padding: 4px 8px; font-size: .76rem; max-width: 100%; }
-  #mText { background: transparent; } #mText .sheet { box-shadow: 0 -6px 24px rgba(15,23,42,.28); }
+  #mText { background: transparent; } #mText .sheet { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); max-height: 44vh; } #mText .sheet h2 { font-size: .85rem; margin: 0 0 4px; color: #475569; }
+  #mText textarea { padding: 7px 10px; font-size: 1rem; } #mText #siKinds { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; } #mText #siKinds .btn { flex: 0 0 auto; }
+  #mText:not(.more) #mtMic, #mText:not(.more) #mtMicSt, #mText:not(.more) #szalRow { display: none !important; } #mText .opts { margin: 4px 0; } #mText .row { margin-top: 6px; flex-wrap: nowrap; gap: 5px; } #mText .row .btn { min-width: 0; padding: 10px 6px; font-size: .88rem; white-space: nowrap; } #mText .row #mtMore { flex: 0 0 auto; padding: 10px 12px; } #mText .row #mtOk { flex: 1.6; }
+  #mText #siSub, #mText #siMy { flex-wrap: nowrap; overflow-x: auto; margin-top: 3px; } #mText #siSub > *, #mText #siMy > * { flex: 0 0 auto; white-space: nowrap; } #mText #siRow { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; } #mText #siKinds { width: 100%; } #mText #siSub span, #mText #siSub > :not(.btn) { display: none; } #mText #siSub, #mText #siMy { margin-top: 0; width: auto; }
+  #mtMore { padding: 8px 10px; } #mText.more #mtMore { background: #e2e8f0; }
+  .nudge { display: inline-flex; gap: 2px; } .nudge .btn { padding: 8px 11px; font-size: 1rem; line-height: 1; } #mText .sheet { box-shadow: 0 -6px 24px rgba(15,23,42,.28); }
 </style>
 </head>
 <body>
@@ -227,9 +232,9 @@
   <div id="siRow"><div id="siKinds"></div><div id="siSub"></div><div id="siMy"></div></div>
   <div class="opts"><button class="btn" id="mtMic" style="padding:8px 10px;white-space:nowrap">🎤 음성입력</button><button class="btn" id="mtClr" style="padding:8px 10px;display:none;white-space:nowrap" aria-pressed="false">☐ 내용삭제 후 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div id="dtRow" style="display:none"><div class="opts" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:8px 9px;white-space:nowrap">📅 오늘날짜</button><select id="dtFmt" style="padding:8px 4px;border-radius:8px;border:1px solid #cbd5e1;font-size:.78rem;min-width:0;flex:1 1 auto;max-width:150px"><option value="dot">2026. 12. 13.</option><option value="kor">2026년 12월 13일</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select><label class="btn" style="padding:8px 9px;position:relative;cursor:pointer;white-space:nowrap">🗓 달력입력<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div></div>
-  <textarea id="mtInput" rows="3" placeholder="입력할 내용" autocomplete="off"></textarea>
+  <textarea id="mtInput" rows="2" placeholder="입력할 내용" autocomplete="off"></textarea>
   <div class="opts" id="szalRow" style="gap:4px 8px"><span id="alRow" style="display:inline-flex;align-items:center;gap:4px"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span></span><span style="display:inline-flex;align-items:center;gap:4px"><span>글자 크기</span><span class="seg"><button id="szM">A−</button><button id="szA" class="on">자동</button><button id="szP">A＋</button></span><span id="szV"></span></span></div>
-  <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn" id="siNext" title="확인하고 바로 다음 빈 칸으로 (Enter·Tab 도 같음)">다음 칸 ▶</button><button class="btn primary" id="mtOk">확인</button></div>
+  <div class="row"><button class="btn" id="mtMore" title="음성입력·정렬·글자 크기">⚙</button><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn" id="siNext" title="확인하고 바로 다음 빈 칸으로 (Enter·Tab 도 같음)">다음 칸 ▶</button><button class="btn primary" id="mtOk">확인</button></div>
 </div></div>
 
 <!-- 서명 안내 -->
@@ -614,17 +619,33 @@ function attachDrag(el, p, it) {
     const u = p.cssW / p.pw, dx = (e.clientX - sx) / u, dy = (e.clientY - sy) / u;
     if (!moved && Math.hypot(dx, dy) * u < 7) return;
     moved = true;
-    if ((it.type === 'check' && mode === 'check') || it.type === 'edit') return;
+    if ((it.type === 'check' && mode === 'check') || !movable(it)) return;
     it._x = Math.min(Math.max(0, ox + dx), p.pw - it.w); it._y = Math.min(Math.max(0, oy + dy), p.ph - it.h);
     el.style.left = (it._x / p.pw * 100) + '%'; el.style.top = (it._y / p.ph * 100) + '%';
   });
   el.addEventListener('pointerup', e => {
     if (!active) return; active = false; lastOvTap = performance.now();     // 항목이 다시 그려져도 뒤따르는 click 이 쪽 누르기로 처리되지 않게
-    if (moved && it._x != null) { pushUndo(); const n = { ...it, x: it._x, y: it._y }; delete n._x; delete n._y; items = items.map(q => q === it ? n : q); selId = n.id; renderLayer(p.idx); updateBar(); return; }
+    if (moved && it._x != null) { pushUndo(); const n = shiftItem(it, it._x - it.x, it._y - it.y); items = items.map(q => q === it ? n : q); selId = n.id; renderLayer(p.idx); updateBar(); return; }
     if (moved) return;
     if (it.type === 'check' && mode === 'check') { pushUndo(); items = items.filter(q => q !== it); renderLayer(p.idx); return; }
     select(it.id);
   });
+}
+const movable = it => it.type !== 'edit' || !(it.cv && it.cv.w > 0);
+function shiftItem(it, dx, dy) {                                   // 항목의 모든 좌표를 함께 옮김
+  const n = { ...it }; delete n._x; delete n._y;
+  for (const k of ['x', 'tx']) if (typeof n[k] === 'number') n[k] += dx;
+  for (const k of ['y', 'by']) if (typeof n[k] === 'number') n[k] += dy;
+  for (const k of ['cv', 'reg']) if (n[k]) n[k] = { ...n[k], x: n[k].x + dx, y: n[k].y + dy };
+  if (n.lim) n.lim = n.lim.l != null ? { ...n.lim, l: n.lim.l + dx, r: n.lim.r + dx, t: n.lim.t + dy, b: n.lim.b + dy } : { ...n.lim, x: n.lim.x + dx, y: n.lim.y + dy };
+  if (n.cell) n.cell = { ...n.cell, x: n.cell.x + dx, y: n.cell.y + dy };
+  return n;
+}
+let nudgeAt = 0;
+function nudge(it, dx, dy) {
+  const p = pages[it.page], nx = Math.min(Math.max(0, it.x + dx), p.pw - it.w), ny = Math.min(Math.max(0, it.y + dy), p.ph - it.h);
+  if (performance.now() - nudgeAt > 900) pushUndo(); nudgeAt = performance.now();
+  const n = shiftItem(it, nx - it.x, ny - it.y); items = items.map(q => q === it ? n : q); renderLayer(it.page); updateBar();
 }
 function select(id) { selId = id; renderAllLayers(); updateBar(); }
 function updateBar() {
@@ -649,10 +670,14 @@ function updateBar() {
   }
   const it = items.find(q => q.id === selId);
   if (!it) { bar.style.display = 'none'; return; }
-  bar.innerHTML = (it.type === 'text' || it.type === 'edit' ? '<button class="btn" id="sEdit">✏️ 수정</button>' : '') + '<button class="btn red" id="sDel">🗑 삭제</button><button class="btn" id="sClose">닫기</button>';
+  bar.innerHTML = (movable(it) ? '<span class="nudge"><button class="btn" data-n="-1,0">◀</button><button class="btn" data-n="0,-1">▲</button><button class="btn" data-n="0,1">▼</button><button class="btn" data-n="1,0">▶</button></span>' : '') + (it.type === 'text' || it.type === 'edit' ? '<button class="btn" id="sEdit">✏️ 수정</button>' : '') + '<button class="btn red" id="sDel">🗑 삭제</button><button class="btn" id="sClose">닫기</button>';
   bar.style.display = 'flex';
   $('#sDel').onclick = () => { pushUndo(); items = items.filter(q => q !== it); selId = null; renderAllLayers(); updateBar(); };
   $('#sClose').onclick = () => select(null);
+  bar.querySelectorAll('[data-n]').forEach(b => { const [dx, dy] = b.dataset.n.split(',').map(Number); let tm = null, cur = it;
+    const step = () => { const q = items.find(z => z.id === it.id); if (q) { nudge(q, dx * 1.5, dy * 1.5); } };
+    b.onpointerdown = e => { e.preventDefault(); step(); tm = setTimeout(function rp() { step(); tm = setTimeout(rp, 60); }, 450); };
+    const stop = () => { clearTimeout(tm); }; b.onpointerup = stop; b.onpointerleave = stop; b.onpointercancel = stop; });
   if (it.type === 'text' || it.type === 'edit') $('#sEdit').onclick = () => openText(it);
 }
 
@@ -921,7 +946,7 @@ function curAutoSize() { return tCur.type === 'edit' ? tCur.size : Math.max(6, M
 $('#szM').onclick = () => { tCur.sz = Math.max(4, (tCur.sz ?? curAutoSize()) - 1); szUpd(); };
 $('#szP').onclick = () => { tCur.sz = Math.min(40, (tCur.sz ?? curAutoSize()) + 1); szUpd(); };
 $('#szA').onclick = () => { tCur.sz = null; szUpd(); };
-$('#mtCancel').onclick = () => closeModal('#mText');
+$('#mtCancel').onclick = () => closeModal('#mText'); $('#mtMore').onclick = () => { $('#mText').classList.toggle('more'); siRevealCur(); };
 $('#mtDel').onclick = () => { pushUndo(); items = items.filter(q => q.id !== tCur.id); selId = null; closeModal('#mText'); renderAllLayers(); updateBar(); };
 const mtOk = () => {
   siBeforeOk(); let text = $('#mtInput').value; closeModal('#mText');
