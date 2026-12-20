@@ -682,7 +682,7 @@ async function onAction(p, d, e, dragged) {
     if (dragged) {
       const R = rectOf({ x: d.x, y: d.y }, e), sel = runs.filter(q => inter(q, R) > q.w * q.h * .35);
       if (sel.length) return openText(mkEdit(groupRuns(sel)), 'edit');
-      if (R.w > 8 && R.h > 6) return openText(mkScan(R), 'edit');                // 글자가 없는(그림·스캔) 곳을 끌면: 그 부분을 덮고 새 글자 넣기
+      if (R.w > 8 && R.h > 6) return openText({ ...mkScan(R), lim: { x: R.x, y: R.y, w: R.w, h: R.h }, align: 'center', size: clamp(Math.round(R.h * .6), 6, 24) }, 'edit');      // 끌어서 만든 입력상자도 칸처럼: 상자 안에서만 입력                // 글자가 없는(그림·스캔) 곳을 끌면: 그 부분을 덮고 새 글자 넣기
       return;
     }
     const clicked = runs.filter(q => inR(q, d.x, d.y)).sort((a, b) => a.w * a.h - b.w * b.h)[0];

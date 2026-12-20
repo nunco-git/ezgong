@@ -1366,8 +1366,9 @@ async function startEdit(over) {
   const R = region, p = pages[R.page], its = await pageText(p), sel = await regionSel();
   if (!sel.length && over == null) over = '';                // 빈 영역이면 바로 새로 입력
   if (!sel.length && over != null) {                         // 글자가 없는 영역: 붙여넣은 글자를 새 글자로 넣음
-    const size = 11, reg = { x: R.x, y: R.y, w: R.w, h: R.h }; closeRegionKeepCell();
-    openText({ id: 0, page: R.page, type: 'edit', text: over, sz: null, isNew: true, cv: { x: reg.x, y: reg.y, w: 0, h: 0 }, tx: reg.x + 2, by: reg.y + size, size, pitch: size * 1.35, reg, bg: [255, 255, 255], lim: R.lim, align: 'left' }); return;
+    const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, size = Math.max(6, Math.min(11, Math.round(reg.h * .65))); closeRegionKeepCell();
+    const box = { l: reg.x + 1, r: reg.x + reg.w - 1, t: reg.y + 1, b: reg.y + reg.h - 1 };       // 끌어서 만든 입력상자도 칸처럼: 상자 안에서만, 가로·세로 가운데
+    openText({ id: 0, page: R.page, type: 'edit', text: over, sz: null, isNew: true, cv: { x: reg.x, y: reg.y, w: 0, h: 0 }, tx: reg.x + 2, by: reg.y + size, size, pitch: size * 1.35, reg, bg: [255, 255, 255], lim: box, align: 'center', valign: 'middle' }); return;
   }
   if (!sel.length) return toast('이 영역에는 고칠 글자가 없습니다. 영역을 글자 위로 옮기거나 늘려 보세요.');
   const lines = groupLines(sel), pad = 1;
