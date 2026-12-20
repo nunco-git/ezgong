@@ -476,11 +476,13 @@ function textBox(it) {                                               // 글자 �
   if (it.type === 'memo') { const lh = it.size * 1.25, lines = wrap(it.text, it.size, it.w - 10); return { lines, lh, size: it.size, x: it.x, y: it.y, w: it.w, h: Math.max(26, lines.length * lh + 10), tx: it.x + 5, ty: it.y + 5, offs: lines.map(() => 0) }; }
   const lim = it.lim, al = it.align || 'left';
   let size = it.size, lines, lh, h;
-  for (;;) {                                                         // 칸 안에서는 넘치면 줄바꿈, 그래도 높이가 넘치면 조금씩 줄임
+  if (it.one && lim) { const t = it.text.replace(/\s*\n\s*/g, ' ').trim(); while (size > 4 && measure(t, size) > lim.w - 6) size -= .5; lines = [t]; lh = size * 1.25; h = lh; }       // 날짜·주민번호·연락처·금액 등: 항상 한 줄
+  else for (;;) {                                                    // 칸 안에서는 넘치면 줄바꿈, 그래도 높이가 넘치면 조금씩 줄임
     lh = size * 1.25;
     const pw = pages[it.page] ? pages[it.page].pw : 600, sx = it.type === 'edit' ? it.cv.x : it.x;
     lines = wrap(it.text, size, lim ? Math.max(10, lim.w - 6) : Math.max(40, pw - sx - 12)); h = lines.length * lh;    // 칸·쪽 오른쪽 끝을 넘으면 자동 줄바꿈
-    if (!lim || h <= lim.h - 2 || size <= 6) break; size -= .5;
+    if (it.fit && lim && h > lim.h - 2 && lines.length > 1 && size * 1.05 * lines.length <= lim.h - 2) { lh = size * 1.05; h = lines.length * lh; }      // 칸에 맞추기: 줄 간격을 좁혀서라도 칸 안에
+    if (!lim || h <= lim.h - 2 || size <= (it.fit ? 4 : 6)) break; size -= .5;
   }
   const ws = lines.map(l => measure(l, size)), w = Math.max(...ws, 4);
   const box = lim ? { x: lim.x + 3, w: lim.w - 6 } : it.type === 'edit' ? { x: it.cv.x, w: Math.max(it.cv.w, w) } : null;
@@ -998,7 +1000,7 @@ const SI_A = {
   async ctx(it) { const runs = (await getRuns(pages[it.page])).map(t => ({ str: t.str, x: t.x, x1: t.x + t.w, y0: t.y, y1: t.y + t.h })); return siCtxFrom(runs, siRectW(it), it.text || ''); },
   canFit: () => !!(tCur && tCur.it && tCur.it.lim),
   fit: () => ({ avail: Math.max(10, tCur.it.lim.w - 6), size: tCur.it.size }),
-  setSize: s => { tCur.it = { ...tCur.it, size: s }; szUpd(); },
+  setFit: (v, one) => { tCur.it = { ...tCur.it, fit: v, one }; },
   measure,
   sign(it) { const p = pages[it.page], r = siRectW(it), w = Math.max(r.w, 90), h = Math.max(r.h, 36); closeM('#mText'); openPad({ page: it.page, x: clamp(r.x + r.w / 2 - w / 2, 0, Math.max(0, p.pw - w)), y: clamp(r.y + r.h / 2 - h / 2, 0, Math.max(0, p.ph - h)), w, h }); },
   check(it) { const r = siRectW(it), s = clamp(Math.min(r.w, r.h) * .72, 8, 26); closeM('#mText'); addItem({ type: 'check', page: it.page, x: r.x + r.w / 2 - s / 2, y: r.y + r.h / 2 - s / 2, w: s, h: s, color: '#111827' }); status('☑ 체크했습니다. (한 번 더 누르면 지워집니다)'); }
@@ -1097,10 +1099,7 @@ async function siOpen(it, off) {
 }
 function siBeforeOk() {                                                         // 확인 직전: 마무리 모양 + 칸에 맞추기
   const ta = $('#mtInput'); if (['date', 'birth'].includes(si.kind)) siApply(false, true);
-  if (si.kind === 'text' && si.mode === 'fit' && SI_A.canFit()) {
-    let v = ta.value.replace(/\s*\n\s*/g, ' ').trim(); ta.value = v;
-    const f = SI_A.fit(); if (f && v) { let s = f.size; while (s > 5 && SI_A.measure(v, s) > f.avail) s -= .5; if (s < f.size) SI_A.setSize(s); }
-  }
+  if (SI_A.canFit()) SI_A.setFit(si.kind === 'text' && si.mode === 'fit', si.kind !== 'text');       // 텍스트만 여러 줄 가능(칸에 맞추기=줄 간격까지 조절), 나머지 입력값은 한 줄로 칸에 맞춤
 }
 $('#mtInput').addEventListener('input', () => siApply());
 function siCtxFrom(runs, r, own) {                                              // 칸 둘레 글자: 칸 안 · 왼쪽 이름표 · 위쪽 머리글
