@@ -1219,22 +1219,23 @@ function narrowCell(its, cell, a, b, y, skip) {              // 같은 칸·같�
   }
   return r - l >= 12 ? { x: l, y: cell.y, w: r - l, h: cell.h } : cell;
 }
-function pickNear(segs, x, y) {                              // 둘레 글자 중 가장 가까운 것 (제목처럼 본문보다 훨씬 큰 글자는 기준에서 뺌)
+function pickNear(segs, x, y, cell) {                              // 둘레 글자 중 가장 가까운 것 (제목처럼 본문보다 훨씬 큰 글자는 기준에서 뺌)
   const sz = segs.map(q => q.size).sort((a, b) => a - b), med = sz.length ? sz[sz.length >> 1] : 11, ok = segs.filter(q => q.size <= med * 1.2), pool = ok.length ? ok : segs;
   let near = null, nd = 1e9;
-  for (const q of pool) { const dx = x < q.x0 ? q.x0 - x : x > q.x1 ? x - q.x1 : 0, d = Math.abs(q.y - y) + dx * .3; if (d < nd) { nd = d; near = q; } }
+  const row = cell ? segs.filter(q => q.y >= cell.y - 1 && q.y <= cell.y + cell.h + 2) : segs.filter(q => Math.abs(q.y - y) <= q.size * .9);   // 같은 칸·같은 줄의 글자를 먼저 기준으로
+  for (const q of (row.length ? row : pool)) { const dx = x < q.x0 ? q.x0 - x : x > q.x1 ? x - q.x1 : 0, d = row.length ? dx + Math.abs(q.y - y) * .2 : Math.abs(q.y - y) + dx * .3; if (d < nd) { nd = d; near = q; } }
   return { near, nd };
 }
 async function layoutHint(p, x, y, cell) {                   // 새로 입력할 곳 둘레 글자의 문장 모양(왼쪽 여백·오른쪽 끝·글자 크기·줄 간격·정렬)을 따라 함
   const segs = segmentsOf(await pageText(p)), tol = 2.5;
-  const { near, nd } = pickNear(segs, x, y);
+  const { near, nd } = pickNear(segs, x, y, cell);
   const dflt = near ? near.size : 11;
   if (cell) {                                                // 표의 빈 칸: 칸 안쪽에 맞춤, 글자 크기는 둘레 글자를 따름
     cell = narrowCell(await pageText(p), cell, x, x, y);
     const ink = inkBox(p, cell);                              // 칸에 글자로 읽히지 않는 기존 내용이 있으면 그 뒤로 띄워서 입력
     let size = Math.max(7, Math.min(14, near ? Math.min(near.size, cell.h * .62) : cell.h * .6)), tx = cell.x + 3, right = cell.x + cell.w - 3, by = cell.h < size * 2.4 ? cell.y + cell.h / 2 + size * .35 : cell.y + size * 1.3;
     if (ink) {
-      const ih = ink.bottom - ink.top; if (ih > 4 && ih < 24) size = Math.max(7, Math.min(14, ih * 1.2));
+      const ih = ink.bottom - ink.top; if (ih > 4 && ih < 24) size = Math.max(7, Math.min(14, near ? Math.min(near.size, ih * 1.2) : ih * 1.2));
       const base = ink.bottom - Math.min(2, ih * .15);
       if (right - (ink.x1 + size * .6) >= size * 3) { tx = ink.x1 + size * .6; by = base; }          // 같은 줄 뒤쪽
       else by = base + size * 1.35;                                                                  // 자리가 없으면 아래 줄
