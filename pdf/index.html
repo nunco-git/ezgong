@@ -641,9 +641,12 @@ function select(id) { selId = id; renderAllLayers(); updateBar(); }
 function updateBar() {
   const bar = $('#actbar');
   if (region && region.kind === 'edit') {
-    bar.innerHTML = '<button class="btn primary" id="rOk" style="background:#ea580c;border-color:#c2410c">📝 수정/입력하기</button><button class="btn" id="rAppend">➕ 뒤에 입력</button><button class="btn" id="rCopy">📋 복사</button><button class="btn" id="rPaste">📥 붙여넣기</button><button class="btn" id="rCancel">취소</button>';
+    bar.innerHTML = '<button class="btn primary" id="rOk" style="background:#ea580c;border-color:#c2410c">📝 입력</button><button class="btn" id="rDel">🗑 기존글자 삭제</button><button class="btn" id="rAppend">➕ 뒤에 입력</button><button class="btn" id="rCancel">취소</button>';
+    bar.querySelectorAll('.btn').forEach(b => { b.style.flex = '1 1 0'; b.style.minWidth = '0'; b.style.padding = '10px 2px'; b.style.fontSize = '.8rem'; b.style.whiteSpace = 'nowrap'; });
+    bar.style.flexWrap = 'nowrap';
     bar.style.display = 'flex'; $('#rOk').onclick = () => startEdit(); $('#rCancel').onclick = () => { closeRegion(); clearSelCell(); };
-    $('#rAppend').onclick = startAppend; $('#rCopy').onclick = copyRegion; $('#rPaste').onclick = pasteRegion;
+    $('#rAppend').onclick = startAppend;
+    $('#rDel').onclick = async () => { if (!(await regionSel()).length) return toast('이 영역에는 지울 글자가 없습니다.'); await startEdit(); $('#mtInput').value = ''; mtOk(); };
     return;
   }
   if (region && region.kind === 'hand') {
@@ -834,7 +837,7 @@ async function onPageTap(p, ev) {
   }
   if (mode === 'text' && await textHit(p, x, y)) { pickEditRegion(p, x, y, cell); return; }
   if (mode === 'text' && cell && await cellEdit(p, cell, x, y)) return;       // 표의 칸: 글자가 있는 칸은 칸 전체 글자를 수정 영역으로
-  if (mode === 'text') {                                               // 빈 곳: 서명처럼 모서리를 끌어 범위를 정한 뒤 [수정/입력하기]
+  if (mode === 'text') {                                               // 빈 곳: 서명처럼 모서리를 끌어 범위를 정한 뒤 [입력]
     let rect, free = false;
     if (cell) { const h = await layoutHint(p, x, y, cell); rect = { x: h.lim.l, y: h.lim.t, w: h.lim.r - h.lim.l, h: h.lim.b - h.lim.t }; }
     else { free = true; const { near } = pickNear(segmentsOf(await pageText(p)), x, y), sz = near ? Math.max(6, Math.min(24, near.size)) : 11, w = Math.min(190, p.pw - 8 - Math.min(x, p.pw - 80)), x0 = Math.min(x, p.pw - 8 - Math.max(w, 80)); rect = { x: x0, y: Math.max(0, y - sz * .9), w: Math.max(80, w), h: sz * 1.8 }; }
@@ -1443,7 +1446,7 @@ function openRegion(pi, rect, kind = 'sig') {
   const p = pages[pi], el = document.createElement('div'); el.className = 'region ' + kind;
   el.innerHTML = '<div class="lbl">' + (kind === 'edit' ? '수정 영역' : kind === 'hand' ? '필기 영역' : '서명 영역') + '</div><div class="h nw" data-h="nw"></div><div class="h ne" data-h="ne"></div><div class="h sw" data-h="sw"></div><div class="h se" data-h="se"></div>';
   p.layer.appendChild(el); region.el = el; drawRegion(); updateBar();
-  $('#hint').textContent = kind === 'hand' ? '모서리의 동그라미를 끌어 글씨 쓸 영역을 조절한 뒤 [여기에 쓰기]를 누르세요.' : kind === 'edit' ? '모서리의 동그라미를 끌어 고칠 줄을 포함하도록 영역을 조절한 뒤 [수정/입력하기]를 누르세요.' : '모서리의 동그라미를 끌어 서명 영역을 가능한 한 크게 만든 뒤 [서명하기]를 누르세요.'; $('#hint').style.display = 'block';
+  $('#hint').textContent = kind === 'hand' ? '모서리의 동그라미를 끌어 글씨 쓸 영역을 조절한 뒤 [여기에 쓰기]를 누르세요.' : kind === 'edit' ? '모서리의 동그라미를 끌어 고칠 줄을 포함하도록 영역을 조절한 뒤 [입력]를 누르세요.' : '모서리의 동그라미를 끌어 서명 영역을 가능한 한 크게 만든 뒤 [서명하기]를 누르세요.'; $('#hint').style.display = 'block';
   let drag = null;
   el.addEventListener('pointerdown', e => {
     e.stopPropagation(); const h = e.target.dataset.h || 'move';
