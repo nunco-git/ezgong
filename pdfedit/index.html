@@ -1011,6 +1011,7 @@ const SI_A = {
   fit: () => ({ avail: Math.max(10, tCur.it.lim.w - 6), size: tCur.it.size }),
   setFit: (v, one) => { tCur.it = { ...tCur.it, fit: v, one }; },
   measure,
+  async runs(pi) { return (await getRuns(pages[pi])).map(t => ({ str: t.str, x: t.x, x1: t.x + t.w, y0: t.y, y1: t.y + t.h })); },
   pel: pi => pages[pi].ov,
   dims: pi => [pages[pi].pw, pages[pi].ph], rect: siRectW, openDlg: openM, closeDlg: closeM,
   async cellAt(pi, x, y) { try { return await findCell(pages[pi], x, y); } catch (e) { return null; } },
@@ -1098,18 +1099,18 @@ function siRender() {
 function siPick(k) {
   if (k === 'sign') { const it = SI_A.cur(); si.tok++; SI_A.sign(it); return; }
   if (k === 'check') { const it = SI_A.cur(); si.tok++; SI_A.check(it); return; }
-  si.kind = k; if (si.label) siSave('k:' + si.label, k);
+  si.kind = k; si.manual = true; if (si.label) siSave('k:' + si.label, k);
   const ta = $('#mtInput'); if (['date', 'birth', 'phone', 'rrn', 'money'].includes(k) && ta.value.trim()) siApply(false);
   siRender();
 }
 async function siOpen(it, off) {
   const row = $('#siRow'); row.style.display = off ? 'none' : ''; $('#siNext').style.display = off ? 'none' : ''; if (off) { si.kind = 'text'; return; }
-  setTimeout(siRevealCur, 140); const tok = ++si.tok; si.kind = 'text'; si.mode = 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender(); siMyRender();
+  setTimeout(siRevealCur, 140); const tok = ++si.tok; si.manual = false; si.kind = 'text'; si.mode = it.fit ? 'fit' : 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender(); siMyRender();
   try {
     const c = await SI_A.ctx(it); if (tok !== si.tok) return;
     si.label = (c.label || '').replace(/\s+/g, ' ').trim().slice(0, 30);
     const mem = si.label ? siLoad() : {}, k = mem['k:' + si.label] || siGuess(c.all);
-    si.kind = k === 'sign' || k === 'check' ? 'text' : k; si.mode = mem['m:' + si.label] || 'wrap';
+    if (!si.manual) si.kind = k === 'sign' || k === 'check' ? 'text' : k; si.mode = it.fit ? 'fit' : (mem['m:' + si.label] || 'wrap');
     siRender(); siMyRender();
     if (k === 'sign') { const b = $('#siKinds [data-k="sign"]'); if (b) b.classList.add('primary'); }
   } catch (e) {}
@@ -1118,7 +1119,16 @@ function siBeforeOk() {                                                         
   const ta = $('#mtInput'); if (['date', 'birth'].includes(si.kind)) siApply(false, true);
   if (SI_A.canFit()) SI_A.setFit(si.kind === 'text' && si.mode === 'fit', si.kind !== 'text');       // 텍스트만 여러 줄 가능(칸에 맞추기=줄 간격까지 조절), 나머지 입력값은 한 줄로 칸에 맞춤
 }
-$('#mtInput').addEventListener('input', () => siApply());
+function siAutoKind() {                                                         // 칸 이름표로 못 맞췄어도, 친 값 모양을 보고 종류를 바꿈
+  if (si.kind !== 'text' || si.manual) return;
+  const v = $('#mtInput').value.trim(), d = siDigits(v); let k = '';
+  if (/^[\d\s\-]+$/.test(v) && /^\d{6}[-\s]?[1-4]\d{6}$/.test(v)) k = 'rrn';
+  else if (/^[\d\s\-]+$/.test(v) && /^0\d/.test(d) && d.length >= 8 && d.length <= 11) k = 'phone';
+  else if (/^(19|20)\d{2}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2}\.?$/.test(v) || /^(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(v)) k = 'date';
+  else if (/^\d{1,3}(,\d{3})+$/.test(v)) k = 'money';
+  if (k) { si.kind = k; siRender(); }
+}
+$('#mtInput').addEventListener('input', () => { siAutoKind(); siApply(); });
 /* ───── 입력창은 아래에 두고, 입력할 칸은 입력창 위쪽 보이는 자리로 올려 보여 줌 ───── */
 function siRevealCur() {
   const m = $('#mText'); if (getComputedStyle(m).display === 'none' || $('#siRow').style.display === 'none') return;
@@ -1150,7 +1160,8 @@ function siKeys() {                                                             
 async function siNextEmpty(pi, r) {                                              // 지금 칸 오른쪽 → 아래 줄 순서로, 글자 없는 빈 칸 찾기
   const [pw, ph] = SI_A.dims(pi); let probes = 0, cy = r.y + r.h / 2, x = r.x + r.w + 2;
   const ok = c => c && c.w >= 14 && c.h >= 8 && c.h <= 220 && c.w * c.h < pw * ph * .3;       // 표 사이 빈 공간 같은 큰 영역은 칸으로 보지 않음
-  for (let row = 0; row < 70 && cy < ph - 8; row++) {
+  const cy0 = r.y + r.h / 2, runs = await SI_A.runs(pi);
+  for (let row = 0; row < 70 && cy < ph - 8 && cy <= cy0 + r.h + 70; row++) {             // 같은 줄 → 바로 아래 한두 줄까지만 찾음 (멀리 건너뛰지 않음)
     let hops = 0, seen = 0, rb = cy + 6;
     while (x < pw - 6 && hops < 16 && probes < 420 && !(seen === 0 && hops > 6)) {
       probes++; hops++;
@@ -1158,7 +1169,7 @@ async function siNextEmpty(pi, r) {                                             
       if (!ok(c)) { x += 30; continue; }
       rb = seen++ ? Math.min(rb, c.y + c.h) : c.y + c.h;
       if (c.x + c.w / 2 >= r.x - 3 && c.x + c.w / 2 <= r.x + r.w + 3 && c.y + c.h / 2 >= r.y - 3 && c.y + c.h / 2 <= r.y + r.h + 3) { x = c.x + c.w + 2; continue; }       // 지금 칸 자신은 건너뜀
-      if (!(await SI_A.hasText(pi, c)) && !SI_A.hasItem(pi, c)) return c;
+      if (c.w >= 30 && !(await SI_A.hasText(pi, c)) && !SI_A.hasItem(pi, c) && siCtxFrom(runs, c, '').label.trim()) return c;       // 이름표가 붙은 빈 칸만
       x = c.x + c.w + 2;
     }
     cy = (seen ? rb : cy + 22) + 3; x = 4;
@@ -1168,7 +1179,7 @@ async function siNextEmpty(pi, r) {                                             
 async function siGoNext(pi, r) {
   try {
     const c = await siNextEmpty(pi, r);
-    if (!c) { toast('다음에 입력할 빈 칸을 찾지 못했습니다. (마지막 칸입니다)'); return; }
+    if (!c) { toast('다음 칸을 찾지 못했습니다. 입력할 칸을 직접 눌러 주세요.', 3200); return; }
     await SI_A.openCell(pi, c);
   } catch (e) { toast('다음 칸을 열지 못했습니다.'); }
 }
