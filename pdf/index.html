@@ -810,7 +810,10 @@ function flash(p, r) {
 
 /* ───────── 쪽 누르기 ───────── */
 async function onPageTap(p, ev) {
-  if ($('#mText').style.display === 'flex') return;                 // 입력창이 열린 동안 쪽을 눌러도 입력 중인 칸이 바뀌지 않게 (밀어서 이동만)
+  if ($('#mText').style.display === 'flex') {                        // 입력창이 열린 채 다른 곳을 누르면: 쓴 내용은 저장하고 그 자리로 옮겨 입력
+    const ta = $('#mtInput'), changed = tCur && ta.value !== (tCur.text || '');
+    if (changed && ta.value.trim()) await mtOk(); else closeModal('#mText');
+  }
   if (ev.target.closest('.ov, .region') || performance.now() - lastOvTap < 450) return;
   const r = p.pin.getBoundingClientRect();
   const x = (ev.clientX - r.left) / r.width * p.pw, y = (ev.clientY - r.top) / r.height * p.ph;
@@ -831,16 +834,11 @@ async function onPageTap(p, ev) {
   }
   if (mode === 'text' && await textHit(p, x, y)) { pickEditRegion(p, x, y, cell); return; }
   if (mode === 'text' && cell && await cellEdit(p, cell, x, y)) return;       // 표의 칸: 글자가 있는 칸은 칸 전체 글자를 수정 영역으로
-  if (mode === 'text') {
-    const h = await layoutHint(p, x, y, cell);
-    if (!cell) {                                                       // 칸이 인식되지 않은 곳: 누른 자리에서 시작, 글자 크기는 둘레 기존 글자를 따름
-      const right = p.pw - 8, { near } = pickNear(segmentsOf(await pageText(p)), x, y);
-      if (near) h.size = Math.max(6, Math.min(24, near.size)); h.pitch = h.size * 1.35;
-      h.tx = Math.min(x, right - h.size * 3); h.right = right; h.by = y + h.size * .35; h.align = 'left'; h.valign = null;
-      h.lim = { l: h.tx, r: right, b: p.ph - 8, t: h.by - h.size * 1.2 };
-    }
-    const reg = { x: h.tx, y: h.by - h.size, w: h.right - h.tx, h: h.size * 1.3 };
-    openText({ id: 0, page: p.idx, type: 'edit', text: '', sz: null, isNew: true, cv: { x: h.tx, y: h.by - h.size, w: 0, h: 0 }, tx: h.tx, by: h.by, size: h.size, pitch: h.pitch, reg, bg: [255, 255, 255], lim: h.lim, align: h.align, valign: h.valign });
+  if (mode === 'text') {                                               // 빈 곳: 서명처럼 모서리를 끌어 범위를 정한 뒤 [수정/입력하기]
+    let rect, free = false;
+    if (cell) { const h = await layoutHint(p, x, y, cell); rect = { x: h.lim.l, y: h.lim.t, w: h.lim.r - h.lim.l, h: h.lim.b - h.lim.t }; }
+    else { free = true; const { near } = pickNear(segmentsOf(await pageText(p)), x, y), sz = near ? Math.max(6, Math.min(24, near.size)) : 11, w = Math.min(190, p.pw - 8 - Math.min(x, p.pw - 80)), x0 = Math.min(x, p.pw - 8 - Math.max(w, 80)); rect = { x: x0, y: Math.max(0, y - sz * .9), w: Math.max(80, w), h: sz * 1.8 }; }
+    if (rect.w > 8 && rect.h > 6) { openRegion(p.idx, rect, 'edit'); if (region) region.free = free; }
   } else if (mode === 'check') {
     let rect, fs = 0;
     try {                                                     // 그 칸(또는 누른 자리)에 있는 기존 글자 크기를 찾아 체크 크기로 사용
@@ -981,7 +979,7 @@ const SI_A = {
   check(it) { const r = siRectM(it), s = Math.min(36, Math.max(8, it.size ? it.size : Math.min(r.w, r.h) * .72)); closeModal('#mText'); pushUndo(); items = [...items, { id: nextId++, page: it.page, type: 'check', x: r.x + r.w / 2 - s / 2, y: r.y + r.h / 2 - s / 2, w: s, h: s }]; renderLayer(it.page); toast('☑ 체크했습니다. (체크 도구로 눌러 지울 수 있어요)'); }
 };
 /* ───── 입력 종류 막대: 날짜·생년월일·주민번호·연락처·금액·텍스트·서명·체크리스트 (PC 스마트PDF Editor 와 같은 방식) ───── */
-const SI_KINDS = [['date', '날짜'], ['birth', '생년월일'], ['rrn', '주민번호'], ['phone', '연락처'], ['money', '금액'], ['text', '텍스트'], ['sign', '서명'], ['check', '체크']];
+const SI_KINDS = [['date', '날짜'], ['birth', '생년월일'], ['rrn', '주민번호'], ['phone', '연락처'], ['money', '금액'], ['text', '텍스트']];
 const siLbl = t => t.length === 4 ? `<span class="l2">${t.slice(0, 2)}<br>${t.slice(2)}</span>` : t;
 const si = { kind: 'text', mode: 'wrap', label: '', last: '', tok: 0 };
 const siLoad = () => { try { return JSON.parse(localStorage.getItem('sgpdf_si') || '{}'); } catch (e) { return {}; } };
@@ -1361,7 +1359,7 @@ async function startEdit(over) {
   if (!sel.length && over != null) {                         // 글자가 없는 영역: 붙여넣은 글자를 새 글자로 넣음
     const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, size = (n => n ? Math.max(6, Math.min(24, n.size)) : 11)(pickNear(segmentsOf(its), reg.x + reg.w / 2, reg.y + reg.h / 2, reg).near); closeRegionKeepCell();   // 칸 크기가 아니라 둘레 글자 크기
     const box = { l: reg.x + 1, r: reg.x + reg.w - 1, t: reg.y + 1, b: reg.y + reg.h - 1 };       // 끌어서 만든 입력상자도 칸처럼: 상자 안에서만, 가로·세로 가운데
-    openText({ id: 0, page: R.page, type: 'edit', text: over, sz: null, isNew: true, cv: { x: reg.x, y: reg.y, w: 0, h: 0 }, tx: reg.x + 2, by: reg.y + size, size, pitch: size * 1.35, reg, bg: [255, 255, 255], lim: box, align: 'center', valign: 'middle' }); return;
+    openText({ id: 0, page: R.page, type: 'edit', text: over, sz: null, isNew: true, cv: { x: reg.x, y: reg.y, w: 0, h: 0 }, tx: reg.x + 2, by: R.free ? reg.y + reg.h / 2 + size * .35 : reg.y + size, size, pitch: size * 1.35, reg, bg: [255, 255, 255], lim: R.free ? { l: reg.x + 1, r: p.pw - 8, t: reg.y, b: p.ph - 8 } : box, align: R.free ? 'left' : 'center', valign: R.free ? null : 'middle' }); return;
   }
   if (!sel.length) return toast('이 영역에는 고칠 글자가 없습니다. 영역을 글자 위로 옮기거나 늘려 보세요.');
   const lines = groupLines(sel), pad = 1;
