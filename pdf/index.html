@@ -168,7 +168,7 @@
   #siMy { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; } #siMy .btn { padding: 4px 8px; font-size: .76rem; max-width: 100%; }
   #mText { background: transparent; } #mText .sheet { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); max-height: 44vh; } #mText .sheet h2 { font-size: .85rem; margin: 0 0 4px; color: #475569; }
   #mText textarea { padding: 7px 10px; font-size: 1rem; } #mText #siKinds { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; } #mText #siKinds .btn { flex: 0 0 auto; }
-  #mText:not(.more) #mtMic, #mText:not(.more) #mtMicSt, #mText:not(.more) #szalRow { display: none !important; } #mText .opts { margin: 4px 0; } #mText .row { margin-top: 6px; flex-wrap: nowrap; gap: 5px; } #mText .row .btn { min-width: 0; padding: 10px 6px; font-size: .88rem; white-space: nowrap; } #mText .row #mtMore { flex: 0 0 auto; padding: 10px 12px; } #mText .row #mtOk { flex: 1.6; }
+  #mText:not(.more) #szalRow { display: none !important; } #mText .opts { margin: 4px 0; } #mText .row { margin-top: 6px; flex-wrap: nowrap; gap: 5px; } #mText .row .btn { min-width: 0; padding: 10px 6px; font-size: .88rem; white-space: nowrap; } #mText .row #mtMore { flex: 0 0 auto; padding: 10px 12px; } #mText .row #mtOk { flex: 1.6; }
   #mText #siSub, #mText #siMy { flex-wrap: nowrap; overflow-x: auto; margin-top: 3px; } #mText #siSub > *, #mText #siMy > * { flex: 0 0 auto; white-space: nowrap; } #mText #siRow { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; } #mText #siKinds { width: 100%; } #mText #siSub span, #mText #siSub > :not(.btn) { display: none; } #mText #siSub, #mText #siMy { margin-top: 0; width: auto; }
   #mtMore { padding: 8px 10px; } #mText.more #mtMore { background: #e2e8f0; }
   .nudge { display: inline-flex; gap: 2px; } .nudge .btn { padding: 8px 11px; font-size: 1rem; line-height: 1; } #mText .sheet { box-shadow: 0 -6px 24px rgba(15,23,42,.28); }
@@ -229,7 +229,7 @@
 <!-- 글자 입력 -->
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">이 칸에 입력</h2>
-  <div id="siRow"><div id="siKinds"></div><div id="siSub"></div><div id="siMy"></div></div>
+  <div id="siRow"><div id="siKinds"></div><div id="siSub"></div></div>
   <div class="opts"><button class="btn" id="mtMic" style="padding:8px 10px;white-space:nowrap">🎤 음성입력</button><button class="btn" id="mtClr" style="padding:8px 10px;display:none;white-space:nowrap" aria-pressed="false">☐ 내용삭제 후 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div id="dtRow" style="display:none"><div class="opts" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:8px 9px;white-space:nowrap">📅 오늘날짜</button><select id="dtFmt" style="padding:8px 4px;border-radius:8px;border:1px solid #cbd5e1;font-size:.78rem;min-width:0;flex:1 1 auto;max-width:150px"><option value="dot">2026. 12. 13.</option><option value="kor">2026년 12월 13일</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select><label class="btn" style="padding:8px 9px;position:relative;cursor:pointer;white-space:nowrap">🗓 달력입력<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div></div>
   <textarea id="mtInput" rows="2" placeholder="입력할 내용" autocomplete="off"></textarea>
@@ -306,12 +306,6 @@
 <div id="busy">처리 중…</div>
 <input type="file" id="file" accept="application/pdf,image/*" hidden>
 
-<div class="modal center" id="mMy"><div class="sheet">
-  <h2>📋 내 정보</h2>
-  <p style="margin:0 0 8px;line-height:1.5;color:#64748b;font-size:.82rem">입력창에서 이름표(성명·연락처 등)에 맞는 내용을 한 번에 넣어 줍니다. 이 기기·브라우저에만 저장되고 암호화되지는 않습니다. 주민등록번호처럼 민감한 내용은 공용 기기에서는 넣지 마세요.</p>
-  <div id="myRows" style="max-height:46vh;overflow:auto"></div>
-  <div class="row"><button class="btn" id="myAdd">＋ 항목 추가</button><button class="btn" id="myClose">닫기</button><button class="btn primary" id="mySave">저장</button></div>
-</div></div>
 
 <script src="lib/pdf-lib.min.js"></script>
 <script type="module">
@@ -837,8 +831,7 @@ async function onPageTap(p, ev) {
   if (mode === 'text') {
     const h = await layoutHint(p, x, y, cell);
     if (!cell) {                                                       // 칸이 인식되지 않은 곳: 누른 자리에서 시작, 글자 크기는 둘레 기존 글자를 따름
-      const right = p.pw - 8, segs = segmentsOf(await pageText(p)); let near = null, nd = 1e9;
-      for (const q of segs) { const dx = x < q.x0 ? q.x0 - x : x > q.x1 ? x - q.x1 : 0, d = Math.abs(q.y - y) + dx * .3; if (d < nd) { nd = d; near = q; } }
+      const right = p.pw - 8, { near } = pickNear(segmentsOf(await pageText(p)), x, y);
       if (near) h.size = Math.max(6, Math.min(24, near.size)); h.pitch = h.size * 1.35;
       h.tx = Math.min(x, right - h.size * 3); h.right = right; h.by = y + h.size * .35; h.align = 'left'; h.valign = null;
       h.lim = { l: h.tx, r: right, b: p.ph - 8, t: h.by - h.size * 1.2 };
@@ -1067,13 +1060,13 @@ function siPick(k) {
 }
 async function siOpen(it, off) {
   const row = $('#siRow'); row.style.display = off ? 'none' : ''; $('#siNext').style.display = off ? 'none' : ''; if (off) { si.kind = 'text'; return; }
-  setTimeout(siRevealCur, 140); const tok = ++si.tok; si.manual = false; si.kind = 'text'; si.mode = it.fit ? 'fit' : 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender(); siMyRender();
+  setTimeout(siRevealCur, 140); const tok = ++si.tok; si.manual = false; si.kind = 'text'; si.mode = it.fit ? 'fit' : 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender();
   try {
     const c = await SI_A.ctx(it); if (tok !== si.tok) return;
     si.label = (c.label || '').replace(/\s+/g, ' ').trim().slice(0, 30);
     const mem = si.label ? siLoad() : {}, k = mem['k:' + si.label] || siGuess(c.all);
     if (!si.manual) si.kind = k === 'sign' || k === 'check' ? 'text' : k; si.mode = it.fit ? 'fit' : (mem['m:' + si.label] || 'wrap');
-    siRender(); siMyRender();
+    siRender();
     if (k === 'sign') { const b = $('#siKinds [data-k="sign"]'); if (b) b.classList.add('primary'); }
   } catch (e) {}
 }
@@ -1155,40 +1148,7 @@ $('#mtInput').addEventListener('keydown', e => {                                
 });
 $('#siNext').onclick = () => siConfirm(true);
 
-const SI_MY_ALIAS = [['성명', /성\s*명|이\s*름|신청인|작성자|담당자|대표자|확인자|본인/, 'text'], ['생년월일', /생\s*년\s*월\s*일|생일/, 'birth'], ['휴대폰', /휴대|핸드폰|핸폰|모바일|H\.?\s?P|연락처/i, 'phone'], ['전화', /전화|T\s?E\s?L|연락처/i, 'phone'], ['이메일', /이메일|e-?mail|메일/i, 'text'], ['주소', /주\s*소|소재지|거주지/, 'text'], ['소속', /소\s*속|기\s*관|부\s*서|단\s*체|근무처/, 'text'], ['직위', /직\s*위|직\s*급|직\s*책/, 'text'], ['주민등록번호', /주민/, 'rrn']];
 const siEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const siMyLoad = () => { try { const a = JSON.parse(localStorage.getItem('sgpdf_myinfo') || 'null'); if (Array.isArray(a)) return a; } catch (e) {} return SI_MY_ALIAS.map(a => ({ name: a[0], value: '' })); };
-const siMyItems = () => siMyLoad().filter(x => (x.name || '').trim() && (x.value || '').trim());
-const siMyKind = name => (SI_MY_ALIAS.find(q => q[0] === name.replace(/\s+/g, '')) || [0, 0, 'text'])[2];
-function siMyMatch(label) {
-  const lab = (label || '').replace(/\s+/g, ''); if (!lab) return [];
-  const out = siMyItems().filter(x => { const nm = x.name.replace(/\s+/g, ''), a = SI_MY_ALIAS.find(q => q[0] === nm); return a ? (a[1].test(label) || a[1].test(lab)) : (nm && lab.includes(nm)); });
-  return out.sort((p, q) => (lab.includes(p.name.replace(/\s+/g, '')) ? 0 : 1) - (lab.includes(q.name.replace(/\s+/g, '')) ? 0 : 1));
-}
-function siMyRender() {
-  const m = siMyMatch(si.label), list = (m.length ? m : siMyItems()).slice(0, 6);
-  const box = $('#siMy');
-  box.innerHTML = list.map((x, i) => `<button class="btn${m.length ? ' primary' : ''}" data-i="${i}">${siEsc(x.name)} · ${siEsc(x.value.length > 14 ? x.value.slice(0, 14) + '…' : x.value)}</button>`).join('') + '<button class="btn" id="siMyEdit">⚙ 내 정보</button>';
-  box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
-    const x = list[+b.dataset.i], k = siMyKind(x.name);
-    if (k !== 'text' && k !== si.kind) { si.kind = k; if (si.label) siSave('k:' + si.label, k); }
-    siRender(); siSet(x.value); siApply(false, true);
-  });
-  $('#siMyEdit').onclick = siMyEdit;
-}
-function siMyEdit() {
-  const rows = siMyLoad(), host = $('#myRows');
-  const draw = () => {
-    host.innerHTML = rows.map((x, i) => `<div style="display:flex;gap:6px;margin-bottom:6px"><input data-f="name" data-i="${i}" value="${siEsc(x.name)}" placeholder="항목" style="width:34%;font-size:1rem;padding:8px;border:1px solid #cbd5e1;border-radius:8px"><input data-f="value" data-i="${i}" value="${siEsc(x.value)}" placeholder="내용" style="flex:1;min-width:0;font-size:1rem;padding:8px;border:1px solid #cbd5e1;border-radius:8px"><button class="btn" data-del="${i}">✕</button></div>`).join('');
-    host.querySelectorAll('input').forEach(inp => inp.oninput = () => { rows[+inp.dataset.i][inp.dataset.f] = inp.value; });
-    host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { rows.splice(+b.dataset.del, 1); draw(); });
-  };
-  draw();
-  $('#myAdd').onclick = () => { rows.push({ name: '', value: '' }); draw(); };
-  $('#myClose').onclick = () => SI_A.closeDlg('#mMy');
-  $('#mySave').onclick = () => { try { localStorage.setItem('sgpdf_myinfo', JSON.stringify(rows.filter(x => x.name.trim() || x.value.trim()))); } catch (e) {} SI_A.closeDlg('#mMy'); siMyRender(); toast('내 정보를 저장했습니다.'); };
-  SI_A.openDlg('#mMy');
-}
 
 $('#mtOk').onclick = mtOk; $('#mtInput').addEventListener('keydown', e => { if (e.key === 'Enter' && tCur && tCur.type !== 'edit') { e.preventDefault(); mtOk(); } });
 
@@ -1257,15 +1217,20 @@ function narrowCell(its, cell, a, b, y, skip) {              // 같은 칸·같�
   }
   return r - l >= 12 ? { x: l, y: cell.y, w: r - l, h: cell.h } : cell;
 }
+function pickNear(segs, x, y) {                              // 둘레 글자 중 가장 가까운 것 (제목처럼 본문보다 훨씬 큰 글자는 기준에서 뺌)
+  const sz = segs.map(q => q.size).sort((a, b) => a - b), med = sz.length ? sz[sz.length >> 1] : 11, ok = segs.filter(q => q.size <= med * 1.2), pool = ok.length ? ok : segs;
+  let near = null, nd = 1e9;
+  for (const q of pool) { const dx = x < q.x0 ? q.x0 - x : x > q.x1 ? x - q.x1 : 0, d = Math.abs(q.y - y) + dx * .3; if (d < nd) { nd = d; near = q; } }
+  return { near, nd };
+}
 async function layoutHint(p, x, y, cell) {                   // 새로 입력할 곳 둘레 글자의 문장 모양(왼쪽 여백·오른쪽 끝·글자 크기·줄 간격·정렬)을 따라 함
   const segs = segmentsOf(await pageText(p)), tol = 2.5;
-  let near = null, nd = 1e9;
-  for (const s of segs) { const dx = x < s.x0 ? s.x0 - x : x > s.x1 ? x - s.x1 : 0, d = Math.abs(s.y - y) + dx * .3; if (d < nd) { nd = d; near = s; } }
+  const { near, nd } = pickNear(segs, x, y);
   const dflt = near ? near.size : 11;
   if (cell) {                                                // 표의 빈 칸: 칸 안쪽에 맞춤, 글자 크기는 둘레 글자를 따름
     cell = narrowCell(await pageText(p), cell, x, x, y);
     const ink = inkBox(p, cell);                              // 칸에 글자로 읽히지 않는 기존 내용이 있으면 그 뒤로 띄워서 입력
-    let size = Math.max(7, Math.min(14, near && nd < 80 ? near.size : cell.h * .6)), tx = cell.x + 3, right = cell.x + cell.w - 3, by = cell.h < size * 2.4 ? cell.y + cell.h / 2 + size * .35 : cell.y + size * 1.3;
+    let size = Math.max(7, Math.min(14, near ? near.size : cell.h * .6)), tx = cell.x + 3, right = cell.x + cell.w - 3, by = cell.h < size * 2.4 ? cell.y + cell.h / 2 + size * .35 : cell.y + size * 1.3;
     if (ink) {
       const ih = ink.bottom - ink.top; if (ih > 4 && ih < 24) size = Math.max(7, Math.min(14, ih * 1.2));
       const base = ink.bottom - Math.min(2, ih * .15);
