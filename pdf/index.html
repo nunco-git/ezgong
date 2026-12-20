@@ -167,7 +167,7 @@
   #siSub { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 5px; font-size: .78rem; color: #64748b; min-height: 0; } #siSub .btn { padding: 5px 9px; font-size: .78rem; } #dtRow { display: none !important; }
   #siMy { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; } #siMy .btn { padding: 4px 8px; font-size: .76rem; max-width: 100%; }
   #mText { background: transparent; } #mText .sheet { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); max-height: 44vh; } #mText .sheet h2 { font-size: .85rem; margin: 0 0 4px; color: #475569; }
-  #mText textarea { padding: 7px 10px; font-size: 1rem; } #mText #siKinds { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; } #mText #siKinds .btn { flex: 0 0 auto; }
+  #mText textarea { padding: 7px 10px; font-size: 1rem; } #mText #siKinds { flex-wrap: nowrap; gap: 3px; } #mText #siKinds .btn { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 4px 1px; font-size: .84rem; line-height: 1.1; display: flex; align-items: center; justify-content: center; text-align: center; } #siKinds .l2 { font-size: .64rem; line-height: 1.05; display: inline-block; }
   #mText:not(.more) #szalRow { display: none !important; } #mText .opts { margin: 4px 0; } #mText .row { margin-top: 6px; flex-wrap: nowrap; gap: 5px; } #mText .row .btn { min-width: 0; padding: 10px 6px; font-size: .88rem; white-space: nowrap; } #mText .row #mtMore { flex: 0 0 auto; padding: 10px 12px; } #mText .row #mtOk { flex: 1.6; }
   #mText #siSub, #mText #siMy { flex-wrap: nowrap; overflow-x: auto; margin-top: 3px; } #mText #siSub > *, #mText #siMy > * { flex: 0 0 auto; white-space: nowrap; } #mText #siRow { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; } #mText #siKinds { width: 100%; } #mText #siSub span, #mText #siSub > :not(.btn) { display: none; } #mText #siSub, #mText #siMy { margin-top: 0; width: auto; }
   #mtMore { padding: 8px 10px; } #mText.more #mtMore { background: #e2e8f0; }
@@ -978,7 +978,8 @@ const SI_A = {
   check(it) { const r = siRectM(it), s = Math.min(36, Math.max(8, it.size ? it.size : Math.min(r.w, r.h) * .72)); closeModal('#mText'); pushUndo(); items = [...items, { id: nextId++, page: it.page, type: 'check', x: r.x + r.w / 2 - s / 2, y: r.y + r.h / 2 - s / 2, w: s, h: s }]; renderLayer(it.page); toast('☑ 체크했습니다. (체크 도구로 눌러 지울 수 있어요)'); }
 };
 /* ───── 입력 종류 막대: 날짜·생년월일·주민번호·연락처·금액·텍스트·서명·체크리스트 (PC 스마트PDF Editor 와 같은 방식) ───── */
-const SI_KINDS = [['date', '📅 날짜'], ['birth', '🎂 생년월일'], ['rrn', '🪪 주민번호'], ['phone', '📞 연락처'], ['money', '💰 금액'], ['text', '📝 텍스트'], ['sign', '✍ 서명'], ['check', '☑ 체크리스트']];
+const SI_KINDS = [['date', '날짜'], ['birth', '생년월일'], ['rrn', '주민번호'], ['phone', '연락처'], ['money', '금액'], ['text', '텍스트'], ['sign', '서명'], ['check', '체크']];
+const siLbl = t => t.length === 4 ? `<span class="l2">${t.slice(0, 2)}<br>${t.slice(2)}</span>` : t;
 const si = { kind: 'text', mode: 'wrap', label: '', last: '', tok: 0 };
 const siLoad = () => { try { return JSON.parse(localStorage.getItem('sgpdf_si') || '{}'); } catch (e) { return {}; } };
 const siSave = (k, v) => { try { const m = siLoad(); m[k] = v; const ks = Object.keys(m); if (ks.length > 300) delete m[ks[0]]; localStorage.setItem('sgpdf_si', JSON.stringify(m)); } catch (e) {} };
@@ -1038,7 +1039,7 @@ function siApply(del, fin) {                                                    
 function siSet(text) { const ta = $('#mtInput'); ta.value = text; si.last = text; ta.focus(); try { ta.setSelectionRange(text.length, text.length); } catch (e) {} }
 const siDateStr = d => `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
 function siRender() {
-  const kb = $('#siKinds'); kb.innerHTML = SI_KINDS.map(([k, t]) => `<button class="btn${si.kind === k ? ' primary' : ''}" data-k="${k}">${t}</button>`).join('');
+  const kb = $('#siKinds'); kb.innerHTML = SI_KINDS.map(([k, t]) => `<button class="btn${si.kind === k ? ' primary' : ''}" data-k="${k}">${siLbl(t)}</button>`).join('');
   kb.querySelectorAll('button').forEach(b => b.onclick = () => siPick(b.dataset.k));
   const sub = $('#siSub'), cal = '<label class="btn" style="position:relative;cursor:pointer;overflow:hidden">🗓 달력<input type="date" id="siPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label>';
   const hint = { birth: '숫자만 쳐도 됩니다 (예: 750312 → 1975. 3. 12.)', rrn: '숫자만 쳐도 됩니다 (예: 9001011234567 → 900101-1234567)', phone: '숫자만 쳐도 됩니다 (예: 01012345678 → 010-1234-5678)', money: '숫자만 쳐도 3자리마다 쉼표가 붙습니다 (예: 1234567 → 1,234,567)' }[si.kind] || '';
