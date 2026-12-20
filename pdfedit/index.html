@@ -156,6 +156,7 @@
   }
   #siRow { margin: 2px 0 4px; } #siKinds { display: flex; flex-wrap: wrap; gap: 4px; } #siKinds .btn { padding: 5px 8px; font-size: .78rem; white-space: nowrap; }
   #siSub { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 5px; font-size: .78rem; color: #64748b; min-height: 0; } #siSub .btn { padding: 5px 9px; font-size: .78rem; } #dtRow { display: none !important; }
+  #siMy { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; } #siMy .btn { padding: 4px 8px; font-size: .76rem; max-width: 100%; }
 </style>
 </head>
 <body data-mode="view">
@@ -233,14 +234,14 @@
 
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">글자 입력</h2>
-  <div id="siRow"><div id="siKinds"></div><div id="siSub"></div></div>
+  <div id="siRow"><div id="siKinds"></div><div id="siSub"></div><div id="siMy"></div></div>
   <div class="opts"><button class="btn" id="mtMic" style="padding:6px 10px">🎤 음성입력</button><select id="mtMode" title="말한 내용을 이 종류에 맞게 자동으로 고쳐 입력합니다" style="min-width:0;max-width:110px"><option value="word">🔤 단어</option><option value="num">🔢 숫자</option><option value="tel">📞 연락처</option><option value="rrn">🪪 주민번호</option><option value="addr">🏠 주소</option><option value="sent">📝 문장</option></select><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
   <div class="opts" id="dtRow" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:6px 9px">📅 오늘날짜</button><select id="dtFmt" style="min-width:0;flex:1 1 auto;max-width:170px"><option value="dot">2026. 12. 15.</option><option value="kor">2026년 12월 15일</option><option value="dash">2026-12-15</option><option value="yr">2026 (연도)</option><option value="md">12월 15일</option></select><button class="btn" id="dtCal" style="padding:6px 9px;position:relative">🗓 달력입력<input type="date" id="dtPick" tabindex="-1" style="position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none"></button></div>
   <textarea id="mtInput" rows="4" placeholder="내용" autocomplete="off"></textarea>
   <div class="opts" id="alRow"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span><button class="btn" id="mtClr" style="padding:5px 9px;display:none" aria-pressed="false">☐ 기존 내용 삭제 후 입력</button></div>
   <div class="opts"><span>글자 크기</span><button class="btn" id="szM" style="padding:4px 10px">A−</button><b id="szV" style="min-width:34px;text-align:center"></b><button class="btn" id="szP" style="padding:4px 10px">A＋</button>
     <span style="margin-left:8px">색</span><span id="mtColors"></span></div>
-  <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn red" id="mtErase" title="기존 글자를 지우고 빈 칸으로 만듭니다 (바탕색으로 덮음)">🗑 기존 내용 지우기</button><button class="btn" id="mtCancel">취소</button><button class="btn primary" id="mtOk">확인</button></div>
+  <div class="row"><button class="btn red" id="mtDel">삭제</button><button class="btn red" id="mtErase" title="기존 글자를 지우고 빈 칸으로 만듭니다 (바탕색으로 덮음)">🗑 기존 내용 지우기</button><button class="btn" id="mtCancel">취소</button><button class="btn" id="siNext" title="확인하고 바로 다음 빈 칸으로 (Enter·Tab 도 같음)">다음 칸 ▶</button><button class="btn primary" id="mtOk">확인</button></div>
 </div></div>
 
 <div class="modal" id="mSig"><div class="sheet" style="max-width:600px">
@@ -303,6 +304,13 @@
 <div id="toast"></div>
 <div id="busy">처리 중…</div>
 <input type="file" id="file" accept="application/pdf,image/*" hidden>
+
+<div class="modal" id="mMy"><div class="sheet">
+  <h2>📋 내 정보</h2>
+  <p style="margin:0 0 8px;line-height:1.5;color:#64748b;font-size:.82rem">입력창에서 이름표(성명·연락처 등)에 맞는 내용을 한 번에 넣어 줍니다. 이 기기·브라우저에만 저장되고 암호화되지는 않습니다. 주민등록번호처럼 민감한 내용은 공용 기기에서는 넣지 마세요.</p>
+  <div id="myRows" style="max-height:46vh;overflow:auto"></div>
+  <div class="row"><button class="btn" id="myAdd">＋ 항목 추가</button><button class="btn" id="myClose">닫기</button><button class="btn primary" id="mySave">저장</button></div>
+</div></div>
 
 <script src="../pdf/lib/pdf-lib.min.js"></script>
 <script src="lib/qrcode.js"></script>
@@ -1002,6 +1010,12 @@ const SI_A = {
   fit: () => ({ avail: Math.max(10, tCur.it.lim.w - 6), size: tCur.it.size }),
   setFit: (v, one) => { tCur.it = { ...tCur.it, fit: v, one }; },
   measure,
+  dims: pi => [pages[pi].pw, pages[pi].ph], rect: siRectW, openDlg: openM, closeDlg: closeM,
+  async cellAt(pi, x, y) { try { return await findCell(pages[pi], x, y); } catch (e) { return null; } },
+  async hasText(pi, c) { return (await getRuns(pages[pi])).some(t => { const cx = t.x + t.w / 2, cy = t.y + t.h / 2; return cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h; }); },
+  hasItem: (pi, c) => items.some(q => { if (q.page !== pi) return false; const r = q.lim || q.cv || (q.x != null ? { x: q.x, y: q.y, w: q.w || 0, h: q.h || 0 } : null); if (!r) return false; const cx = r.x + (r.w || 0) / 2, cy = r.y + (r.h || 0) / 2; return cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h; }),
+  reveal(pi, c) { const p = pages[pi], sc = $('#scroller'), r = p.ov.getBoundingClientRect(), k = r.width / p.pw; sc.scrollTop += r.top + (c.y + c.h / 2) * k - sc.getBoundingClientRect().top - sc.clientHeight * .35; },
+  async openCell(pi, c) { openText({ type: 'text', page: pi, text: '', size: clamp(Math.round(c.h * .6), 7, Math.max(7, opt.editSize)), color: opt.editColor, lim: c, align: 'center', isNew: true, x: c.x, y: c.y }, 'edit'); },
   sign(it) { const p = pages[it.page], r = siRectW(it), w = Math.max(r.w, 90), h = Math.max(r.h, 36); closeM('#mText'); openPad({ page: it.page, x: clamp(r.x + r.w / 2 - w / 2, 0, Math.max(0, p.pw - w)), y: clamp(r.y + r.h / 2 - h / 2, 0, Math.max(0, p.ph - h)), w, h }); },
   check(it) { const r = siRectW(it), s = clamp(Math.min(r.w, r.h) * .72, 8, 26); closeM('#mText'); addItem({ type: 'check', page: it.page, x: r.x + r.w / 2 - s / 2, y: r.y + r.h / 2 - s / 2, w: s, h: s, color: '#111827' }); status('☑ 체크했습니다. (한 번 더 누르면 지워집니다)'); }
 };
@@ -1076,6 +1090,7 @@ function siRender() {
   else sub.innerHTML = '<span>' + hint + '</span>';
   sub.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = new Date(); d.setDate(d.getDate() + +b.dataset.d); siSet(siDateStr(d)); });
   sub.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { si.mode = b.dataset.m; if (si.label) siSave('m:' + si.label, si.mode); siRender(); });
+  siKeys();
   const pk = $('#siPick'); if (pk) { pk.onclick = () => { try { pk.showPicker(); } catch (e) {} }; pk.onchange = () => { const v = pk.value; if (!v) return; const [y, m, d] = v.split('-').map(Number); siSet(`${y}. ${m}. ${d}.`); pk.value = ''; }; }
 }
 function siPick(k) {
@@ -1086,14 +1101,14 @@ function siPick(k) {
   siRender();
 }
 async function siOpen(it, off) {
-  const row = $('#siRow'); row.style.display = off ? 'none' : ''; if (off) { si.kind = 'text'; return; }
-  const tok = ++si.tok; si.kind = 'text'; si.mode = 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender();
+  const row = $('#siRow'); row.style.display = off ? 'none' : ''; $('#siNext').style.display = off ? 'none' : ''; if (off) { si.kind = 'text'; return; }
+  const tok = ++si.tok; si.kind = 'text'; si.mode = 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender(); siMyRender();
   try {
     const c = await SI_A.ctx(it); if (tok !== si.tok) return;
     si.label = (c.label || '').replace(/\s+/g, ' ').trim().slice(0, 30);
     const mem = si.label ? siLoad() : {}, k = mem['k:' + si.label] || siGuess(c.all);
     si.kind = k === 'sign' || k === 'check' ? 'text' : k; si.mode = mem['m:' + si.label] || 'wrap';
-    siRender();
+    siRender(); siMyRender();
     if (k === 'sign') { const b = $('#siKinds [data-k="sign"]'); if (b) b.classList.add('primary'); }
   } catch (e) {}
 }
@@ -1108,7 +1123,83 @@ function siCtxFrom(runs, r, own) {                                              
   const left = runs.filter(t => t.x1 <= r.x + 2 && r.x - t.x1 <= 90 && cy >= t.y0 - 2 && cy <= t.y1 + 2).sort((a, b) => a.x - b.x);
   const above = runs.filter(t => { const [x] = ctr(t); return x >= r.x - 2 && x <= r.x + r.w + 2 && t.y1 <= r.y + 2 && r.y - t.y1 <= 30; }).sort((a, b) => b.y1 - a.y1);
   const label = left.length ? left[left.length - 1].str : above.length ? above[0].str : '';
-  return { label, all: [own || '', ...inside.map(t => t.str), ...left.map(t => t.str), ...above.slice(0, 2).map(t => t.str)].join(' ') };
+  return { label, all: [own || '', ...inside.map(t => t.str), ...(left.length ? left.map(t => t.str) : above.slice(0, 2).map(t => t.str))].join(' ') };      // 왼쪽 이름표가 있으면 그것을, 없을 때만 위쪽 머리글을 봄
+}
+/* ───── 숫자 자판 · Enter/Tab 으로 확정하고 다음 칸 · 내 정보 채우기 ───── */
+const SI_IM = { date: 'numeric', birth: 'numeric', rrn: 'numeric', phone: 'tel', money: 'numeric' };
+function siKeys() {                                                              // 숫자 종류는 숫자 자판, Enter = 다음 칸
+  const ta = $('#mtInput'), im = SI_IM[si.kind] || 'text';
+  ta.enterKeyHint = SI_IM[si.kind] ? 'next' : 'enter';
+  if (ta.inputMode !== im) { ta.inputMode = im; if (document.activeElement === ta) { const e = ta.selectionEnd; ta.blur(); ta.focus(); try { ta.setSelectionRange(e, e); } catch (x) {} } }
+}
+async function siNextEmpty(pi, r) {                                              // 지금 칸 오른쪽 → 아래 줄 순서로, 글자 없는 빈 칸 찾기
+  const [pw, ph] = SI_A.dims(pi); let probes = 0, cy = r.y + r.h / 2, x = r.x + r.w + 2;
+  const ok = c => c && c.w >= 14 && c.h >= 8 && c.w * c.h < pw * ph * .4;
+  for (let row = 0; row < 40 && cy < ph - 8; row++) {
+    let hops = 0, seen = 0, rb = cy + 6;
+    while (x < pw - 6 && hops < 16 && probes < 220) {
+      probes++; hops++;
+      const c = await SI_A.cellAt(pi, x, cy);
+      if (!ok(c)) { x += 30; continue; }
+      rb = seen++ ? Math.min(rb, c.y + c.h) : c.y + c.h;
+      if (c.x + c.w / 2 >= r.x - 3 && c.x + c.w / 2 <= r.x + r.w + 3 && c.y + c.h / 2 >= r.y - 3 && c.y + c.h / 2 <= r.y + r.h + 3) { x = c.x + c.w + 2; continue; }       // 지금 칸 자신은 건너뜀
+      if (!(await SI_A.hasText(pi, c)) && !SI_A.hasItem(pi, c)) return c;
+      x = c.x + c.w + 2;
+    }
+    cy = (seen ? rb : cy + 14) + 3; x = 4;
+  }
+  return null;
+}
+async function siGoNext(pi, r) {
+  try {
+    const c = await siNextEmpty(pi, r);
+    if (!c) { toast('다음에 입력할 빈 칸을 찾지 못했습니다. (마지막 칸입니다)'); return; }
+    SI_A.reveal(pi, c); await new Promise(k => setTimeout(k, 90)); await SI_A.openCell(pi, c);
+  } catch (e) { toast('다음 칸을 열지 못했습니다.'); }
+}
+function siConfirm(next) {
+  const it = SI_A.cur(), pi = it.page, r = SI_A.rect(it);
+  $('#mtOk').click(); if (next) setTimeout(() => siGoNext(pi, r), 170);
+}
+$('#mtInput').addEventListener('keydown', e => {                                 // Enter(텍스트 제외)·Tab = 적용하고 다음 칸, 비워 두고 Enter = 건너뛰기
+  if ($('#siRow').style.display === 'none' || e.isComposing) return;
+  if ((e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (si.kind !== 'text' || si.mode === 'fit')) || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); siConfirm(true); }
+});
+$('#siNext').onclick = () => siConfirm(true);
+
+const SI_MY_ALIAS = [['성명', /성\s*명|이\s*름|신청인|작성자|담당자|대표자|확인자|본인/, 'text'], ['생년월일', /생\s*년\s*월\s*일|생일/, 'birth'], ['휴대폰', /휴대|핸드폰|핸폰|모바일|H\.?\s?P|연락처/i, 'phone'], ['전화', /전화|T\s?E\s?L|연락처/i, 'phone'], ['이메일', /이메일|e-?mail|메일/i, 'text'], ['주소', /주\s*소|소재지|거주지/, 'text'], ['소속', /소\s*속|기\s*관|부\s*서|단\s*체|근무처/, 'text'], ['직위', /직\s*위|직\s*급|직\s*책/, 'text'], ['주민등록번호', /주민/, 'rrn']];
+const siEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const siMyLoad = () => { try { const a = JSON.parse(localStorage.getItem('sgpdf_myinfo') || 'null'); if (Array.isArray(a)) return a; } catch (e) {} return SI_MY_ALIAS.map(a => ({ name: a[0], value: '' })); };
+const siMyItems = () => siMyLoad().filter(x => (x.name || '').trim() && (x.value || '').trim());
+const siMyKind = name => (SI_MY_ALIAS.find(q => q[0] === name.replace(/\s+/g, '')) || [0, 0, 'text'])[2];
+function siMyMatch(label) {
+  const lab = (label || '').replace(/\s+/g, ''); if (!lab) return [];
+  const out = siMyItems().filter(x => { const nm = x.name.replace(/\s+/g, ''), a = SI_MY_ALIAS.find(q => q[0] === nm); return a ? (a[1].test(label) || a[1].test(lab)) : (nm && lab.includes(nm)); });
+  return out.sort((p, q) => (lab.includes(p.name.replace(/\s+/g, '')) ? 0 : 1) - (lab.includes(q.name.replace(/\s+/g, '')) ? 0 : 1));
+}
+function siMyRender() {
+  const m = siMyMatch(si.label), list = (m.length ? m : siMyItems()).slice(0, 6);
+  const box = $('#siMy');
+  box.innerHTML = list.map((x, i) => `<button class="btn${m.length ? ' primary' : ''}" data-i="${i}">${siEsc(x.name)} · ${siEsc(x.value.length > 14 ? x.value.slice(0, 14) + '…' : x.value)}</button>`).join('') + '<button class="btn" id="siMyEdit">⚙ 내 정보</button>';
+  box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+    const x = list[+b.dataset.i], k = siMyKind(x.name);
+    if (k !== 'text' && k !== si.kind) { si.kind = k; if (si.label) siSave('k:' + si.label, k); }
+    siRender(); siSet(x.value); siApply(false, true);
+  });
+  $('#siMyEdit').onclick = siMyEdit;
+}
+function siMyEdit() {
+  const rows = siMyLoad(), host = $('#myRows');
+  const draw = () => {
+    host.innerHTML = rows.map((x, i) => `<div style="display:flex;gap:6px;margin-bottom:6px"><input data-f="name" data-i="${i}" value="${siEsc(x.name)}" placeholder="항목" style="width:34%;font-size:1rem;padding:8px;border:1px solid #cbd5e1;border-radius:8px"><input data-f="value" data-i="${i}" value="${siEsc(x.value)}" placeholder="내용" style="flex:1;min-width:0;font-size:1rem;padding:8px;border:1px solid #cbd5e1;border-radius:8px"><button class="btn" data-del="${i}">✕</button></div>`).join('');
+    host.querySelectorAll('input').forEach(inp => inp.oninput = () => { rows[+inp.dataset.i][inp.dataset.f] = inp.value; });
+    host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { rows.splice(+b.dataset.del, 1); draw(); });
+  };
+  draw();
+  $('#myAdd').onclick = () => { rows.push({ name: '', value: '' }); draw(); };
+  $('#myClose').onclick = () => SI_A.closeDlg('#mMy');
+  $('#mySave').onclick = () => { try { localStorage.setItem('sgpdf_myinfo', JSON.stringify(rows.filter(x => x.name.trim() || x.value.trim()))); } catch (e) {} SI_A.closeDlg('#mMy'); siMyRender(); toast('내 정보를 저장했습니다.'); };
+  SI_A.openDlg('#mMy');
 }
 
 $('#mtInput').addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('#mtOk').click(); if (e.key === 'Escape') $('#mtCancel').click(); });
@@ -1374,7 +1465,7 @@ $('#msDown').onclick = async () => {
     const out = items.length ? await bake($('#msFlat').checked) : bytes;
     outName = baseName.replace(/_편집$/, '') + '_편집.pdf'; outBlob = new Blob([out], { type: 'application/pdf' });
   });
-  download(outBlob, outName); toast(`저장했습니다. ${outName} (${(outBlob.size / 1048576).toFixed(2)}MB)`); closeM('#mSave');
+  download(outBlob, outName); toast(`저장했습니다. ${outName} (${(outBlob.size / 1048576).toFixed(2)}MB)`); closeM('#mSave'); rcvForget();
 };
 if (navigator.canShare) $('#msShare').style.display = '';
 $('#msShare').onclick = async () => {
@@ -1602,6 +1693,33 @@ const idb = (() => {
   const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => res(r && r.result); t.onerror = t.onabort = () => rej(t.error); }); };
   return { get: k => tx('readonly', s => s.get(k)), put: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
 })();
+/* ───────── 작업 자동 복구 (브라우저 안 임시 저장: 저장하지 않고 닫혀도 이어서 편집) ───────── */
+const rcv = { items: null, bytes: null, src: null, b0: null, busy: false, has: false, warned: false };
+async function rcvSave() {
+  if (rcv.busy || !pdf || !bytes) return;
+  if (rcv.src !== origBytes) { rcv.src = origBytes; rcv.b0 = bytes; }           // 새 문서를 연 뒤 처음 보는 상태가 기준
+  if (!(items.length > 0 || bytes !== rcv.b0)) { if (rcv.has) { try { await idb.del('rec'); } catch (e) {} rcv.has = false; } return; }
+  if (items === rcv.items && bytes === rcv.bytes) return;
+  rcv.busy = true;
+  try { await idb.put('rec', { bytes, orig: origBytes, items, nextId, name: baseName, t: Date.now() }); rcv.items = items; rcv.bytes = bytes; rcv.has = true; }
+  catch (e) { if (!rcv.warned) { rcv.warned = true; toast('임시 저장 공간이 부족해 자동 복구를 쓸 수 없습니다. 작업 내용을 [저장]해 두세요.', 4200); } }
+  rcv.busy = false;
+}
+setInterval(rcvSave, 4000); document.addEventListener('visibilitychange', () => { if (document.hidden) rcvSave(); }); window.addEventListener('pagehide', rcvSave);
+async function rcvForget() { rcv.items = items; rcv.bytes = bytes; try { await idb.del('rec'); } catch (e) {} rcv.has = false; }
+async function rcvOffer() {
+  try {
+    const r = await idb.get('rec'); if (!r || !r.bytes) return;
+    if (!confirm(`저장하지 않고 닫힌 작업이 있습니다.\n\n파일: ${r.name}\n마지막 자동 저장: ${new Date(r.t).toLocaleString('ko-KR')}\n\n[확인] 이어서 편집   [취소] 지우기`)) { await idb.del('rec'); return; }
+    await busy(async () => {
+      bytes = new Uint8Array(r.bytes); origBytes = r.orig ? new Uint8Array(r.orig) : bytes.slice(); baseName = r.name || '문서';
+      items = r.items || []; undoS = []; redoS = []; nextId = Math.max(r.nextId || 1, ...items.map(i => i.id + 1), 1);
+      await loadPdf(); paintAll(); rcv.src = origBytes; rcv.b0 = {}; rcv.has = true;
+    });
+    toast('이전 작업을 복구했습니다.');
+  } catch (e) {}
+}
+rcvOffer();
 const FAV_MAX = 30;
 const favList = async () => { try { return (await idb.get('favs')) || []; } catch (e) { return []; } };
 const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
