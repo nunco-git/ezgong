@@ -166,6 +166,7 @@
   #siRow { margin: 2px 0 4px; } #siKinds { display: flex; flex-wrap: wrap; gap: 4px; } #siKinds .btn { padding: 5px 8px; font-size: .78rem; white-space: nowrap; }
   #siSub { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 5px; font-size: .78rem; color: #64748b; min-height: 0; } #siSub .btn { padding: 5px 9px; font-size: .78rem; } #dtRow { display: none !important; }
   #siMy { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; } #siMy .btn { padding: 4px 8px; font-size: .76rem; max-width: 100%; }
+  #mText { background: transparent; } #mText .sheet { box-shadow: 0 -6px 24px rgba(15,23,42,.28); }
 </style>
 </head>
 <body>
@@ -949,6 +950,7 @@ const SI_A = {
   fit: () => ({ avail: editLayout({ ...tCur, text: '' }).avail, size: tCur.sz || tCur.size }),
   setFit: (v, one) => { tCur.fit = v; tCur.one = one; if (v) tCur.sz = null; },
   measure: measureText,
+  pel: pi => pages[pi].pin,
   dims: pi => [pages[pi].pw, pages[pi].ph], rect: siRectM, openDlg: openModal, closeDlg: closeModal,
   async cellAt(pi, x, y) { const p = pages[pi]; try { return (await vectorCell(p, x, y)) || detectCell(p, x, y) || (await lightCell(p, x, y)); } catch (e) { return null; } },
   async hasText(pi, c) { const p = pages[pi]; if ((await pageText(p)).some(t => { const cx = t.x + t.w / 2, cy = (t.top + t.bottom) / 2; return cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h; })) return true; try { return !!inkBox(p, c); } catch (e) { return false; } },
@@ -1029,7 +1031,7 @@ function siRender() {
   else sub.innerHTML = '<span>' + hint + '</span>';
   sub.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = new Date(); d.setDate(d.getDate() + +b.dataset.d); siSet(siDateStr(d)); });
   sub.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { si.mode = b.dataset.m; if (si.label) siSave('m:' + si.label, si.mode); siRender(); });
-  siKeys();
+  siKeys(); clearTimeout(si.rt); si.rt = setTimeout(siRevealCur, 90);
   const pk = $('#siPick'); if (pk) { pk.onclick = () => { try { pk.showPicker(); } catch (e) {} }; pk.onchange = () => { const v = pk.value; if (!v) return; const [y, m, d] = v.split('-').map(Number); siSet(`${y}. ${m}. ${d}.`); pk.value = ''; }; }
 }
 function siPick(k) {
@@ -1041,7 +1043,7 @@ function siPick(k) {
 }
 async function siOpen(it, off) {
   const row = $('#siRow'); row.style.display = off ? 'none' : ''; $('#siNext').style.display = off ? 'none' : ''; if (off) { si.kind = 'text'; return; }
-  const tok = ++si.tok; si.kind = 'text'; si.mode = it.fit ? 'fit' : 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender(); siMyRender();
+  setTimeout(siRevealCur, 140); const tok = ++si.tok; si.kind = 'text'; si.mode = it.fit ? 'fit' : 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender(); siMyRender();
   try {
     const c = await SI_A.ctx(it); if (tok !== si.tok) return;
     si.label = (c.label || '').replace(/\s+/g, ' ').trim().slice(0, 30);
@@ -1056,6 +1058,19 @@ function siBeforeOk() {                                                         
   if (SI_A.canFit()) SI_A.setFit(si.kind === 'text' && si.mode === 'fit', si.kind !== 'text');       // 텍스트만 여러 줄 가능(칸에 맞추기=줄 간격까지 조절), 나머지 입력값은 한 줄로 칸에 맞춤
 }
 $('#mtInput').addEventListener('input', () => siApply());
+/* ───── 입력창은 아래에 두고, 입력할 칸은 입력창 위쪽 보이는 자리로 올려 보여 줌 ───── */
+function siRevealCur() {
+  const m = $('#mText'); if (getComputedStyle(m).display === 'none' || $('#siRow').style.display === 'none') return;
+  const it = SI_A.cur(); if (!it || it.page == null) return;
+  const h = Math.ceil(m.querySelector('.sheet').getBoundingClientRect().height);
+  $('#pages').style.paddingBottom = h + 'px';                                    // 쪽 맨 아래 칸도 올릴 수 있게 아래 여백을 늘림
+  const sc = $('#scroller'), pr = SI_A.pel(it.page).getBoundingClientRect(), s = sc.getBoundingClientRect(), k = pr.width / pages[it.page].pw, c = SI_A.rect(it);
+  const top = Math.max(s.top, 0) + 6, bot = Math.min(s.bottom, window.innerHeight - h) - 6, left = Math.max(s.left, 0) + 6, right = Math.min(s.right, window.innerWidth) - 6;
+  const cy = pr.top + (c.y + c.h / 2) * k, ch = c.h * k, cx = pr.left + (c.x + c.w / 2) * k, cw = c.w * k;
+  if (cy - ch / 2 < top || cy + ch / 2 > bot) sc.scrollTop += cy - (top + bot) / 2;
+  if (cx - cw / 2 < left || cx + cw / 2 > right) sc.scrollLeft += cx - (left + right) / 2;
+}
+new MutationObserver(() => { if (getComputedStyle($('#mText')).display === 'none') $('#pages').style.paddingBottom = ''; }).observe($('#mText'), { attributes: true, attributeFilter: ['style'] });
 function siCtxFrom(runs, r, own) {                                              // 칸 둘레 글자: 칸 안 · 왼쪽 이름표 · 위쪽 머리글
   const cy = r.y + r.h / 2, ctr = t => [(t.x + t.x1) / 2, (t.y0 + t.y1) / 2];
   const inside = runs.filter(t => { const [x, y] = ctr(t); return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; });
@@ -1073,10 +1088,10 @@ function siKeys() {                                                             
 }
 async function siNextEmpty(pi, r) {                                              // 지금 칸 오른쪽 → 아래 줄 순서로, 글자 없는 빈 칸 찾기
   const [pw, ph] = SI_A.dims(pi); let probes = 0, cy = r.y + r.h / 2, x = r.x + r.w + 2;
-  const ok = c => c && c.w >= 14 && c.h >= 8 && c.w * c.h < pw * ph * .4;
-  for (let row = 0; row < 40 && cy < ph - 8; row++) {
+  const ok = c => c && c.w >= 14 && c.h >= 8 && c.h <= 220 && c.w * c.h < pw * ph * .3;       // 표 사이 빈 공간 같은 큰 영역은 칸으로 보지 않음
+  for (let row = 0; row < 70 && cy < ph - 8; row++) {
     let hops = 0, seen = 0, rb = cy + 6;
-    while (x < pw - 6 && hops < 16 && probes < 220) {
+    while (x < pw - 6 && hops < 16 && probes < 420 && !(seen === 0 && hops > 6)) {
       probes++; hops++;
       const c = await SI_A.cellAt(pi, x, cy);
       if (!ok(c)) { x += 30; continue; }
@@ -1085,7 +1100,7 @@ async function siNextEmpty(pi, r) {                                             
       if (!(await SI_A.hasText(pi, c)) && !SI_A.hasItem(pi, c)) return c;
       x = c.x + c.w + 2;
     }
-    cy = (seen ? rb : cy + 14) + 3; x = 4;
+    cy = (seen ? rb : cy + 22) + 3; x = 4;
   }
   return null;
 }
@@ -1093,7 +1108,7 @@ async function siGoNext(pi, r) {
   try {
     const c = await siNextEmpty(pi, r);
     if (!c) { toast('다음에 입력할 빈 칸을 찾지 못했습니다. (마지막 칸입니다)'); return; }
-    SI_A.reveal(pi, c); await new Promise(k => setTimeout(k, 90)); await SI_A.openCell(pi, c);
+    await SI_A.openCell(pi, c);
   } catch (e) { toast('다음 칸을 열지 못했습니다.'); }
 }
 function siConfirm(next) {
