@@ -928,11 +928,24 @@ function telFmt(s) {
   if (/^0\d/.test(d)) { if (d.length >= 11) return d.replace(/^(\d{3})(\d{4})(\d{4}).*$/, '$1-$2-$3'); if (d.length === 10) return d.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3'); }
   return d;
 }
-const voiceMode = (t, m) => m === 'num' ? group3(numOnly(t)) : m === 'tel' ? telFmt(t) : m === 'rrn' ? rrnFmt(t) : m === 'addr' ? addrFmt(t) : m === 'word' ? t.replace(/\s+/g, ' ').trim() : voiceDate(speechNum(t)).replace(/\s*(?:물음표)/g, '?').replace(/\s*느낌표/g, '!');
+function voiceDigits(t) {                                            // '2026년 3월 5일'·'오늘'·'칠오 삼일이' → 숫자만 (입력 종류 모양은 siApply 가 맞춤)
+  const u = speechNum(t).replace(/([영공일이삼사오육칠팔구십백천]+)\s*(년|월|일)/g, (a, r, w) => korNum(r) + w), d = x => String(x).padStart(2, '0'), n = new Date();
+  let m = u.match(/(\d{4})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})/) || u.match(/(\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})/); if (m) return m[1] + d(m[2]) + d(m[3]);
+  if (/오늘/.test(u)) return String(n.getFullYear()) + d(n.getMonth() + 1) + d(n.getDate());
+  return numOnly(t, /[^0-9]/g);
+}
+function vmodeFor() {                                                // 위에서 고른 입력 종류에 맞춰 음성 변환 방식을 자동 선택
+  if ($('#siRow').style.display === 'none') return $('#mtMode').value;
+  const k = si.kind, lb = si.label || '';
+  if (k === 'phone') return 'tel'; if (k === 'rrn') return 'rrn'; if (k === 'money') return 'num'; if (k === 'date' || k === 'birth') return 'date';
+  return /주소|소재지/.test(lb) ? 'addr' : /내용|비고|사유|의견|특이/.test(lb) ? 'sent' : 'word';
+}
+const voiceMode = (t, m) => m === 'date' ? voiceDigits(t) : m === 'num' ? group3(numOnly(t)) : m === 'tel' ? telFmt(t) : m === 'rrn' ? rrnFmt(t) : m === 'addr' ? addrFmt(t) : m === 'word' ? t.replace(/\s+/g, ' ').trim() : voiceDate(speechNum(t)).replace(/\s*(?:물음표)/g, '?').replace(/\s*느낌표/g, '!');
 try { $('#mtMode').value = localStorage.getItem('sgpe_vmode') || 'sent'; } catch (e) {}
 $('#mtMode').onchange = () => { try { localStorage.setItem('sgpe_vmode', $('#mtMode').value); } catch (e) {} };
 $('#mtMic').onclick = () => {
   if (rec) return stopMic();
+  $('#mtMode').style.display = $('#siRow').style.display === 'none' ? '' : 'none';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return toast('이 브라우저는 음성 입력을 지원하지 않습니다. (크롬·엣지·사파리에서 사용하세요)' + micDiag(), 6000);
   const ta = $('#mtInput'), s0 = ta.selectionStart ?? ta.value.length, e0 = ta.selectionEnd ?? ta.value.length, pre = ta.value.slice(0, s0), post = ta.value.slice(e0);
@@ -950,9 +963,9 @@ $('#mtMic').onclick = () => {
     }
     const fin = fins.map(speechEnd).join(''), ft = fin.trim(), tt = speechEnd(tmp).trim();
     if (tt && ft && (tt === ft || ft.endsWith(tt))) tmp = '';
-    const sp = pre && !/\s$/.test(pre) ? ' ' : ''; const vm = $('#mtMode').value, spk = vm === 'sent' || vm === 'word' || vm === 'addr';
+    const sp = pre && !/\s$/.test(pre) ? ' ' : ''; const vm = vmodeFor(), spk = vm === 'sent' || vm === 'word' || vm === 'addr';
     const txt = vm === 'sent' ? [fins.map(t => sentPunct(speechEnd(t))).filter(Boolean).join(' '), tmp.trim()].filter(Boolean).join(' ') : vm === 'word' || vm === 'addr' ? [fins.map(t => speechEnd(t).trim()).filter(Boolean).join(' '), tmp.trim()].filter(Boolean).join(' ') : fin + tmp;
-    ta.value = pre + (spk ? sp : '') + voiceMode(txt, vm) + post;
+    ta.value = pre + (spk ? sp : '') + voiceMode(txt, vm) + post; if (vm !== 'sent' && vm !== 'word' && vm !== 'addr') siApply(false, false);
   };
   r.onerror = ev => { toast((ev.error === 'not-allowed' ? '마이크 사용이 허용되지 않았습니다. 주소창 옆 설정에서 마이크를 허용해 주세요.' : '음성 인식이 중단되었습니다. (' + ev.error + ')') + micDiag(), 7000); stopMic(); };
   r.onend = () => { if (rec === r) stopMic(); };
@@ -1104,7 +1117,7 @@ function siPick(k) {
   siRender();
 }
 async function siOpen(it, off) {
-  const row = $('#siRow'); row.style.display = off ? 'none' : ''; $('#siNext').style.display = off ? 'none' : ''; if (off) { si.kind = 'text'; return; }
+  const row = $('#siRow'); row.style.display = off ? 'none' : ''; $('#mtMode').style.display = off ? '' : 'none'; $('#siNext').style.display = off ? 'none' : ''; if (off) { si.kind = 'text'; return; }
   setTimeout(siRevealCur, 140); const tok = ++si.tok; si.manual = false; si.kind = 'text'; si.mode = it.fit ? 'fit' : 'wrap'; si.label = ''; si.last = $('#mtInput').value; siRender(); siMyRender();
   try {
     const c = await SI_A.ctx(it); if (tok !== si.tok) return;
