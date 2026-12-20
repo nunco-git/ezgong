@@ -92,7 +92,7 @@
   #tools button { flex: 1; min-width: 0; border: 0; background: none; padding: 2px 2px; border-radius: 9px; color: #475569; font-size: .66rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 0;
     transition: background .2s, transform .2s; }
   #tools button .i { font-size: 1.02rem; line-height: 1.2; }
-  #tools button.on { background: #dbeafe; color: #1864ab; }
+  #tools button.on { background: #dbeafe; color: #1864ab; } #tools button { white-space: nowrap; font-size: .62rem; padding: 2px 0; } #tools button .i { font-size: .98rem; }
   #tools button:active { transform: translateY(-1px); }
 
   /* 쪽 정리 */
@@ -213,6 +213,7 @@
 <div id="actbar"></div>
 <nav id="tools">
   <button id="bFind"><span class="i">🔍</span>찾기</button>
+  <button id="bGo2"><span class="i">🔢</span>이동</button>
   <button data-m="view" class="on"><span class="i">👆</span>보기</button>
   <button data-m="text"><span class="i">✏️</span>입력·수정</button>
   <button data-m="check"><span class="i">✔</span>체크</button>
@@ -544,6 +545,7 @@ function goPage(n) {
 }
 const zoomMin = v => { $('#zoom').classList.toggle('min', v); $('#zHide').textContent = v ? '◂' : '▸'; lsSet('sgpdf_zoom_min', v); };
 $('#zHide').onclick = () => zoomMin(!$('#zoom').classList.contains('min')); zoomMin(!!lsGet('sgpdf_zoom_min', false));
+$('#bGo2').onclick = () => $('#bGo').click();
 $('#bGo').onclick = () => { $('#mgInfo').textContent = '전체 ' + pages.length + '쪽 · 지금 ' + curPageNo() + '쪽'; $('#mgNum').value = ''; $('#mgNum').max = pages.length; $('#mgNum').placeholder = '쪽 번호'; openModal('#mGo'); setTimeout(() => $('#mgNum').focus(), 60); };
 const mgGo = () => { const v = $('#mgNum').value; if (!v) return toast('이동할 쪽 번호를 입력하세요.'); closeModal('#mGo'); goPage(v); };
 $('#mgOk').onclick = mgGo; $('#mgNum').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mgGo(); } });
