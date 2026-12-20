@@ -1233,7 +1233,7 @@ async function layoutHint(p, x, y, cell) {                   // 새로 입력할
   if (cell) {                                                // 표의 빈 칸: 칸 안쪽에 맞춤, 글자 크기는 둘레 글자를 따름
     cell = narrowCell(await pageText(p), cell, x, x, y);
     const ink = inkBox(p, cell);                              // 칸에 글자로 읽히지 않는 기존 내용이 있으면 그 뒤로 띄워서 입력
-    let size = Math.max(7, Math.min(14, near ? Math.min(near.size, cell.h * .62) : cell.h * .6)), tx = cell.x + 3, right = cell.x + cell.w - 3, by = cell.h < size * 2.4 ? cell.y + cell.h / 2 + size * .35 : cell.y + size * 1.3;
+    let size = near ? Math.max(6, Math.min(24, near.size)) : Math.max(7, Math.min(14, cell.h * .6)), tx = cell.x + 3, right = cell.x + cell.w - 3, by = cell.h < size * 2.4 ? cell.y + cell.h / 2 + size * .35 : cell.y + size * 1.3;
     if (ink) {
       const ih = ink.bottom - ink.top; if (ih > 4 && ih < 24) size = Math.max(7, Math.min(14, near ? Math.min(near.size, ih * 1.2) : ih * 1.2));
       const base = ink.bottom - Math.min(2, ih * .15);
@@ -1357,7 +1357,7 @@ async function startEdit(over) {
   const R = region, p = pages[R.page], its = await pageText(p), sel = await regionSel();
   if (!sel.length && over == null) over = '';                // 빈 영역이면 바로 새로 입력
   if (!sel.length && over != null) {                         // 글자가 없는 영역: 붙여넣은 글자를 새 글자로 넣음
-    const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, size = Math.max(6, Math.min(11, Math.round(reg.h * .65))); closeRegionKeepCell();
+    const reg = { x: R.x, y: R.y, w: R.w, h: R.h }, size = (n => n ? Math.max(6, Math.min(24, n.size)) : 11)(pickNear(segmentsOf(its), reg.x + reg.w / 2, reg.y + reg.h / 2, reg).near); closeRegionKeepCell();   // 칸 크기가 아니라 둘레 글자 크기
     const box = { l: reg.x + 1, r: reg.x + reg.w - 1, t: reg.y + 1, b: reg.y + reg.h - 1 };       // 끌어서 만든 입력상자도 칸처럼: 상자 안에서만, 가로·세로 가운데
     openText({ id: 0, page: R.page, type: 'edit', text: over, sz: null, isNew: true, cv: { x: reg.x, y: reg.y, w: 0, h: 0 }, tx: reg.x + 2, by: reg.y + size, size, pitch: size * 1.35, reg, bg: [255, 255, 255], lim: box, align: 'center', valign: 'middle' }); return;
   }
