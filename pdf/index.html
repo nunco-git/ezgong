@@ -641,12 +641,6 @@ function shiftItem(it, dx, dy) {                                   // 항목의 
   if (n.cell) n.cell = { ...n.cell, x: n.cell.x + dx, y: n.cell.y + dy };
   return n;
 }
-let nudgeAt = 0;
-function nudge(it, dx, dy) {
-  const p = pages[it.page], nx = Math.min(Math.max(0, it.x + dx), p.pw - it.w), ny = Math.min(Math.max(0, it.y + dy), p.ph - it.h);
-  if (performance.now() - nudgeAt > 900) pushUndo(); nudgeAt = performance.now();
-  const n = shiftItem(it, nx - it.x, ny - it.y); items = items.map(q => q === it ? n : q); renderLayer(it.page); updateBar();
-}
 function select(id) { selId = id; renderAllLayers(); updateBar(); }
 function updateBar() {
   const bar = $('#actbar');
@@ -670,14 +664,10 @@ function updateBar() {
   }
   const it = items.find(q => q.id === selId);
   if (!it) { bar.style.display = 'none'; return; }
-  bar.innerHTML = (movable(it) ? '<span class="nudge"><button class="btn" data-n="-1,0">◀</button><button class="btn" data-n="0,-1">▲</button><button class="btn" data-n="0,1">▼</button><button class="btn" data-n="1,0">▶</button></span>' : '') + (it.type === 'text' || it.type === 'edit' ? '<button class="btn" id="sEdit">✏️ 수정</button>' : '') + '<button class="btn red" id="sDel">🗑 삭제</button><button class="btn" id="sClose">닫기</button>';
+  bar.innerHTML = (it.type === 'text' || it.type === 'edit' ? '<button class="btn" id="sEdit">✏️ 수정</button>' : '') + '<button class="btn red" id="sDel">🗑 삭제</button><button class="btn" id="sClose">닫기</button>';
   bar.style.display = 'flex';
   $('#sDel').onclick = () => { pushUndo(); items = items.filter(q => q !== it); selId = null; renderAllLayers(); updateBar(); };
   $('#sClose').onclick = () => select(null);
-  bar.querySelectorAll('[data-n]').forEach(b => { const [dx, dy] = b.dataset.n.split(',').map(Number); let tm = null, cur = it;
-    const step = () => { const q = items.find(z => z.id === it.id); if (q) { nudge(q, dx * 1.5, dy * 1.5); } };
-    b.onpointerdown = e => { e.preventDefault(); step(); tm = setTimeout(function rp() { step(); tm = setTimeout(rp, 60); }, 450); };
-    const stop = () => { clearTimeout(tm); }; b.onpointerup = stop; b.onpointerleave = stop; b.onpointercancel = stop; });
   if (it.type === 'text' || it.type === 'edit') $('#sEdit').onclick = () => openText(it);
 }
 
@@ -846,8 +836,11 @@ async function onPageTap(p, ev) {
   if (mode === 'text' && cell && await cellEdit(p, cell, x, y)) return;       // 표의 칸: 글자가 있는 칸은 칸 전체 글자를 수정 영역으로
   if (mode === 'text') {
     const h = await layoutHint(p, x, y, cell);
-    if (!cell) {                                                       // 칸이 인식되지 않은 곳: 누른 자리에서 시작 (줄 맨 앞으로 보내지 않음)
-      const right = p.pw - 8; h.tx = Math.min(Math.max(4, x - 2), right - h.size * 4); h.right = right; h.by = y + h.size * .35; h.align = 'left'; h.valign = null;
+    if (!cell) {                                                       // 칸이 인식되지 않은 곳: 누른 자리에서 시작, 글자 크기는 둘레 기존 글자를 따름
+      const right = p.pw - 8, segs = segmentsOf(await pageText(p)); let near = null, nd = 1e9;
+      for (const q of segs) { const dx = x < q.x0 ? q.x0 - x : x > q.x1 ? x - q.x1 : 0, d = Math.abs(q.y - y) + dx * .3; if (d < nd) { nd = d; near = q; } }
+      if (near) h.size = Math.max(6, Math.min(24, near.size)); h.pitch = h.size * 1.35;
+      h.tx = Math.min(x, right - h.size * 3); h.right = right; h.by = y + h.size * .35; h.align = 'left'; h.valign = null;
       h.lim = { l: h.tx, r: right, b: p.ph - 8, t: h.by - h.size * 1.2 };
     }
     const reg = { x: h.tx, y: h.by - h.size, w: h.right - h.tx, h: h.size * 1.3 };
