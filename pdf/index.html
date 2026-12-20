@@ -383,7 +383,7 @@ async function openFile(f) {
     if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) data = await imageToPdf(data, f.type);
     baseName = f.name.replace(/\.[^.]+$/, '') || '문서';
     bytes = data; origBytes = data; items = []; undoStack = []; selId = null; region = null;
-    await loadPdf(); await importBm();
+    await loadPdf(); await importBm(); posRestore();
   });
 }
 async function imageToPdf(data, type) {
@@ -1728,6 +1728,26 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
   window.addEventListener('beforeunload', e => { if (items.length) { e.preventDefault(); e.returnValue = ''; } });
 })();
 
+/* ───────── 보던 위치 기억: 같은 파일을 다시 열거나 복구하면 마지막으로 보던 곳(배율·위치)으로 이동 ───────── */
+const pos = { until: 0 };
+const posKey = () => (baseName || '문서') + '|' + (origBytes ? origBytes.length : 0);
+const posLoad = () => { try { return JSON.parse(localStorage.getItem('sgpdf_pos') || '{}'); } catch (e) { return {}; } };
+function posSave() {
+  if (!pdf || !pages.length || Date.now() < pos.until) return;
+  try {
+    const sc = $('#scroller'), m = posLoad(), k = posKey(); delete m[k]; m[k] = { z: zoom, t: Math.round(sc.scrollTop), l: Math.round(sc.scrollLeft) };
+    const ks = Object.keys(m); while (ks.length > 60) delete m[ks.shift()];
+    localStorage.setItem('sgpdf_pos', JSON.stringify(m));
+  } catch (e) {}
+}
+$('#scroller').addEventListener('scroll', () => { clearTimeout(pos.tm); pos.tm = setTimeout(posSave, 700); }, { passive: true });
+window.addEventListener('pagehide', posSave); document.addEventListener('visibilitychange', () => { if (document.hidden) posSave(); });
+function posRestore() {
+  pos.until = Date.now() + 1500;                                              // 문서를 불러오며 맨 위로 가는 움직임이 저장본을 덮어쓰지 않게
+  const m = posLoad()[posKey()]; if (!m || (m.t < 40 && m.z === 1)) return false;
+  zoom = m.z || 1; layout(); renderAllLayers(); scheduleRerender();
+  const sc = $('#scroller'); sc.scrollTop = m.t; sc.scrollLeft = m.l; toast('이전에 보던 위치로 이동했습니다.'); return true;
+}
 /* ───────── 작업 자동 저장·이어서 편집 (폰 안 임시 저장소 IndexedDB) ───────── */
 const idb = (() => {
   let db = null;
