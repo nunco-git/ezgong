@@ -166,7 +166,7 @@
   #siRow { margin: 2px 0 4px; } #siKinds { display: flex; flex-wrap: wrap; gap: 4px; } #siKinds .btn { padding: 5px 8px; font-size: .78rem; white-space: nowrap; }
   #siSub { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 5px; font-size: .78rem; color: #64748b; min-height: 0; } #siSub .btn { padding: 5px 9px; font-size: .78rem; } #dtRow { display: none !important; }
   #siMy { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; } #siMy .btn { padding: 4px 8px; font-size: .76rem; max-width: 100%; }
-  #mText { background: transparent; } #mText .sheet { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); max-height: 44vh; } #mText .sheet h2 { font-size: .85rem; margin: 0 0 4px; color: #475569; }
+  #mText { background: transparent; pointer-events: none; } #mText .sheet { pointer-events: auto; } #mText .sheet { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); max-height: 44vh; } #mText .sheet h2 { font-size: .85rem; margin: 0 0 4px; color: #475569; }
   #mText textarea { padding: 7px 10px; font-size: 1rem; } #mText #siKinds { flex-wrap: nowrap; gap: 3px; } #mText #siKinds .btn { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 4px 1px; font-size: .84rem; line-height: 1.1; display: flex; align-items: center; justify-content: center; text-align: center; } #siKinds .l2 { font-size: .64rem; line-height: 1.05; display: inline-block; }
   #mText:not(.more) #szalRow { display: none !important; } #mText .opts { margin: 4px 0; } #mText .row { margin-top: 6px; flex-wrap: nowrap; gap: 5px; } #mText .row .btn { min-width: 0; padding: 10px 6px; font-size: .88rem; white-space: nowrap; } #mText .row #mtMore { flex: 0 0 auto; padding: 10px 12px; } #mText .row #mtOk { flex: 1.6; }
   #mText #siSub, #mText #siMy { flex-wrap: nowrap; overflow-x: auto; margin-top: 3px; } #mText #siSub > *, #mText #siMy > * { flex: 0 0 auto; white-space: nowrap; } #mText #siRow { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; } #mText #siKinds { width: 100%; } #mText #siSub span, #mText #siSub > :not(.btn) { display: none; } #mText #siSub, #mText #siMy { margin-top: 0; width: auto; }
@@ -230,10 +230,10 @@
 <div class="modal" id="mText"><div class="sheet">
   <h2 id="mtTitle">이 칸에 입력</h2>
   <div id="siRow"><div id="siKinds"></div><div id="siSub"></div></div>
-  <div class="opts"><button class="btn" id="mtMic" style="padding:8px 10px;white-space:nowrap">🎤 음성입력</button><button class="btn" id="mtClr" style="padding:8px 10px;display:none;white-space:nowrap" aria-pressed="false">☐ 내용삭제 후 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span></div>
+  <div class="opts"><button class="btn" id="mtMic" style="padding:8px 10px;white-space:nowrap">🎤 음성입력</button><button class="btn" id="mtClr" style="padding:8px 10px;display:none;white-space:nowrap" aria-pressed="false">☐ 내용삭제 후 입력</button><span id="mtMicSt" style="color:#dc2626;font-weight:700"></span><span style="display:inline-flex;align-items:center;gap:4px"><span>크기</span><span class="seg"><button id="szM">A−</button><button id="szA" class="on">자동</button><button id="szP">A＋</button></span><span id="szV"></span></span></div>
   <div id="dtRow" style="display:none"><div class="opts" style="flex-wrap:nowrap;gap:5px"><button class="btn" id="dtBtn" style="padding:8px 9px;white-space:nowrap">📅 오늘날짜</button><select id="dtFmt" style="padding:8px 4px;border-radius:8px;border:1px solid #cbd5e1;font-size:.78rem;min-width:0;flex:1 1 auto;max-width:150px"><option value="dot">2026. 12. 13.</option><option value="kor">2026년 12월 13일</option><option value="dash">2026-12-13</option><option value="yr">2026 (연도)</option><option value="md">12월 13일</option></select><label class="btn" style="padding:8px 9px;position:relative;cursor:pointer;white-space:nowrap">🗓 달력입력<input type="date" id="dtPick" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer"></label></div></div>
   <textarea id="mtInput" rows="2" placeholder="입력할 내용" autocomplete="off"></textarea>
-  <div class="opts" id="szalRow" style="gap:4px 8px"><span id="alRow" style="display:inline-flex;align-items:center;gap:4px"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span></span><span style="display:inline-flex;align-items:center;gap:4px"><span>글자 크기</span><span class="seg"><button id="szM">A−</button><button id="szA" class="on">자동</button><button id="szP">A＋</button></span><span id="szV"></span></span></div>
+  <div class="opts" id="szalRow" style="gap:4px 8px"><span id="alRow" style="display:inline-flex;align-items:center;gap:4px"><span>정렬</span><span class="seg" id="alSeg"><button data-a="left">왼쪽</button><button data-a="center">가운데</button><button data-a="right">오른쪽</button></span></span></div>
   <div class="row"><button class="btn" id="mtMore" title="음성입력·정렬·글자 크기">⚙</button><button class="btn red" id="mtDel">삭제</button><button class="btn" id="mtCancel">취소</button><button class="btn" id="siNext" title="확인하고 바로 다음 빈 칸으로 (Enter·Tab 도 같음)">다음 칸 ▶</button><button class="btn primary" id="mtOk">확인</button></div>
 </div></div>
 
@@ -808,6 +808,7 @@ function flash(p, r) {
 
 /* ───────── 쪽 누르기 ───────── */
 async function onPageTap(p, ev) {
+  if ($('#mText').style.display === 'flex') return;                 // 입력창이 열린 동안 쪽을 눌러도 입력 중인 칸이 바뀌지 않게 (밀어서 이동만)
   if (ev.target.closest('.ov, .region') || performance.now() - lastOvTap < 450) return;
   const r = p.pin.getBoundingClientRect();
   const x = (ev.clientX - r.left) / r.width * p.pw, y = (ev.clientY - r.top) / r.height * p.ph;
@@ -1231,7 +1232,7 @@ async function layoutHint(p, x, y, cell) {                   // 새로 입력할
   if (cell) {                                                // 표의 빈 칸: 칸 안쪽에 맞춤, 글자 크기는 둘레 글자를 따름
     cell = narrowCell(await pageText(p), cell, x, x, y);
     const ink = inkBox(p, cell);                              // 칸에 글자로 읽히지 않는 기존 내용이 있으면 그 뒤로 띄워서 입력
-    let size = Math.max(7, Math.min(14, near ? near.size : cell.h * .6)), tx = cell.x + 3, right = cell.x + cell.w - 3, by = cell.h < size * 2.4 ? cell.y + cell.h / 2 + size * .35 : cell.y + size * 1.3;
+    let size = Math.max(7, Math.min(14, near ? Math.min(near.size, cell.h * .62) : cell.h * .6)), tx = cell.x + 3, right = cell.x + cell.w - 3, by = cell.h < size * 2.4 ? cell.y + cell.h / 2 + size * .35 : cell.y + size * 1.3;
     if (ink) {
       const ih = ink.bottom - ink.top; if (ih > 4 && ih < 24) size = Math.max(7, Math.min(14, ih * 1.2));
       const base = ink.bottom - Math.min(2, ih * .15);
