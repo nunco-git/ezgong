@@ -58,10 +58,11 @@ const dlg=$('#pop');
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const sp=(t,l)=>'<button type="button" class="say" data-say="'+esc(t)+'">🔊 '+l+'</button>';
 function speak(t){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}
-const KIND=['지명','음식·기념품','단어','단어'];
+const KIND=['지명','음식·기념품','단어','단어','간판','회사·상표'];
 function open_(i){const [j,k,h,on,kun]=D[i];
  const all=(window.EXL||[]).filter(e=>e[1].includes(j));
- const names=all.filter(e=>e[0]<2).slice(0,4),words=all.filter(e=>e[0]>=2).slice(0,Math.max(3,6-names.length));
+ const top=n=>all.filter(e=>n.includes(e[0]));
+ const names=top([0,1]).slice(0,4).concat(top([4]).slice(0,2),top([5]).slice(0,2)),words=top([2,3]).slice(0,Math.max(3,6-names.length));
  const ex=names.concat(words);
  $('#popb').innerHTML='<div class="ph"><b class="jp" lang="ja">'+j+'</b>'+(k?'<b class="kr">'+k+'</b>':'')+'<span>'+h+'</span></div>'+
   '<p class="jp" lang="ja">음 '+(on||'-')+'<br>훈 '+(kun||'-')+'</p>'+
