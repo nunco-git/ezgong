@@ -65,7 +65,7 @@ function open_(i){const [j,k,h,on,kun]=D[i];
  const ex=names.concat(words);
  $('#popb').innerHTML='<div class="ph"><b class="jp" lang="ja">'+j+'</b>'+(k?'<b class="kr">'+k+'</b>':'')+'<span>'+h+'</span></div>'+
   '<p class="jp" lang="ja">음 '+(on||'-')+'<br>훈 '+(kun||'-')+'</p>'+
-  (ex.length?ex.map(([t,w,r,ja,ko])=>'<div class="ex"><small>'+KIND[t]+'</small><div class="jp w" lang="ja">'+w+' <span>'+r+'</span></div><div class="jp" lang="ja">'+ja.split(j).join('<mark>'+j+'</mark>')+'</div><div class="k">'+ko+'</div>'+sp(r,'단어')+sp(ja,'문장')+'</div>').join(''):'<p class="k">이 글자의 예문은 아직 준비 중입니다.</p>');
+  (ex.length?ex.map(([t,w,r,ja,ko,say])=>'<div class="ex"><small>'+KIND[t]+'</small><div class="jp w" lang="ja">'+w+' <span>'+r+'</span></div><div class="jp" lang="ja">'+ja.split(j).join('<mark>'+j+'</mark>')+'</div><div class="k">'+ko+'</div>'+sp(r,'단어')+sp(say||ja,'문장')+'</div>').join(''):'<p class="k">이 글자의 예문은 아직 준비 중입니다.</p>');
  dlg.showModal();dlg.scrollTop=0;history.pushState({pop:1},'')}
 list.addEventListener('click',e=>{const b=e.target.closest('.r');if(b)open_(b.dataset.i)});
 dlg.addEventListener('click',e=>{const s=e.target.closest('[data-say]');if(s)speak(s.dataset.say);else if(e.target===dlg||e.target.closest('#x'))history.back()});
