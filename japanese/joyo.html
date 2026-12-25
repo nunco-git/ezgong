@@ -8,7 +8,7 @@
 *{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#1e293b;font-family:"Pretendard Variable",Pretendard,sans-serif;animation:in .4s}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 .wrap{max-width:760px;margin:0 auto;padding:16px}h1{font-family:Jua,sans-serif;font-size:1.8rem;font-weight:400;margin:4px 0}
-a.back{font-size:14px;color:#b83280;text-decoration:none}p.note{font-size:13px;color:#64748b;margin:4px 0 10px}
+.nav{display:flex;gap:8px;margin-bottom:8px}a.back,#top{font:700 14px inherit;font-family:inherit;color:#fff;background:#b83280;border:0;border-radius:999px;padding:9px 14px;text-decoration:none}#top{margin-left:auto;background:#64748b}p.note{font-size:13px;color:#64748b;margin:4px 0 10px}
 .bar{position:sticky;top:0;background:#f8fafc;padding:8px 0;z-index:1}
 input,select{font:inherit;font-size:16px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
 input{width:100%}.f{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}#n{font-size:13px;color:#64748b;margin-left:auto}
@@ -21,10 +21,9 @@ input{width:100%}.f{display:flex;gap:6px;margin-top:6px;align-items:center;flex-
 .s{display:inline-block;font-size:12px;background:#fce7f3;color:#9d174d;border-radius:6px;padding:0 6px}
 </style></head>
 <body><div class="wrap">
-<a class="back" href="./">← 일본어 꼬리잡기</a>
 <h1>상용한자 한일 비교</h1>
 <p class="note">일본 상용한자 2,136자. 일본 글자 / 한국 글자(모양이 다를 때), 한국 훈·음, 일본 음독·훈독. 누르면 일본어 발음이 나옵니다. 훈·음과 발음 비교는 사전 데이터로 자동 정리한 것이라 틀린 곳이 있을 수 있습니다.</p>
-<div class="bar"><input id="q" type="search" placeholder="한자, 한국 음(예: 학), 뜻, かな 검색">
+<div class="bar"><div class="nav"><a class="back" href="./#kana">← 일본어 꼬리잡기 처음으로</a><button id="top" type="button">↑ 맨 위</button></div><input id="q" type="search" placeholder="한자, 한국 음(예: 학), 뜻, かな 검색">
 <div class="f"><select id="g"><option value="0">전체 학년</option><option value="1">초1</option><option value="2">초2</option><option value="3">초3</option><option value="4">초4</option><option value="5">초5</option><option value="6">초6</option><option value="7">중·고</option></select>
 <select id="m"><option value="">모두</option><option value="same">발음 같은 음독</option><option value="diff">글자 모양 다름</option></select><span id="n"></span></div></div>
 <div id="list"></div></div>
@@ -38,6 +37,7 @@ function run(){const q=$('#q').value.trim(),g=+$('#g').value,m=$('#m').value;let
   if(ok&&q){ok=q===j||(k&&k.includes(q))||(/^[가-힣]$/.test(q)?h.split(', ').some(x=>x.split(' ').pop()===q):h.includes(q)||on.includes(q)||kun.replace(/[()]/g,'').includes(q))}
   els[i].hidden=!ok;els[i].style.display=ok?'':'none';if(ok)n++});
  $('#n').textContent=n.toLocaleString()+'자'}
+$('#top').addEventListener('click',()=>window.scrollTo({top:0}));
 ['input','change'].forEach(e=>$('.bar').addEventListener(e,run));run();
 list.addEventListener('click',e=>{const b=e.target.closest('.r');if(!b||!window.speechSynthesis)return;const d=D[b.dataset.i];const t=(d[3].split('・')[0]||'')+'、'+(d[4].split('・')[0]||'').replace(/[()]/g,'');const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)});
 </script></body></html>
