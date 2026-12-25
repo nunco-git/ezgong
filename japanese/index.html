@@ -404,6 +404,7 @@ tr:last-child td{border-bottom:0}
       <button class="tab" role="tab" data-view="kanji">한자 읽기</button>
       <button class="tab" role="tab" data-view="compare">한중일 비교</button>
       <button class="tab" role="tab" data-view="city">지명·음식 한자</button>
+      <a class="tab" href="joyo.html" style="text-decoration:none;color:inherit">상용한자 한일 비교</a>
     </div></div>
     <div class="navg"><span class="gl">꼬리잡기</span><div class="tabs" role="tablist">
       <button class="tab" role="tab" data-view="explore">꼬리 탐험</button>
@@ -3023,11 +3024,11 @@ const VIEWS=['kana','kanji','compare','city','explore','quiz','shiritori','list'
 function saved(){try{return localStorage.getItem('kanada.view')}catch(e){return null}}
 function show(v){if(!VIEWS.includes(v))v=saved();if(!VIEWS.includes(v))v='kana';
   VIEWS.forEach(x=>{document.getElementById('v-'+x).hidden=x!==v});
-  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.view===v));
+  document.querySelectorAll('.tab[data-view]').forEach(t=>t.setAttribute('aria-selected',t.dataset.view===v));
   document.getElementById('rangeBox').hidden=!RANGED.includes(v);
   try{localStorage.setItem('kanada.view',v)}catch(e){}
   if(window.KK)window.KK.onShow(v)}
-document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{const v=t.dataset.view;if(location.hash!=='#'+v)location.hash=v;else show(v);window.scrollTo({top:0})}));
+document.querySelectorAll('.tab[data-view]').forEach(t=>t.addEventListener('click',()=>{const v=t.dataset.view;if(location.hash!=='#'+v)location.hash=v;else show(v);window.scrollTo({top:0})}));
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 show(location.hash.slice(1));
 })();
