@@ -26,7 +26,7 @@ dialog{width:min(92vw,560px);max-height:85dvh;border:0;border-radius:16px;paddin
 .ex{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:8px;line-height:1.6}.ex small{color:#b83280}.ex .w{font-size:20px}.ex .w span{font-size:13px;color:#64748b}.k{color:#475569;font-size:14px}mark{background:#fce7f3;color:inherit}
 .say{font:inherit;font-size:13px;border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:4px 10px;margin:6px 6px 0 0}
 .p{color:#b83280;font-size:13px}
-</style></head>
+details{margin-top:6px}summary{cursor:pointer;padding:6px 0}details p{line-height:1.7;margin:4px 0;word-break:keep-all}</style></head>
 <body><div class="wrap">
 <h1>상용한자 한일 비교</h1>
 <p class="note">일본 상용한자 2,136자. 일본 글자 / 한국 글자(모양이 다를 때), 한국 훈·음, 일본 음독·훈독. 누르면 예문 창이 열립니다. 한글 발음은 실제 소리에 가깝게 적었고 ー는 길게 내라는 표시입니다. 훈·음과 발음 비교는 사전 데이터로 자동 정리한 것이라 틀린 곳이 있을 수 있습니다.</p>
@@ -35,7 +35,7 @@ dialog{width:min(92vw,560px);max-height:85dvh;border:0;border-radius:16px;paddin
 <select id="m"><option value="">모두</option><option value="same">발음 같은 음독</option><option value="diff">글자 모양 다름</option></select><span id="n"></span></div></div>
 <div id="list"></div></div>
 <dialog id="pop"><button type="button" id="x">닫기 ✕</button><div id="popb"></div></dialog>
-<script src="joyo-ex.js"></script>
+<script src="joyo-ex.js"></script><script src="stories.js"></script>
 <script>
 const PT={"あ":"아","い":"이","う":"우","え":"에","お":"오","か":"카","き":"키","く":"쿠","け":"케","こ":"코","が":"가","ぎ":"기","ぐ":"구","げ":"게","ご":"고","さ":"사","し":"시","す":"스","せ":"세","そ":"소","ざ":"자","じ":"지","ず":"즈","ぜ":"제","ぞ":"조","た":"타","ち":"치","つ":"츠","て":"테","と":"토","だ":"다","ぢ":"지","づ":"즈","で":"데","ど":"도","な":"나","に":"니","ぬ":"누","ね":"네","の":"노","は":"하","ひ":"히","ふ":"후","へ":"헤","ほ":"호","ば":"바","び":"비","ぶ":"부","べ":"베","ぼ":"보","ぱ":"파","ぴ":"피","ぷ":"푸","ぺ":"페","ぽ":"포","ま":"마","み":"미","む":"무","め":"메","も":"모","や":"야","ゆ":"유","よ":"요","ら":"라","り":"리","る":"루","れ":"레","ろ":"로","わ":"와","を":"오","きゃ":"캬","きゅ":"큐","きょ":"쿄","ぎゃ":"갸","ぎゅ":"규","ぎょ":"교","しゃ":"샤","しゅ":"슈","しょ":"쇼","じゃ":"자","じゅ":"주","じょ":"조","ちゃ":"차","ちゅ":"추","ちょ":"초","にゃ":"냐","にゅ":"뉴","にょ":"뇨","ひゃ":"햐","ひゅ":"휴","ひょ":"효","びゃ":"뱌","びゅ":"뷰","びょ":"뵤","ぴゃ":"퍄","ぴゅ":"퓨","ぴょ":"표","みゃ":"먀","みゅ":"뮤","みょ":"묘","りゃ":"랴","りゅ":"류","りょ":"료","ふぁ":"파","ふぃ":"피","ふぇ":"페","ふぉ":"포","てぃ":"티","でぃ":"디","しぇ":"셰","じぇ":"제","ちぇ":"체"};
 function pr(s,w){const V=/\(う\)$/.test(s)||(!!w&&/[一-鿿々].*う$/.test(w));s=s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[()-]/g,'').replace(/のう(え|ごく)/g,'の|う$1').replace(/まるのうち/g,'まるの|うち').replace(/みいなり/g,'み|いなり').replace(/のおう/g,'の|おう').replace(/きみのなは/g,'きみのなわ').replace(/はなはさく/g,'はなわさく');let o='',i=0;
@@ -67,6 +67,10 @@ const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')
 const sp=(t,l)=>'<button type="button" class="say" data-say="'+esc(t)+'">🔊 '+l+'</button>';
 function speak(t){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}
 const KIND=['지명','음식·기념품','단어','단어','간판','회사·상표','성씨','인물','작품·노래'];
+const findSt=(n,m,town)=>{const S=window.STV||{},o=[];if(m==='sur'){if(S['성:'+n])o.push(['',S['성:'+n]]);return o}
+  if(m==='ward'&&S[town+':'+n])return [['',S[town+':'+n]]];if(S[n])o.push(['',S[n]]);
+  if(m!=='ward')Object.keys(S).forEach(k=>{const i=k.indexOf(':');if(i>0&&k.slice(i+1)===n&&!k.startsWith('성:'))o.push([k.slice(0,i)+' '+n+'구',S[k]])});return o};
+const stH=(t,w)=>{if([2,3].includes(t))return '';const s=findSt(w,t===6?'sur':'');return s.length?'<details><summary>유래와 이야기</summary>'+s.map(([l,x])=>'<p>'+(l?'<b>'+l+'</b> · ':'')+x+'</p>').join('')+'</details>':''};
 function open_(i){const [j,k,h,on,kun]=D[i];
  const all=(window.EXL||[]).filter(e=>e[1].includes(j));
  const top=n=>all.filter(e=>n.includes(e[0]));
@@ -74,7 +78,7 @@ function open_(i){const [j,k,h,on,kun]=D[i];
  const ex=names.concat(words);
  $('#popb').innerHTML='<div class="ph"><b class="jp" lang="ja">'+j+'</b>'+(k?'<b class="kr">'+k+'</b>':'')+'<span>'+h+'</span></div>'+
   '<p>음 '+(on?on+' <span class="p">'+prl(on)+'</span>':'-')+'<br>훈 '+(kun?kun+' <span class="p">'+prl(kun)+'</span>':'-')+'</p>'+
-  (ex.length?ex.map(([t,w,r,ja,ko,say])=>'<div class="ex"><small>'+KIND[t]+'</small><div class="jp w" lang="ja">'+w+' <span>'+r+' · '+pr(r,w)+'</span></div><div class="jp" lang="ja">'+ja.split(j).join('<mark>'+j+'</mark>')+'</div><div class="k">'+ko+'</div>'+sp(r,'단어')+sp(say||ja,'문장')+'</div>').join(''):'<p class="k">이 글자의 예문은 아직 준비 중입니다.</p>');
+  (ex.length?ex.map(([t,w,r,ja,ko,say])=>'<div class="ex"><small>'+KIND[t]+'</small><div class="jp w" lang="ja">'+w+' <span>'+r+' · '+pr(r,w)+'</span></div><div class="jp" lang="ja">'+ja.split(j).join('<mark>'+j+'</mark>')+'</div><div class="k">'+ko+'</div>'+sp(r,'단어')+sp(say||ja,'문장')+stH(t,w)+'</div>').join(''):'<p class="k">이 글자의 예문은 아직 준비 중입니다.</p>');
  dlg.showModal();dlg.scrollTop=0;history.pushState({pop:1},'')}
 list.addEventListener('click',e=>{const b=e.target.closest('.r');if(b)open_(b.dataset.i)});
 dlg.addEventListener('click',e=>{const s=e.target.closest('[data-say]');if(s)speak(s.dataset.say);else if(e.target===dlg||e.target.closest('#x'))history.back()});

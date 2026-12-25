@@ -385,6 +385,7 @@ tr:last-child td{border-bottom:0}
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}.sgbar{display:flex;gap:14px;padding-top:14px;font-size:13px}.sgbar a{color:var(--muted);text-decoration:none}.sgbar a:hover{color:var(--fuji)}</style>
 <!--pwa--><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#b83280"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="일본어"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script>if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})</script><!--/pwa--><style>.ctbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.ctbar[hidden]{display:none}#ctMode{flex-wrap:wrap;max-width:100%}.ctsum,.ctfq{flex-basis:100%;margin:0}.ctsum{font-size:13px;color:var(--muted)}.ctfq{font-size:14px;margin-top:6px}.ctfq small{font-weight:400;color:var(--muted)}#ctKeys{max-height:36vh;max-height:36dvh;overflow-y:auto;overscroll-behavior:contain;align-content:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px;scroll-margin-top:8px}#ctBody.split{height:52vh;height:52dvh;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px;padding:10px}.ctbar .chip{font-size:17px}.ctbar .chip small{font-size:11px;opacity:.7}.ctbar .chip[aria-pressed="true"]{background:var(--fuji);border-color:var(--fuji);color:var(--sheet)}
 .cthead{display:flex;gap:14px;align-items:center;margin-bottom:12px}.cthead .big{font-size:56px;line-height:1.1}.ctrd{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-size:18px}.ctrd small{font-size:12px;color:var(--muted)}
+#stPop{width:min(520px,92vw);max-height:82vh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--sheet);color:var(--ink);padding:14px 16px 20px}#stPop::backdrop{background:rgba(0,0,0,.45)}#stX{float:right;position:sticky;top:0}#stBody p{line-height:1.7;margin:8px 0;word-break:keep-all;overflow-wrap:anywhere}#stBody h4{margin:16px 0 4px;font-size:14px;color:var(--muted)}.sth{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;clear:both}.sth .big{font-size:34px;line-height:1.25}.stm{font-weight:600}.stg{display:flex;flex-wrap:wrap;gap:6px}.stg span{border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:14px}
 .ctgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.ctc{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--sheet);color:inherit;border:1px solid var(--line);border-radius:8px;padding:10px 6px}.ctc .n{font-size:26px}.ctc .y{font-size:13px;color:var(--muted)}.ctc .ko{font-weight:700}.ctc .pf{font-size:11px;color:var(--muted)}.ctc mark{background:transparent;color:var(--fuji);font-weight:700}
 .ctc .n{max-width:100%;overflow-wrap:anywhere;text-align:center}.ctc .bz{font-size:13px;text-align:center}.ctc .bzk{font-size:12px;opacity:.7;text-align:center}.cth3{margin:16px 0 8px;font-size:15px}.ctq{text-align:center}.ctq .big{font-size:52px}.ctopts{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:420px;margin:0 auto 10px}</style>
 </head>
@@ -644,6 +645,7 @@ tr:last-child td{border-bottom:0}
   </div>
 </section>
 
+<dialog id="stPop" aria-label="유래와 이야기"><button type="button" class="btn ghost" id="stX">닫기 ✕</button><div id="stBody"></div></dialog>
 <div class="modal" id="pop" hidden role="dialog" aria-modal="true" aria-label="단어 자세히 보기"><div class="scrim" data-close></div><div class="sheet" id="popSheet"></div></div>
 
 <footer>JLPT는 2010년 개정 이후 공식 어휘 목록을 공개하지 않아, 급수는 널리 쓰이는 학습용 목록을 기준으로 정했습니다. 중국어는 표준어(간체자) 기준이며, 소리는 브라우저의 일본어·중국어 음성으로 재생됩니다. 외운 단어와 기록은 이 브라우저에만 저장됩니다.</footer>
@@ -3522,6 +3524,9 @@ const HJ={};`山:메 산|松:소나무 송|福:복 복|岡:산등성이 강|川:
 const AREA={h:'홋카이도',t:'도호쿠',k:'간토',c:'주부',s:'간사이',g:'주고쿠',o:'시코쿠',q:'규슈·오키나와'};
 const BY={};ALL.forEach(c=>[...new Set(c.n)].forEach(k=>(BY[k]=BY[k]||[]).push(c)));
 const KEYS=Object.keys(BY).filter(k=>/[一-鿿]/.test(k)).sort((a,b)=>BY[b].length-BY[a].length);
+const findSt=(n,m,town)=>{const S=window.STV||{},o=[];if(m==='sur'){if(S['성:'+n])o.push(['',S['성:'+n]]);return o}
+  if(m==='ward'&&S[town+':'+n])return [['',S[town+':'+n]]];if(S[n])o.push(['',S[n]]);
+  if(m!=='ward')Object.keys(S).forEach(k=>{const i=k.indexOf(':');if(i>0&&k.slice(i+1)===n&&!k.startsWith('성:'))o.push([k.slice(0,i)+' '+n+'구',S[k]])});return o};
 let mode='kanji',cur=KEYS[0],q=null,ok=0,no=0;
 const mark=(c,k)=>[...c.n].map(x=>x===k?'<mark>'+x+'</mark>':x).join('');
 const card=(c,k)=>'<button class="ctc" data-say="'+c.kana+'" aria-label="'+c.n+' '+c.ko+' 듣기"><span class="n jp">'+mark(c,k)+'</span><span class="y jp">'+c.kana+'</span><span class="ko">'+c.ko+'</span><span class="pf">'+c.pf+'</span></button>';
@@ -3544,7 +3549,24 @@ function draw(){const keys=$('#ctKeys'),body=$('#ctBody');keys.hidden=mode!=='ka
   else ask()}
 function ask(){const c=ALL[Math.random()*ALL.length|0],o=new Set([c]);while(o.size<4){const x=ALL[Math.random()*ALL.length|0];if([...o].every(y=>y.ko!==x.ko))o.add(x)}q={c,done:false,opts:[...o].sort(()=>Math.random()-.5)};
   $('#ctBody').innerHTML='<div class="ctq"><div class="big jp">'+c.n+'</div><p class="muted">어떻게 읽을까요? · 맞춤 '+ok+' 틀림 '+no+'</p><div class="ctopts">'+q.opts.map((x,i)=>'<button class="opt" data-i="'+i+'">'+x.ko+'</button>').join('')+'</div><div id="ctFb"></div></div>'}
+/* 단어를 누르면 발음과 함께 유래·이야기 창 */
+const stp=$('#stPop');
+function story(b){const t=c=>{const x=b.querySelector(c);return x?x.textContent:''},full=t('.n'),kana=t('.y'),cut=full.replace(/[県都府区]$/,''),S=window.STV||{},K=window.KJV||{};
+  const has=n=>findSt(n,mode,town),st=(mode==='pref'||mode==='ward')&&cut?has(cut):has(full);
+  const g=b.closest('.ctgrid'),nt=g&&g.previousElementSibling&&g.previousElementSibling.matches('p.muted')&&mode==='sur'?g.previousElementSibling.textContent:'';
+  const gl=[...new Set(full)].filter(c=>K[c]).map(c=>'<span><b class="jp">'+c+'</b> '+K[c]+'</span>').join('');
+  const bz=t('.bz'),sub=[...b.querySelectorAll('.bzk')].map(x=>x.textContent),say=b.dataset.say;
+  $('#stBody').innerHTML='<div class="sth"><span class="big jp">'+full+'</span><div><span class="jp">'+kana+'</span><br><b>'+t('.ko')+'</b></div></div>'+
+    '<p><button type="button" class="btn ghost" data-say="'+kana+'">🔊 단어</button>'+(bz?' <button type="button" class="btn ghost" data-say="'+say+'">🔊 문장</button>':'')+'</p>'+
+    (bz?'<p class="jp">'+bz+'</p>':'')+sub.map(x=>'<p class="stm">'+x+'</p>').join('')+
+    (st.length||nt?'<h4>유래와 이야기</h4>'+st.map(([l,x])=>'<p>'+(l?'<b>'+l+'</b> · ':'')+x+'</p>').join('')+(nt?'<p class="muted">'+nt+'</p>':''):'')+
+    (gl?'<h4>글자 뜻</h4><div class="stg">'+gl+'</div>':'');
+  stp.showModal();stp.scrollTop=0;history.pushState({st:1},'')}
+stp.addEventListener('click',e=>{if(e.target===stp||e.target.closest('#stX'))history.back()});
+stp.addEventListener('cancel',e=>{e.preventDefault();history.back()});
+window.addEventListener('popstate',()=>{if(stp.open)stp.close()});
 $('#v-city').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.classList.contains('ctc')){story(b);return}
   if(b.dataset.m){mode=b.dataset.m;document.querySelectorAll('#ctMode button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()}
   else if(b.dataset.town){town=b.dataset.town;draw()}
   else if(b.dataset.k){cur=b.dataset.k;draw();const r=$('#ctKeys').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.12)$('#ctKeys').scrollIntoView({behavior:'smooth',block:'start'})}
@@ -3554,5 +3576,6 @@ $('#v-city').addEventListener('click',e=>{const b=e.target.closest('button');if(
 draw();
 })();
 </script>
+<script src="stories.js" defer></script>
 </body>
 </html>
