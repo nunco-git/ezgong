@@ -3433,7 +3433,35 @@ g|期間限定|き/かん/げん/てい|기칸겐테이
 g|免税|めん/ぜい|멘제이`.split('\n').map(l=>{const[t,n,r,ko]=l.split('|');const seg=r.split('/');return{t,n,seg,ko,kana:seg.join('')}});
 const FT={m:'요리·메뉴',s:'과자',g:'기념품'};
 FD.forEach(f=>ALL.push({n:f.n,seg:f.seg,kana:f.kana,ko:f.ko,pf:FT[f.t]}));
-const SM=`w|家具|かぐ|가구
+const SM=`p|群馬|ぐんま|군마
+p|伊勢|いせ|이세
+p|阿蘇|あそ|아소
+f|餃子|ぎょうざ|교자
+f|調味料|ちょうみりょう|조미료
+f|酸味|さんみ|산미
+f|珍味|ちんみ|진미
+t|都|と|도
+t|道|どう|도
+t|市|し|시
+t|区|く|구
+t|郡|ぐん|군
+t|山|さん|산
+t|都市|とし|도시
+t|市民|しみん|시민
+t|道路|どうろ|도로
+t|地理|ちり|지리
+t|都道|とどう|도도
+t|温度|おんど|온도
+t|調味|ちょうみ|조미
+t|調理|ちょうり|조리
+t|無料|むりょう|무료
+t|有料|ゆうりょう|유료
+t|区分|くぶん|구분
+t|部分|ぶぶん|부분
+t|地番|ちばん|지반
+t|新道|しんどう|신도
+t|安住|あんじゅう|안주
+w|家具|かぐ|가구
 w|器具|きぐ|기구
 w|道具|どうぐ|도구
 w|無理|むり|무리
@@ -3546,7 +3574,7 @@ function draw(){const keys=$('#ctKeys'),body=$('#ctBody');keys.hidden=mode!=='ka
   else if(mode==='ward'){const sec=(t,h)=>'<h3 class="cth3">'+h+'</h3><div class="ctgrid">'+WD.filter(c=>c.city===town&&c.t===t).map(c=>'<button class="ctc" data-say="'+c.kana+'"><span class="n jp">'+c.n+c.sf+'</span><span class="y jp">'+c.kana+'</span><span class="ko">'+c.ko+'</span></button>').join('')+'</div>';
     body.innerHTML='<div class="ctbar">'+CITIES.map(c=>'<button class="chip" data-town="'+c+'" aria-pressed="'+(c===town)+'">'+c+'</button>').join('')+'</div>'+sec('w','구')+sec('s','관광지·번화가')}
   else if(mode==='food')body.innerHTML=Object.entries(FT).map(([t,h])=>'<h3 class="cth3">'+h+'</h3><div class="ctgrid">'+FD.filter(c=>c.t===t).map(c=>'<button class="ctc" data-say="'+c.kana+'"><span class="n jp">'+c.n+'</span><span class="y jp">'+c.kana+'</span><span class="ko">'+c.ko+'</span></button>').join('')+'</div>').join('');
-  else if(mode==='same')body.innerHTML='<p class="muted">일본어 발음의 한글 표기가 한국 한자음과 같은 것만 모았습니다. 길게 내는 소리와 첫소리 느낌은 조금 다를 수 있으니 눌러서 들어 보세요.</p>'+[['w','낱말'],['k','한 글자 (음독)']].map(([t,h])=>{const g=SM.filter(c=>c.t===t);return '<h3 class="cth3">'+h+' '+g.length+'개</h3><div class="ctgrid">'+g.map(c=>'<button class="ctc" data-say="'+c.kana+'"><span class="n jp">'+c.n+'</span><span class="y jp">'+c.kana+'</span><span class="ko">'+c.ko+'</span></button>').join('')+'</div>'}).join('');
+  else if(mode==='same')body.innerHTML='<p class="muted">일본어 발음의 한글 표기가 한국 한자음과 같은 것만 모았습니다. 길게 내는 소리와 첫소리 느낌은 조금 다를 수 있으니 눌러서 들어 보세요.</p>'+[['p','지역 이름'],['f','음식 이름'],['t','지역·생활 용어'],['w','낱말'],['k','한 글자 (음독)']].map(([t,h])=>{const g=SM.filter(c=>c.t===t);return '<h3 class="cth3">'+h+' '+g.length+'개</h3><div class="ctgrid">'+g.map(c=>'<button class="ctc" data-say="'+c.kana+'"><span class="n jp">'+c.n+'</span><span class="y jp">'+c.kana+'</span><span class="ko">'+c.ko+'</span></button>').join('')+'</div>'}).join('');
   else if(mode==='area')body.innerHTML=Object.entries(AREA).map(([a,n])=>'<h3 class="cth3">'+n+'</h3><div class="ctgrid">'+C.filter(c=>c.a===a).map(c=>card(c)).join('')+'</div>').join('');
   else ask()}
 function ask(){const c=ALL[Math.random()*ALL.length|0],o=new Set([c]);while(o.size<4){const x=ALL[Math.random()*ALL.length|0];if([...o].every(y=>y.ko!==x.ko))o.add(x)}q={c,done:false,opts:[...o].sort(()=>Math.random()-.5)};
