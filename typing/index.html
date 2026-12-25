@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><script src="/sg-auth.js" data-gate data-sync="typing:utj-,cji-,qw-,bt-"></script>
+<head><script src="/sg-auth.js" data-gate data-sync="typing:utj-,cji-,qw-,bt-,nr-"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#13212B">
@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="엄지타자">
-<script>try{if(localStorage.getItem('utj-kb')==='qwerty'&&location.hash!=='#cji')location.replace('qwerty.html')}catch(e){}</script>
+<script>try{var k=localStorage.getItem('utj-kb');if(location.hash!=='#cji'&&(k==='qwerty'||k==='naratgeul'))location.replace(k+'.html')}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -142,7 +142,7 @@ a.chip.vs{text-decoration:none;background:var(--right);border-color:var(--right)
   <header>
     <div class="top">
       <h1><b>엄</b><i>지</i>타자</h1>
-      <div class="right"><nav class="kbsw" aria-label="자판"><span class="cur">천지인</span><a href="qwerty.html" id="toQw">쿼티</a></nav><a class="chip vs" href="battle.html">대결</a><button class="chip" id="helpBtn" type="button">사용법</button></div>
+      <div class="right"><nav class="kbsw" aria-label="자판"><span class="cur">천지인</span><a href="naratgeul.html">나랏글</a><a href="qwerty.html" id="toQw">쿼티</a></nav><a class="chip vs" href="battle.html">대결</a><button class="chip" id="helpBtn" type="button">사용법</button></div>
     </div>
     <div class="tabs" role="group" aria-label="연습 종류">
       <button id="t-jamo" data-mode="jamo" type="button">자모</button>

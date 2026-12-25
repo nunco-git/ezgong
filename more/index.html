@@ -98,7 +98,7 @@ const MORE_APPS = [
   { group:'etc', title:'애창곡 리스트', url:'/mysonglist/', tag:'음악', color:'#b0306a',
     desc:'좋아하는 가요·트로트를 유튜브에서 찾아 연속으로 들려줍니다.' },
   { group:'etc', title:'엄지타자', url:'/typing/', tag:'타자 연습', color:'#2360C8', icon:'/typing/icon-192.png',
-    desc:'천지인 양손 엄지 타자 연습. 낱말·문장 연습과 분야별 용어 대결까지.' },
+    desc:'천지인·나랏글·쿼티 양손 엄지 타자 연습. 낱말·문장 연습과 분야별 용어 대결까지.' },
 ];
 
 function pgHtml(a){if(!a.pg)return '';let n=0;try{n=Math.min(JSON.parse(localStorage.getItem(a.pg.key)||'[]').length,a.pg.total)}catch(e){}const p=Math.round(n/a.pg.total*100);return `<div style="margin-top:6px;font-size:12px;color:#64748b"><div style="display:flex;justify-content:space-between"><span>${a.pg.label}</span><span><b>${n}</b> / ${a.pg.total} (${p}%)</span></div><div style="height:6px;border-radius:3px;background:#e2e8f0;overflow:hidden;margin-top:3px"><i style="display:block;height:100%;width:${p}%;background:#8a3b1e"></i></div></div>`}

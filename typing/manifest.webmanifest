@@ -1,7 +1,7 @@
 {
   "name": "엄지타자",
   "short_name": "엄지타자",
-  "description": "천지인 자판 양손 엄지 타자 연습",
+  "description": "천지인·나랏글·쿼티 자판 양손 엄지 타자 연습",
   "lang": "ko",
   "start_url": "/typing/",
   "scope": "/typing/",

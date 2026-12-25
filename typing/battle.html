@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><script src="/sg-auth.js" data-gate data-sync="typing:utj-,cji-,qw-,bt-"></script>
+<head><script src="/sg-auth.js" data-gate data-sync="typing:utj-,cji-,qw-,bt-,nr-"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#13212B">
@@ -128,6 +128,8 @@ main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8p
 .sheet>div{max-height:calc(100% - 24px);overflow:auto}
 #goWeak{width:100%}
 @media (prefers-reduced-motion:reduce){.rhythm i{transition:none}}
+.k.fn1{font-size:15px;color:var(--muted)}
+.k.word{font-size:16px}
 .kbsw{display:flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:var(--surface)}
 .kbsw a,.kbsw span{font:600 12.5px var(--f-body);padding:5px 11px;text-decoration:none;color:var(--muted)}
 .kbsw .cur{background:var(--ink);color:var(--bg)}
@@ -300,10 +302,66 @@ function plan(str){const tok=[];
   return{tok,P,C,TI,final:render(tok.map(t=>t.j))}}
 
 return{plan,render,QK}})();
-if(typeof module!=='undefined'){module.exports={CJI,QW}}else{
+const NR=(()=>{
+/*ENGINE*/
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',JUNG='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+const JONG=['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const CL={'ㄱㅅ':'ㄳ','ㄴㅈ':'ㄵ','ㄴㅎ':'ㄶ','ㄹㄱ':'ㄺ','ㄹㅁ':'ㄻ','ㄹㅂ':'ㄼ','ㄹㅅ':'ㄽ','ㄹㅌ':'ㄾ','ㄹㅍ':'ㄿ','ㄹㅎ':'ㅀ','ㅂㅅ':'ㅄ'};
+const CLS={};for(const[k,v]of Object.entries(CL))CLS[v]=[k[0],k[1]];
+const isC=x=>!!x&&x.length===1&&CHO.includes(x),isV=x=>!!x&&x.length===1&&JUNG.includes(x);
+function assemble(a){let o='',i=0;while(i<a.length){const x=a[i];
+  if(isC(x)&&isV(a[i+1])){const cho=CHO.indexOf(x),ju=JUNG.indexOf(a[i+1]);i+=2;let jo=0;const c1=a[i];
+    if(isC(c1)&&JONG.indexOf(c1)>0&&!isV(a[i+1])){const cl=isC(a[i+1])&&CL[c1+a[i+1]];
+      if(cl&&!isV(a[i+2])){jo=JONG.indexOf(cl);i+=2}else{jo=JONG.indexOf(c1);i++}}
+    o+=String.fromCharCode(0xAC00+(cho*21+ju)*28+jo)}else{o+=x;i++}}return o}
+const CKEY={G:'ㄱ',N:'ㄴ',R:'ㄹ',M:'ㅁ',S:'ㅅ',O:'ㅇ'};
+const PUNC=['.',',','?','!'];
+// 획추가 / 쌍자음: 누를 때마다 다음 글자로 돈다
+const STROKE={'ㄱ':'ㅋ','ㅋ':'ㄱ','ㄴ':'ㄷ','ㄷ':'ㅌ','ㅌ':'ㄴ','ㅁ':'ㅂ','ㅂ':'ㅍ','ㅍ':'ㅁ','ㅅ':'ㅈ','ㅈ':'ㅊ','ㅊ':'ㅅ','ㅇ':'ㅎ','ㅎ':'ㅇ',
+  'ㅏ':'ㅑ','ㅑ':'ㅏ','ㅓ':'ㅕ','ㅕ':'ㅓ','ㅗ':'ㅛ','ㅛ':'ㅗ','ㅜ':'ㅠ','ㅠ':'ㅜ'};
+const DOUBLE={'ㄱ':'ㄲ','ㄲ':'ㄱ','ㄷ':'ㄸ','ㄸ':'ㄷ','ㅂ':'ㅃ','ㅃ':'ㅂ','ㅅ':'ㅆ','ㅆ':'ㅅ','ㅈ':'ㅉ','ㅉ':'ㅈ'};
+const VAE={'ㅏ':'ㅓ','ㅓ':'ㅏ','ㅗ':'ㅘ','ㅜ':'ㅝ'};
+const VOU={'ㅗ':'ㅜ','ㅜ':'ㅗ'};
+const VI={'ㅏ':'ㅐ','ㅓ':'ㅔ','ㅑ':'ㅒ','ㅕ':'ㅖ','ㅗ':'ㅚ','ㅘ':'ㅙ','ㅜ':'ㅟ','ㅝ':'ㅞ','ㅡ':'ㅢ'};
+// 토큰: {j:낱자, h:[이전 낱자]} — 지우기는 모음의 마지막 한 단계만 되돌린다
+function press(T,k){const L=T[T.length-1];
+  const change=to=>{L.h=(L.h||[]).concat(L.j);L.j=to};
+  const add=j=>T.push({j});
+  if(k==='BK'){if(!L)return;if(isV(L.j)&&L.h&&L.h.length)L.j=L.h.pop();else T.pop();return}
+  if(k==='SP'){add(' ');return}
+  if(k==='P'){if(L&&PUNC.includes(L.j))L.j=PUNC[(PUNC.indexOf(L.j)+1)%4];else add('.');return}
+  if(CKEY[k]){add(CKEY[k]);return}
+  if(k==='ST'){if(L&&STROKE[L.j])change(STROKE[L.j]);return}
+  if(k==='DB'){if(L&&DOUBLE[L.j])change(DOUBLE[L.j]);return}
+  const map=k==='AE'?VAE:k==='OU'?VOU:k==='I'?VI:null;
+  if(L&&map&&map[L.j]){change(map[L.j]);return}
+  add(k==='AE'?'ㅏ':k==='OU'?'ㅗ':k==='I'?'ㅣ':'ㅡ')}
+const toJamo=T=>T.map(t=>t.j);
+const render=T=>assemble(toJamo(T));
+const ser=T=>T.map(t=>t.j).join('|');
+const SEQ={'ㄱ':'G','ㄴ':'N','ㄹ':'R','ㅁ':'M','ㅅ':'S','ㅇ':'O','ㅋ':'G ST','ㄷ':'N ST','ㅌ':'N ST ST','ㅂ':'M ST','ㅍ':'M ST ST','ㅈ':'S ST','ㅊ':'S ST ST','ㅎ':'O ST',
+  'ㄲ':'G DB','ㄸ':'N ST DB','ㅃ':'M ST DB','ㅆ':'S DB','ㅉ':'S ST DB',
+  'ㅏ':'AE','ㅓ':'AE AE','ㅑ':'AE ST','ㅕ':'AE AE ST','ㅗ':'OU','ㅜ':'OU OU','ㅛ':'OU ST','ㅠ':'OU OU ST','ㅡ':'EU','ㅣ':'I',
+  'ㅐ':'AE I','ㅔ':'AE AE I','ㅒ':'AE ST I','ㅖ':'AE AE ST I','ㅚ':'OU I','ㅘ':'OU AE','ㅙ':'OU AE I','ㅟ':'OU OU I','ㅝ':'OU OU AE','ㅞ':'OU OU AE I','ㅢ':'EU I'};
+const KN={G:'ㄱ',N:'ㄴ',R:'ㄹ',M:'ㅁ',S:'ㅅ',O:'ㅇ',AE:'ㅏㅓ',OU:'ㅗㅜ',I:'ㅣ',EU:'ㅡ',ST:'획추가',DB:'쌍자음'};
+function plan(str){const G=[];
+  [...str].forEach((ch,ci)=>{const c=ch.charCodeAt(0);let jam=[];
+    if(c>=0xAC00&&c<=0xD7A3){const s=c-0xAC00,jo=JONG[s%28];jam=[CHO[Math.floor(s/588)],JUNG[Math.floor(s%588/28)]];if(jo)jam.push(...(CLS[jo]||[jo]))}
+    else jam=[ch];
+    for(const j of jam){
+      if(j===' ')G.push({presses:['SP'],ci,label:'띄움'});
+      else if(PUNC.includes(j)){const n=PUNC.indexOf(j);G.push({presses:Array(n+1).fill('P'),ci,label:j+(n?' ×'+(n+1):'')})}
+      else if(SEQ[j]){const s=SEQ[j].split(' ');G.push({presses:s,ci,label:s.map(x=>KN[x]).join(' ')+(s.length>1?' = '+j:'')})}
+    }});
+  const P=[],C=[];G.forEach(g=>{g.a=P.length;g.presses.forEach(p=>{P.push(p);C.push(g.ci)});g.b=P.length});
+  const states=new Map(),T=[];states.set(ser(T),0);P.forEach((p,i)=>{press(T,p);states.set(ser(T),i+1)});
+  return{P,C,G,states,final:render(T)}}
+/*END*/
+return{press,render,plan,ser}})();
+if(typeof module!=='undefined'){module.exports={CJI,QW,NR}}else{
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem('bt-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('bt-'+k,JSON.stringify(v))}catch(e){}}};
-let lastKb='cji';try{lastKb=localStorage.getItem('utj-kb')==='qwerty'?'qw':'cji'}catch(e){}
+let lastKb='cji';try{lastKb={qwerty:'qw',naratgeul:'nr'}[localStorage.getItem('utj-kb')]||'cji'}catch(e){}
 const CFG=Object.assign({kb:lastKb,lv:2,hint:true,field:'general'},store.get('cfg',{}));
 const best=store.get('best',{});
 const ROWS=9;
@@ -317,6 +375,9 @@ const ATK=[0,0,1,1,2,2,3,3,4];
 
 // ── 입력기: 천지인/쿼티 공통 모양 ──
 function makeInput(kb){
+  if(kb==='nr')return{kb,T:[],reset(){this.T=[]},press(k){NR.press(this.T,k)},text(){return NR.render(this.T)},empty(){return!this.T.length},
+    plan(w){return NR.plan(w)},
+    match(b){const p=b.p||(b.p=NR.plan(b.w)),st=p.states.get(NR.ser(this.T));if(st===undefined)return null;return{done:NR.render(this.T)===b.w,next:p.P[st],idx:st}}};
   if(kb==='cji')return{kb,T:[],reset(){this.T=[]},press(k){CJI.press(this.T,k)},text(){return CJI.render(this.T)},empty(){return!this.T.length},
     plan(w){return CJI.plan(w)},
     match(b){const p=b.p||(b.p=CJI.plan(b.w)),st=p.states.get(CJI.ser(this.T));if(st===undefined)return null;return{done:CJI.render(this.T)===b.w,next:p.P[st],idx:st}}};
@@ -333,20 +394,29 @@ function makeInput(kb){
 // ── 자판 ──
 const CJI_PAD=[['I','ㅣ',''],['D','ㆍ',''],['E','ㅡ',''],['BK','⌫','tall fn'],['K1','ㄱ','ㅋ'],['K2','ㄴ','ㄹ'],['K3','ㄷ','ㅌ'],['K4','ㅂ','ㅍ'],['K5','ㅅ','ㅎ'],['K6','ㅈ','ㅊ'],['NX','→','tall fn'],['P','.,','?!'],['K7','ㅇ','ㅁ'],['SP','␣','']];
 const CJI_COL={I:0,D:1,E:2,K1:0,K2:1,K3:2,K4:0,K5:1,K6:2,P:0,K7:1,SP:2,BK:3,NX:3};
+const NR_PAD=[
+ ['G','ㄱ',''],['N','ㄴ',''],['AE','ㅏㅓ',''],['BK','⌫','fn1'],
+ ['R','ㄹ',''],['M','ㅁ',''],['OU','ㅗㅜ',''],['SP','␣','tall fn'],
+ ['S','ㅅ',''],['O','ㅇ',''],['I','ㅣ',''],
+ ['ST','획추가','word'],['EU','ㅡ',''],['DB','쌍자음','word'],['P','.,?!','fn1']];
+const NR_COL={G:0,N:1,AE:2,R:0,M:1,OU:2,S:0,O:1,I:2,ST:0,EU:1,DB:2,BK:3,SP:3,P:3};
+const padCol=()=>G&&G.kb==='nr'?NR_COL:CJI_COL;
 const QW_ROWS=[['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l'],['SH','z','x','c','v','b','n','m','BK'],['SP']];
 const QW_SIDE={};'qwertasdfgzxcv'.split('').concat(['SH']).forEach(k=>QW_SIDE[k]='L');'yuiophjklbnm'.split('').concat(['BK']).forEach(k=>QW_SIDE[k]='R');QW_SIDE.SP='B';
-function buildPad(kb){const pad=$('pad');pad.innerHTML='';pad.className='pad '+kb;
+function buildPad(kb){const pad=$('pad');pad.innerHTML='';pad.className='pad '+(kb==='nr'?'cji':kb);
   const add=(k,html,cls)=>{const el=document.createElement('button');el.type='button';el.className='k '+(cls||'');el.id='k-'+k;el.dataset.k=k;el.innerHTML=html;
     el.addEventListener('pointerdown',e=>{e.preventDefault();hit(k)});pad.appendChild(el)};
-  if(kb==='cji')CJI_PAD.forEach(([k,a,b])=>{const c=CJI_COL[k];add(k,b==='tall fn'?a:a+(b?'<small>'+b+'</small>':''),(c===0?'zl':c>=2?'zr':'')+(b==='tall fn'?' tall fn':''))});
+  if(kb==='nr')NR_PAD.forEach(([k,a,b])=>{const c=NR_COL[k];add(k,a,(c===0?'zl':c>=2?'zr':'')+(b?' '+b:''))});
+  else if(kb==='cji')CJI_PAD.forEach(([k,a,b])=>{const c=CJI_COL[k];add(k,b==='tall fn'?a:a+(b?'<small>'+b+'</small>':''),(c===0?'zl':c>=2?'zr':'')+(b==='tall fn'?' tall fn':''))});
   else QW_ROWS.forEach((row,ri)=>row.forEach((k,ci)=>{const s=QW_SIDE[k],z=s==='L'?'zl':s==='R'?'zr':'';
     if(k==='SH'||k==='BK')add(k,k==='SH'?'⇧':'⌫','fn wide '+z);else if(k==='SP')add(k,'띄어쓰기','space');
     else{const q=QW.QK[k];add(k,'<span class="m">'+q[0]+'</span>'+(q[1]?'<small>'+q[1]+'</small>':''),z+(ri===1&&ci===0?' r2start':''))}}))}
 function paintShift(){if(G.kb!=='qw')return;$('k-SH').classList.toggle('on',G.inp.shift);
   for(const k in QW.QK){const q=QW.QK[k];if(!q[1])continue;const el=$('k-'+k);if(!el)continue;el.querySelector('.m').textContent=G.inp.shift?q[1]:q[0];el.querySelector('small').textContent=G.inp.shift?q[0]:q[1]}}
+const KB_NR={'1':'G','2':'N','3':'AE','4':'R','5':'M','6':'OU','7':'S','8':'O','9':'I','0':'EU','-':'ST','*':'ST','=':'DB','#':'DB','.':'P',' ':'SP','Backspace':'BK'};
 const KB_CJI={'1':'I','2':'D','3':'E','4':'K1','5':'K2','6':'K3','7':'K4','8':'K5','9':'K6','0':'K7',' ':'SP','Backspace':'BK','ArrowRight':'NX'};
 document.addEventListener('keydown',e=>{if(!G||!G.run||e.ctrlKey||e.metaKey||e.altKey)return;let k=null;
-  if(G.kb==='cji')k=KB_CJI[e.key];else{if(/^Key[A-Z]$/.test(e.code))k=e.code[3].toLowerCase();else if(e.code==='Space')k='SP';else if(e.code==='Backspace')k='BK';
+  if(G.kb==='nr')k=KB_NR[e.key];else if(G.kb==='cji')k=KB_CJI[e.key];else{if(/^Key[A-Z]$/.test(e.code))k=e.code[3].toLowerCase();else if(e.code==='Space')k='SP';else if(e.code==='Backspace')k='BK';
     if(k&&e.shiftKey&&QW.QK[k]&&QW.QK[k][1]&&!G.inp.shift)hit('SH')}
   if(k){e.preventDefault();hit(k)}});
 
@@ -363,7 +433,7 @@ function start(){
      cpu:{target:null,prog:0,wait:0},wrong:false,keys:0,errs:0};
   buildPad(G.kb);paintShift();
   $('oppName').textContent='컴퓨터 · '+LV[G.lv].name;
-  $('hinfo').textContent=(FIELDS[CFG.field]||{name:'일반'}).name+' · '+(G.kb==='cji'?'천지인':'쿼티')+' · '+LV[G.lv].name;
+  $('hinfo').textContent=(FIELDS[CFG.field]||{name:'일반'}).name+' · '+({cji:'천지인',nr:'나랏글',qw:'쿼티'}[G.kb])+' · '+LV[G.lv].name;
   $('sheet').hidden=true;drawAll();countdown(3)}
 function countdown(n){const c=$('count');c.hidden=false;c.textContent=n||'시작!';
   if(n>0)setTimeout(()=>countdown(n-1),650);else setTimeout(()=>{c.hidden=true;G.run=true;G.t0=G.now=performance.now();G.me.spawnAt=G.op.spawnAt=G.now;requestAnimationFrame(loop)},450)}
@@ -440,7 +510,7 @@ function drawAll(){if(!G)return;
   document.querySelectorAll('.k').forEach(el=>el.classList.remove('nl','nr'));
   let nk=null;if(CFG.hint&&G.run){if(G.wrong)nk='BK';else if(hb&&(t||G.inp.shift))nk=hb.m.next;else{const bl=blocksOf(G.me);if(bl[0]){const m=G.inp.match(bl[0]);if(m)nk=m.next}}}
   let th=null;
-  if(nk!==G.lastNk){const side=G.kb==='cji'?(CJI_COL[nk]===0?'L':CJI_COL[nk]===1?'M':'R'):(QW_SIDE[nk]==='B'?'M':QW_SIDE[nk]);
+  if(nk!==G.lastNk){const side=G.kb!=='qw'?(padCol()[nk]===0?'L':padCol()[nk]===1?'M':'R'):(QW_SIDE[nk]==='B'?'M':QW_SIDE[nk]);
     th=nk?(side==='M'?(G.curTh==='L'?'R':'L'):side):null;G.lastNk=nk;if(th)G.curTh=th}else th=nk?G.curTh:null;
   if(nk){const el=$('k-'+nk);if(el)el.classList.add(th==='L'?'nl':'nr')}
   $('thL').classList.toggle('on',th==='L');$('thR').classList.toggle('on',th==='R')}
@@ -452,7 +522,7 @@ function menu(){if(!FIELDS[CFG.field])CFG.field='general';if(G){G.run=false}
   const lvBtns=Object.entries(LV).map(([k,v])=>'<button type="button" class="opt" data-lv="'+k+'" aria-pressed="'+(+k===+CFG.lv)+'">'+v.name+(best[CFG.kb+k]?'<small>최고 '+best[CFG.kb+k]+'자/분</small>':'')+'</button>').join('');
   $('sheetBody').innerHTML='<h2>엄지타자 대결</h2>'+
    '<p class="lead">떨어지는 낱말 블록을 쳐서 지우세요. 연달아 빨리 지우면 상대 바닥에 방해 블록이 올라가요. 블록이 천장까지 차면 져요.</p>'+
-   '<div class="grp"><span>자판</span><div class="opts"><button type="button" class="opt" data-kb="cji" aria-pressed="'+(CFG.kb==='cji')+'">천지인</button><button type="button" class="opt" data-kb="qw" aria-pressed="'+(CFG.kb==='qw')+'">쿼티</button></div></div>'+
+   '<div class="grp"><span>자판</span><div class="opts"><button type="button" class="opt" data-kb="cji" aria-pressed="'+(CFG.kb==='cji')+'">천지인</button><button type="button" class="opt" data-kb="nr" aria-pressed="'+(CFG.kb==='nr')+'">나랏글</button><button type="button" class="opt" data-kb="qw" aria-pressed="'+(CFG.kb==='qw')+'">쿼티</button></div></div>'+
    '<div class="grp"><span>직업 용어</span><div class="sel2"><select id="catSel" aria-label="분야">'+CATS.map(c=>'<option'+(c===curCat()?' selected':'')+'>'+c+'</option>').join('')+'</select><select id="jobSel" aria-label="직업">'+Object.entries(FIELDS).filter(([k,v])=>(v.cat||'일반')===curCat()).map(([k,v])=>'<option value="'+k+'"'+(k===CFG.field?' selected':'')+'>'+v.name+'</option>').join('')+'</select></div><small class="cnt">'+(CFG.field==='general'?GENERAL.length:FIELDS[CFG.field].words.split(' ').length)+'개 낱말</small></div>'+
    '<div class="grp"><span>상대 컴퓨터</span><div class="opts four">'+lvBtns+'</div></div>'+
    '<label class="hck"><input type="checkbox" id="hintCk" '+(CFG.hint?'checked':'')+'> 다음 키 힌트</label>'+
