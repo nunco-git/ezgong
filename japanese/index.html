@@ -383,7 +383,7 @@ tr:last-child td{border-bottom:0}
 .hero .read,.qread,.node .r,.wi .r,.tkr,.jr,.pword .r{font-weight:500}
 </style>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}.sgbar{display:flex;gap:14px;padding-top:14px;font-size:13px}.sgbar a{color:var(--muted);text-decoration:none}.sgbar a:hover{color:var(--fuji)}</style>
-<!--pwa--><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#b83280"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="일본어"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script>if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})</script><!--/pwa--><style>.ctbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.ctbar[hidden]{display:none}#ctMode{flex-wrap:wrap;max-width:100%}.ctsum,.ctfq{flex-basis:100%;margin:0}.ctsum{font-size:13px;color:var(--muted)}.ctfq{font-size:14px;margin-top:6px}.ctfq small{font-weight:400;color:var(--muted)}#ctBody{scroll-margin-top:12px}.ctbar .chip{font-size:17px}.ctbar .chip small{font-size:11px;opacity:.7}.ctbar .chip[aria-pressed="true"]{background:var(--fuji);border-color:var(--fuji);color:var(--sheet)}
+<!--pwa--><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#b83280"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="일본어"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script>if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})</script><!--/pwa--><style>.ctbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.ctbar[hidden]{display:none}#ctMode{flex-wrap:wrap;max-width:100%}.ctsum,.ctfq{flex-basis:100%;margin:0}.ctsum{font-size:13px;color:var(--muted)}.ctfq{font-size:14px;margin-top:6px}.ctfq small{font-weight:400;color:var(--muted)}#ctKeys{max-height:36vh;max-height:36dvh;overflow-y:auto;overscroll-behavior:contain;align-content:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px;scroll-margin-top:8px}#ctBody.split{height:52vh;height:52dvh;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px;padding:10px}.ctbar .chip{font-size:17px}.ctbar .chip small{font-size:11px;opacity:.7}.ctbar .chip[aria-pressed="true"]{background:var(--fuji);border-color:var(--fuji);color:var(--sheet)}
 .cthead{display:flex;gap:14px;align-items:center;margin-bottom:12px}.cthead .big{font-size:56px;line-height:1.1}.ctrd{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-size:18px}.ctrd small{font-size:12px;color:var(--muted)}
 .ctgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.ctc{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--sheet);color:inherit;border:1px solid var(--line);border-radius:8px;padding:10px 6px}.ctc .n{font-size:26px}.ctc .y{font-size:13px;color:var(--muted)}.ctc .ko{font-weight:700}.ctc .pf{font-size:11px;color:var(--muted)}.ctc mark{background:transparent;color:var(--fuji);font-weight:700}
 .cth3{margin:16px 0 8px;font-size:15px}.ctq{text-align:center}.ctq .big{font-size:52px}.ctopts{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:420px;margin:0 auto 10px}</style>
@@ -621,7 +621,7 @@ tr:last-child td{border-bottom:0}
     <h2>지명·음식 한자 꼬리잡기 <small>지명·메뉴·과자·기념품을 같은 한자끼리</small></h2>
     <p class="lead">일본 지명에는 같은 한자가 되풀이해 나옵니다. 한자 하나를 잡고 그 한자가 든 곳을 모아 읽어 보세요. 색이 칠해진 글자가 지금 익히는 한자입니다.</p>
     <div class="toolbar" style="margin-bottom:12px">
-      <div class="seg" id="ctMode"><button data-m="kanji" aria-pressed="true">같은 한자끼리</button><button data-m="pref" aria-pressed="false">도도부현 47</button><button data-m="area" aria-pressed="false">도시 전체</button><button data-m="ward" aria-pressed="false">구·관광지</button><button data-m="food" aria-pressed="false">음식·기념품</button><button data-m="quiz" aria-pressed="false">읽기 퀴즈</button></div>
+      <div class="seg" id="ctMode"><button data-m="kanji" aria-pressed="true">같은 한자끼리</button><button data-m="pref" aria-pressed="false">도도부현 47</button><button data-m="area" aria-pressed="false">도시 전체</button><button data-m="ward" aria-pressed="false">구·관광지</button><button data-m="food" aria-pressed="false">음식·기념품</button><button data-m="same" aria-pressed="false">한일 같은 발음</button><button data-m="quiz" aria-pressed="false">읽기 퀴즈</button></div>
     </div>
     <div class="ctbar" id="ctKeys"></div>
     <div id="ctBody"></div>
@@ -3432,6 +3432,102 @@ g|期間限定|き/かん/げん/てい|기칸겐테이
 g|免税|めん/ぜい|멘제이`.split('\n').map(l=>{const[t,n,r,ko]=l.split('|');const seg=r.split('/');return{t,n,seg,ko,kana:seg.join('')}});
 const FT={m:'요리·메뉴',s:'과자',g:'기념품'};
 FD.forEach(f=>ALL.push({n:f.n,seg:f.seg,kana:f.kana,ko:f.ko,pf:FT[f.t]}));
+const SM=`w|家具|かぐ|가구
+w|器具|きぐ|기구
+w|道具|どうぐ|도구
+w|無理|むり|무리
+w|無視|むし|무시
+w|無料|むりょう|무료
+w|無味|むみ|무미
+w|有料|ゆうりょう|유료
+w|有利|ゆうり|유리
+w|市民|しみん|시민
+w|住民|じゅうみん|주민
+w|移民|いみん|이민
+w|都市|とし|도시
+w|道路|どうろ|도로
+w|道理|どうり|도리
+w|地理|ちり|지리
+w|温度|おんど|온도
+w|高度|こうど|고도
+w|気温|きおん|기온
+w|気分|きぶん|기분
+w|部分|ぶぶん|부분
+w|区分|くぶん|구분
+w|分離|ぶんり|분리
+w|準備|じゅんび|준비
+w|要素|ようそ|요소
+w|奇妙|きみょう|기묘
+w|安易|あんい|안이
+w|加味|かみ|가미
+w|詐欺|さぎ|사기
+k|山|さん|산
+k|散|さん|산
+k|産|さん|산
+k|算|さん|산
+k|安|あん|안
+k|案|あん|안
+k|温|おん|온
+k|民|みん|민
+k|信|しん|신
+k|新|しん|신
+k|神|しん|신
+k|身|しん|신
+k|番|ばん|반
+k|万|まん|만
+k|満|まん|만
+k|分|ぶん|분
+k|単|たん|단
+k|短|たん|단
+k|段|だん|단
+k|団|だん|단
+k|間|かん|간
+k|看|かん|간
+k|準|じゅん|준
+k|度|ど|도
+k|都|と|도
+k|道|どう|도
+k|具|ぐ|구
+k|区|く|구
+k|九|く|구
+k|気|き|기
+k|記|き|기
+k|期|き|기
+k|地|ち|지
+k|知|ち|지
+k|市|し|시
+k|詩|し|시
+k|始|し|시
+k|試|し|시
+k|理|り|리
+k|利|り|리
+k|里|り|리
+k|無|む|무
+k|務|む|무
+k|味|み|미
+k|未|み|미
+k|部|ぶ|부
+k|由|ゆ|유
+k|油|ゆ|유
+k|有|ゆう|유
+k|遊|ゆう|유
+k|要|よう|요
+k|料|りょう|료
+k|加|か|가
+k|家|か|가
+k|歌|か|가
+k|可|か|가
+k|高|こう|고
+k|考|こう|고
+k|古|こ|고
+k|故|こ|고
+k|固|こ|고
+k|多|た|다
+k|査|さ|사
+k|砂|さ|사
+k|詐|さ|사
+k|麻|ま|마
+k|魔|ま|마`.split('\n').map(l=>{const[t,n,kana,ko]=l.split('|');return{t,n,kana,ko}});
 const HJ={};`山:메 산|松:소나무 송|福:복 복|岡:산등성이 강|川:내 천|島:섬 도|崎:험할 기|津:나루 진|高:높을 고|長:긴 장|宮:집 궁|橋:다리 교|大:큰 대|戸:집 호:戶|広:넓을 광:廣|田:밭 전|都:도읍 도|京:서울 경|浜:물가 빈:濱|横:가로 횡:橫|前:앞 전|口:입 구|倉:곳집 창|豊:풍년 풍:豐|名:이름 명|屋:집 옥|市:저자 시|阪:언덕 판|路:길 로|和:화할 화|歌:노래 가|米:쌀 미|子:아들 자|江:강 강|府:마을 부|賀:하례할 하|佐:도울 좌|本:근본 본|知:알 지|宇:집 우|治:다스릴 치|海:바다 해|取:가질 취|良:어질 량|奈:어찌 나|伊:저 이|盛:성할 성|森:수풀 삼|熊:곰 웅|世:인간 세|久:오랠 구|野:들 야|甲:갑옷 갑|金:쇠 금|那:어찌 나|良:어질 량|郡:고을 군|神:귀신 신|千:일천 천|水:물 수|尾:꼬리 미|道:길 도|今:이제 금|鳥:새 조|児:아이 아:兒|台:대 대:臺|下:아래 하|西:서녘 서|八:여덟 팔|越:넘을 월|東:동녘 동|北:북녘 북|石:돌 석|城:재 성|愛:사랑 애|一:한 일|三:석 삼|中:가운데 중|九:아홉 구|井:우물 정|仙:신선 선|保:지킬 보|兵:병사 병|出:날 출|函:함 함|分:나눌 분|別:나눌·다를 별|勢:형세 세|原:언덕 원|古:옛 고|吹:불 취|呉:성씨 오:吳|唐:당나라 당|四:넉 사|埼:갑 기|堺:지경 계|姫:여자 희:姬|媛:여자 원|富:부유할 부|寝:잘 침:寢|小:작을 소|尼:여승 니|岐:갈림길 기|岩:바위 암|州:고을 주|帯:띠 대:帶|幌:휘장 황|庫:곳집 고|弘:클 홍|形:모양 형|徳:덕 덕:德|手:손 수|敷:펼 부|新:새 신|方:모 방|日:날 일|旭:아침 해 욱|明:밝을 명|木:나무 목|札:패 찰|枚:낱 매|柏:측백 백|栃:상수리나무(일본 글자)|根:뿌리 근|梨:배 리|槻:느티나무 규|模:본뜰 모|樽:술통 준|沖:화할·찌를 충|沢:못 택:澤|滋:불을 자|潟:개펄 석|熱:더울 열|玉:구슬 옥|王:임금 왕|留:머무를 류|相:서로 상|秋:가을 추|縄:줄 승:繩|群:무리 군|船:배 선|茨:가시나무 자|葉:잎 엽|覇:으뜸 패:霸|谷:골 곡|重:무거울 중|釧:팔찌 천|鎌:낫 겸|関:빗장 관:關|阜:언덕 부|雲:구름 운|青:푸를 청|静:고요할 정:靜|須:모름지기 수|館:집 관|香:향기 향|馬:말 마|鹿:사슴 록|上:윗 상|並:나란히 병|丸:둥글 환|之:갈 지|二:두 이|代:대신할 대|伏:엎드릴 복|住:살 주|倍:곱 배|元:으뜸 원|公:공평할 공|六:여섯 륙|内:안 내:內|南:남녘 남|博:넓을 박|厚:두터울 후|参:참여할 참:參|右:오른쪽 우|吉:길할 길|品:물건 품|園:동산 원|土:흙 토|地:땅 지|垂:드리울 수|堀:굴 굴|場:마당 장|塚:무덤 총|墨:먹 묵|多:많을 다|天:하늘 천|太:클 태|央:가운데 앙|守:지킬 수|官:벼슬 관|宰:재상 재|宿:잘 숙|寺:절 사|寿:목숨 수:壽|居:살 거|嵐:산바람 람|左:왼 좌|平:평평할 평|座:자리 좌|心:마음 심|恵:은혜 혜:惠|成:이룰 성|文:글월 문|斎:재계할 재:齋|早:이를 조|昭:밝을 소|時:때 시|有:있을 유|杉:삼나무 삼|村:마을 촌|条:가지 조:條|板:널 판|栄:영화 영:榮|梅:매화 매|正:바를 정|此:이 차|比:견줄 비|池:못 지|河:물 하|泉:샘 천|波:물결 파|洲:물가 주|浅:얕을 천:淺|浪:물결 랑|淀:얕은 물 정|清:맑을 청|渋:떫을 삽:澁|温:따뜻할 온:溫|港:항구 항|瀬:여울 뢰:瀨|灘:여울 탄|瑞:상서 서|生:날 생|町:밭두둑 정|界:지경 계|白:흰 백|皇:임금 황|目:눈 목|磨:갈 마|磯:물가 기|祇:토지신 기|祥:상서 상|科:과목 과|種:씨 종|稲:벼 도:稻|穂:이삭 수:穗|立:설 립|筑:쌓을 축|築:쌓을 축|緑:푸를 록:綠|練:익힐 련|花:꽃 화|草:풀 초|荒:거칠 황|荷:멜 하|華:빛날 화|葛:칡 갈|街:거리 가|表:겉 표|袋:자루 대|見:볼 견|計:셀 계|足:발 족|通:통할 통|速:빠를 속|銀:은 은|門:문 문|閣:집 각|阿:언덕 아|難:어려울 난|雷:우레 뢰|頓:조아릴 돈|飾:꾸밀 식|駅:역 역:驛|鶴:학 학|黒:검을 흑:黑|丁:고무래 정|串:꿸 관|丼:우물 정(일본에서는 덮밥)|人:사람 인|会:모일 회:會|免:면할 면|具:갖출 구|刺:찌를 자|包:쌀 포|化:될 화|司:맡을 사|呂:음률 려|味:맛 미|噌:떠들썩할 증|器:그릇 기|団:둥글 단:團|塩:소금 염:鹽|好:좋을 호|定:정할 정|帰:돌아갈 귀:歸|急:급할 급|恋:그리워할 련:戀|房:방 방|扇:부채 선|抹:지울 말|招:부를 초|拭:씻을 식|持:가질 지|提:끌 제|揚:날릴 양|最:가장 최|期:기약할 기|柿:감 시|桜:앵두 앵:櫻|汁:즙 즙|油:기름 유|浴:목욕할 욕|湯:끓일 탕|漬:담글 지|灯:등불 등:燈|炒:볶을 초|焼:불사를 소:燒|煎:달일 전|牛:소 우|猫:고양이 묘|産:낳을 산|税:세금 세:稅|箸:젓가락 저|粧:단장할 장|糖:엿 당|織:짤 직|羊:양 양|羹:국 갱|肉:고기 육|腐:썩을 부|茶:차 다|菓:과자 과|蕎:메밀 교|薬:약 약:藥|衣:옷 의|親:친할 친|豆:콩 두|豚:돼지 돈|身:몸 신|込:담을 입(일본 글자)|達:통달할 달|部:떼 부|酒:술 주|醤:장 장:醬|鈴:방울 령|鉄:쇠 철:鐵|間:사이 간|限:한할 한|陣:진칠 진|頭:머리 두|風:바람 풍|食:밥·먹을 식|飯:밥 반|餃:경단 교|餅:떡 병|饅:만두 만|駄:실을 태|骨:뼈 골|鮮:고울 선|麦:보리 맥:麥`.split('|').forEach(x=>{const[k,h,o]=x.split(':');HJ[k]={h,o}});
 const AREA={h:'홋카이도',t:'도호쿠',k:'간토',c:'주부',s:'간사이',g:'주고쿠',o:'시코쿠',q:'규슈·오키나와'};
 const BY={};ALL.forEach(c=>[...new Set(c.n)].forEach(k=>(BY[k]=BY[k]||[]).push(c)));
@@ -3439,8 +3535,8 @@ const KEYS=Object.keys(BY).filter(k=>/[一-鿿]/.test(k)).sort((a,b)=>BY[b].leng
 let mode='kanji',cur=KEYS[0],q=null,ok=0,no=0;
 const mark=(c,k)=>[...c.n].map(x=>x===k?'<mark>'+x+'</mark>':x).join('');
 const card=(c,k)=>'<button class="ctc" data-say="'+c.kana+'" aria-label="'+c.n+' '+c.ko+' 듣기"><span class="n jp">'+mark(c,k)+'</span><span class="y jp">'+c.kana+'</span><span class="ko">'+c.ko+'</span><span class="pf">'+c.pf+'</span></button>';
-function draw(){const keys=$('#ctKeys'),body=$('#ctBody');keys.hidden=mode!=='kanji';
-  if(mode==='kanji'){keys.innerHTML='<p class="ctsum">나오는 한자 '+KEYS.length+'자 · 많이 나온 순</p>'+[...new Set(KEYS.map(k=>BY[k].length))].map(n=>{const g=KEYS.filter(k=>BY[k].length===n);return '<h3 class="ctfq">'+n+'개 <small>'+g.length+'자</small></h3>'+g.map(k=>'<button class="chip jp" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'+k+'</button>').join('')}).join('');
+function draw(){const keys=$('#ctKeys'),body=$('#ctBody');keys.hidden=mode!=='kanji';const top=keys.scrollTop;body.classList.toggle('split',mode==='kanji');body.scrollTop=0;
+  if(mode==='kanji'){keys.innerHTML='<p class="ctsum">나오는 한자 '+KEYS.length+'자 · 많이 나온 순</p>'+[...new Set(KEYS.map(k=>BY[k].length))].map(n=>{const g=KEYS.filter(k=>BY[k].length===n);return '<h3 class="ctfq">'+n+'개 <small>'+g.length+'자</small></h3>'+g.map(k=>'<button class="chip jp" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'+k+'</button>').join('')}).join('');keys.scrollTop=top;
     const h=HJ[cur],rd={};BY[cur].forEach(c=>[...c.n].forEach((x,i)=>{if(x===cur)(rd[c.seg[i]]=rd[c.seg[i]]||[]).push(c.n)}));
     body.innerHTML='<div class="cthead"><span class="big jp">'+cur+'</span><div><b>'+h.h+'</b>'+(h.o?' <span class="muted">한국 글자 '+h.o+'</span>':'')+
       '<div class="ctrd">'+Object.entries(rd).map(([r,l])=>'<span><span class="jp">'+r+'</span> <small>'+l.join('·')+'</small></span>').join('')+'</div></div></div>'+
@@ -3449,6 +3545,7 @@ function draw(){const keys=$('#ctKeys'),body=$('#ctBody');keys.hidden=mode!=='ka
   else if(mode==='ward'){const sec=(t,h)=>'<h3 class="cth3">'+h+'</h3><div class="ctgrid">'+WD.filter(c=>c.city===town&&c.t===t).map(c=>'<button class="ctc" data-say="'+c.kana+'"><span class="n jp">'+c.n+c.sf+'</span><span class="y jp">'+c.kana+'</span><span class="ko">'+c.ko+'</span></button>').join('')+'</div>';
     body.innerHTML='<div class="ctbar">'+CITIES.map(c=>'<button class="chip" data-town="'+c+'" aria-pressed="'+(c===town)+'">'+c+'</button>').join('')+'</div>'+sec('w','구')+sec('s','관광지·번화가')}
   else if(mode==='food')body.innerHTML=Object.entries(FT).map(([t,h])=>'<h3 class="cth3">'+h+'</h3><div class="ctgrid">'+FD.filter(c=>c.t===t).map(c=>'<button class="ctc" data-say="'+c.kana+'"><span class="n jp">'+c.n+'</span><span class="y jp">'+c.kana+'</span><span class="ko">'+c.ko+'</span></button>').join('')+'</div>').join('');
+  else if(mode==='same')body.innerHTML='<p class="muted">일본어 발음의 한글 표기가 한국 한자음과 같은 것만 모았습니다. 길게 내는 소리와 첫소리 느낌은 조금 다를 수 있으니 눌러서 들어 보세요.</p>'+[['w','낱말'],['k','한 글자 (음독)']].map(([t,h])=>{const g=SM.filter(c=>c.t===t);return '<h3 class="cth3">'+h+' '+g.length+'개</h3><div class="ctgrid">'+g.map(c=>'<button class="ctc" data-say="'+c.kana+'"><span class="n jp">'+c.n+'</span><span class="y jp">'+c.kana+'</span><span class="ko">'+c.ko+'</span></button>').join('')+'</div>'}).join('');
   else if(mode==='area')body.innerHTML=Object.entries(AREA).map(([a,n])=>'<h3 class="cth3">'+n+'</h3><div class="ctgrid">'+C.filter(c=>c.a===a).map(c=>card(c)).join('')+'</div>').join('');
   else ask()}
 function ask(){const c=ALL[Math.random()*ALL.length|0],o=new Set([c]);while(o.size<4){const x=ALL[Math.random()*ALL.length|0];if([...o].every(y=>y.ko!==x.ko))o.add(x)}q={c,done:false,opts:[...o].sort(()=>Math.random()-.5)};
@@ -3456,7 +3553,7 @@ function ask(){const c=ALL[Math.random()*ALL.length|0],o=new Set([c]);while(o.si
 $('#v-city').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.m){mode=b.dataset.m;document.querySelectorAll('#ctMode button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()}
   else if(b.dataset.town){town=b.dataset.town;draw()}
-  else if(b.dataset.k){cur=b.dataset.k;draw();$('#ctBody').scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(b.dataset.k){cur=b.dataset.k;draw();const r=$('#ctKeys').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.12)$('#ctKeys').scrollIntoView({behavior:'smooth',block:'start'})}
   else if(b.dataset.i&&q&&!q.done){q.done=true;const c=q.c,hit=q.opts[+b.dataset.i]===c;hit?ok++:no++;
     $('#ctFb').innerHTML='<p><b style="color:var(--'+(hit?'good':'bad')+')">'+(hit?'정답':'오답')+'</b> <span class="jp">'+c.n+'（'+c.kana+'）</span> '+c.ko+' · '+c.pf+'</p><button class="btn ghost" data-say="'+c.kana+'">듣기</button> <button class="btn" id="ctNext">다음 문제</button>'}
   else if(b.id==='ctNext')ask()});
